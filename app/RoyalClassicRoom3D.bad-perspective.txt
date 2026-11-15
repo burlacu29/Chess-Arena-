@@ -1,0 +1,89 @@
+"use client";
+
+import { Suspense, useMemo } from "react";
+import { useTexture } from "@react-three/drei";
+import * as THREE from "three";
+
+function makeCrop(source: THREE.Texture, x: number, y: number, w: number, h: number) {
+  const t = source.clone();
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.repeat.set(w, h);
+  t.offset.set(x, y);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16;
+  t.needsUpdate = true;
+  return t;
+}
+
+function RoomContent() {
+  const source = useTexture("/backgrounds/1000004265.png");
+
+  const tex = useMemo(() => {
+    return {
+      wall: makeCrop(source, 0.0, 0.42, 1.0, 0.58),
+      marble: makeCrop(source, 0.0, 0.00, 1.0, 0.42),
+      left: makeCrop(source, 0.00, 0.42, 0.30, 0.58),
+      right: makeCrop(source, 0.70, 0.42, 0.30, 0.58),
+    };
+  }, [source]);
+
+  return (
+    <group>
+      {/* fundal inchis in spate */}
+      <mesh position={[0, 3.8, -13]}>
+        <planeGeometry args={[32, 18]} />
+        <meshBasicMaterial color="#0f0b0a" />
+      </mesh>
+
+      {/* peretele principal */}
+      <mesh position={[0, 4.1, -11.8]}>
+        <planeGeometry args={[21, 8.5]} />
+        <meshBasicMaterial map={tex.wall} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* panou stanga - lampa + planta */}
+      <mesh position={[-8.9, 4.0, -11.2]} rotation={[0, 0.22, 0]}>
+        <planeGeometry args={[6.2, 7.6]} />
+        <meshBasicMaterial map={tex.left} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* panou dreapta - biblioteca */}
+      <mesh position={[8.9, 4.0, -11.2]} rotation={[0, -0.22, 0]}>
+        <planeGeometry args={[6.2, 7.6]} />
+        <meshBasicMaterial map={tex.right} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* laterale inchise pentru spatialitate */}
+      <mesh position={[-12.6, 3.4, -9.5]} rotation={[0, 0.85, 0]}>
+        <planeGeometry args={[8, 10]} />
+        <meshBasicMaterial color="#120d0b" side={THREE.DoubleSide} />
+      </mesh>
+
+      <mesh position={[12.6, 3.4, -9.5]} rotation={[0, -0.85, 0]}>
+        <planeGeometry args={[8, 10]} />
+        <meshBasicMaterial color="#120d0b" side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* marmura jos - DOAR suprafata, nu fundalul */}
+      <mesh position={[0, -1.9, -3.5]} rotation={[-Math.PI / 2.05, 0, 0]}>
+        <planeGeometry args={[24, 16]} />
+        <meshStandardMaterial
+          map={tex.marble}
+          color="#1a1412"
+          roughness={0.18}
+          metalness={0.04}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <Suspense fallback={null}>
+      <RoomContent />
+    </Suspense>
+  );
+}

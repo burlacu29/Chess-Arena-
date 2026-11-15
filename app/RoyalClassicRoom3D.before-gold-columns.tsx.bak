@@ -1,0 +1,43 @@
+"use client";
+
+import { Suspense, useMemo } from "react";
+import { useTexture } from "@react-three/drei";
+import * as THREE from "three";
+
+function RoyalRoom() {
+  const source = useTexture("/backgrounds/1000004265.png");
+
+  const wall = useMemo(() => {
+    const t = source.clone();
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(1, 0.55);
+    t.offset.set(0, 0.45);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 16;
+    t.needsUpdate = true;
+    return t;
+  }, [source]);
+
+  return (
+    <group>
+      {/* Un singur perete continuu */}
+      <mesh position={[0, 5, -18]}>
+        <planeGeometry args={[44, 18]} />
+        <meshBasicMaterial
+          map={wall}
+          side={THREE.DoubleSide}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <Suspense fallback={null}>
+      <RoyalRoom />
+    </Suspense>
+  );
+}

@@ -1,0 +1,25 @@
+"use client";
+
+import * as THREE from "three";
+import { useLoader } from "@react-three/fiber";
+
+export default function RoyalArchitecture3D() {
+  const texture = useLoader(
+    THREE.TextureLoader,
+    "/backgrounds/1000004265.png"
+  );
+
+  return (
+    <mesh position={[0, -1.2, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow>
+      <planeGeometry args={[80, 80]} />
+      <meshStandardMaterial
+        map={texture}
+        roughness={0.3}
+        metalness={0.1}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}

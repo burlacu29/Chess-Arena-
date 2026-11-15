@@ -1,4 +1,11 @@
 "use client";
+
+import * as React from "react";
+
+import RoyalArchitecture3D from "./RoyalArchitecture3D";
+import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
+import { useLoader } from "@react-three/fiber";
+
 import "./royalClassicBackground.css";
 
 import * as THREE from "three";
@@ -11,6 +18,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Text, RoundedBox } from "@react-three/drei";
+import { useFrame as useRoomFrame } from "@react-three/fiber";
 
 type Square = import("chess.js").Square;
 
@@ -82,6 +90,52 @@ function Piece({ type, color, x, z, onClick }: {
       </Suspense>
     </group>
   );
+}
+
+
+// CHESS_ARENA_REAL_3D_MARBLE
+function RoyalClassic3DMarble() {
+  const texture = useLoader(
+    THREE.TextureLoader,
+    "/backgrounds/royal-classic-marble.jpg"
+  );
+
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2.5, 2.5);
+  texture.anisotropy = 8;
+
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, -0.905, 0]}
+      receiveShadow
+    >
+      <planeGeometry args={[28, 28]} />
+      <meshStandardMaterial
+        map={texture}
+        color="#47352C"
+        roughness={0.25}
+        metalness={0.15}
+      />
+    </mesh>
+  );
+}
+
+
+// ROYAL_CLASSIC_CAMERA_DEPTH_V1
+function RoyalClassicCameraDepth() {
+  useRoomFrame(({ camera, gl }) => {
+    const room = gl.domElement.closest(".royal-classic-room");
+    if (!room) return;
+
+    const angle = Math.atan2(camera.position.x, camera.position.z);
+    const x = Math.max(-6, Math.min(6, -angle * 5));
+
+    room.style.setProperty("--classic-shift", x.toFixed(2) + "%");
+  });
+
+  return null;
 }
 
 function Board({ game, selected, play }: {
@@ -212,6 +266,8 @@ onClick={() => play(square)}
         intensity={0.65}
       />
 
+      
+      
       {squares}
 <OrbitControls  
 enablePan={false}  
@@ -222,6 +278,46 @@ maxPolarAngle={1.35}
 />
 </>
 );
+}
+
+
+function ChessArenaStyleSelector() {
+  const [style, setStyle] = React.useState("classic");
+
+  return (
+    <div
+      data-feature="CHESS_ARENA_STYLE_SELECTOR"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        padding: 12,
+        flexWrap: "wrap"
+      }}
+    >
+      <label htmlFor="chess-board-style" style={{color: "#e8c782"}}>
+        Stilul tablei
+      </label>
+      <select
+        id="chess-board-style"
+        value={style}
+        onChange={(e) => setStyle(e.target.value)}
+        style={{
+          background: "#151b29",
+          color: "#f4d99b",
+          border: "1px solid #c9a55d",
+          borderRadius: 8,
+          padding: "9px 14px"
+        }}
+      >
+        <option value="classic">Royal Classic</option>
+        <option value="futuristic" disabled>Royal Futuristic — în pregătire</option>
+        <option value="cosmic" disabled>Royal Cosmic — în pregătire</option>
+        <option value="zen" disabled>Royal Zen — în pregătire</option>
+      </select>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -287,9 +383,15 @@ fontFamily: "Arial, sans-serif"
     overflow: "hidden",  
     border: "1px solid #40566b"  
   }}>  
-    <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room" camera={{ position: [0, 10.5, 12.5], fov: 42 }}>  
-      <Board game={game} selected={selected} play={play}/>  
-    </Canvas>  
+    <ChessArenaStyleSelector />
+ <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room" camera={{ position: [0, 10.5, 12.5], fov: 42 }}>  
+      <RoyalArchitecture3D />
+ 
+ <group scale={1.12}><Board game={game} selected={selected} play={play}/></group>  
+     {/* ROYAL_ROOM_ACTIVE_V2 */}
+ 
+ <RoyalClassicCameraDepth />
+</Canvas>  
   </section>  
 
   <div style={{ textAlign: "center", padding: 14 }}>  

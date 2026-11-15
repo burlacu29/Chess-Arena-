@@ -1,0 +1,75 @@
+"use client";
+
+import { Suspense, useMemo } from "react";
+import { useTexture } from "@react-three/drei";
+import * as THREE from "three";
+
+function RoyalRoom() {
+  const source = useTexture(
+    "/backgrounds/1000004265.png"
+  );
+
+  const backdrop = useMemo(() => {
+    const t = source.clone();
+
+    // Pastram decorul, fara desenul vechi al marmurei
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(1, 0.49);
+    t.offset.set(0, 0.51);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+
+    return t;
+  }, [source]);
+
+  return (
+    <group>
+      {/* Peretele din spate: lampa, planta, biblioteca */}
+      <mesh position={[0, -4, -16]}>
+        <planeGeometry args={[36, 32]} />
+        <meshBasicMaterial
+          map={backdrop}
+          color="#C7A994"
+          side={THREE.DoubleSide}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Perete lateral stang */}
+      <mesh
+        position={[-16, -4, -1]}
+        rotation={[0, Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[32, 32]} />
+        <meshStandardMaterial
+          color="#24140F"
+          roughness={0.8}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Perete lateral drept */}
+      <mesh
+        position={[16, -4, -1]}
+        rotation={[0, -Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[32, 32]} />
+        <meshStandardMaterial
+          color="#24140F"
+          roughness={0.8}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <Suspense fallback={null}>
+      <RoyalRoom />
+    </Suspense>
+  );
+}

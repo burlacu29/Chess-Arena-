@@ -1,0 +1,75 @@
+"use client";
+
+import { Suspense, useMemo } from "react";
+import { useTexture } from "@react-three/drei";
+import * as THREE from "three";
+
+function RoyalRoom() {
+  const source = useTexture("/backgrounds/royal-wall-gold-lights.png");
+
+  const wall = useMemo(() => {
+    const t = source.clone();
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(1, 0.55);
+    t.offset.set(0, 0.45);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 16;
+    t.needsUpdate = true;
+    return t;
+  }, [source]);
+
+  return (
+    <group>
+
+      {/* Fundal intunecat cu lumini aurii verticale */}
+      <group position={[0, 0, -17.5]}>
+        <mesh position={[0, 5, 0]}>
+          <planeGeometry args={[70, 25]} />
+          <meshBasicMaterial color="#100c0a" />
+        </mesh>
+
+        {[-12, 0, 12].map((x) => (
+          <group key={x} position={[x, 0, 0.05]}>
+            <mesh position={[0, 6, 0]}>
+              <planeGeometry args={[3.5, 13]} />
+              <meshBasicMaterial
+                color="#d78a29"
+                transparent
+                opacity={0.30}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh position={[0, 8, 0.02]}>
+              <planeGeometry args={[1.3, 9]} />
+              <meshBasicMaterial
+                color="#ffbd55"
+                transparent
+                opacity={0.48}
+                depthWrite={false}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* Un singur perete continuu */}
+      <mesh position={[0, 5, -18]}>
+        <planeGeometry args={[44, 18]} />
+        <meshBasicMaterial
+          map={wall}
+          side={THREE.DoubleSide}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <Suspense fallback={null}>
+      <RoyalRoom />
+    </Suspense>
+  );
+}

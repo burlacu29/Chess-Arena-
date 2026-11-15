@@ -1,0 +1,83 @@
+"use client";
+
+import * as THREE from "three";
+import { useMemo } from "react";
+
+function MarbleSurface() {
+  const veins = useMemo(() => {
+    const lines = [];
+
+    for (let i = 0; i < 45; i++) {
+      const points = [];
+      const baseZ = -18 + i * 0.8;
+
+      for (let j = 0; j <= 30; j++) {
+        const x = -20 + j * (40 / 30);
+        const z =
+          baseZ +
+          Math.sin(x * 0.55 + i * 1.7) * 0.22 +
+          Math.sin(x * 1.3 + i * 0.8) * 0.09;
+
+        points.push(new THREE.Vector3(x, -1.13, z));
+      }
+
+      lines.push(
+        new THREE.CatmullRomCurve3(points)
+      );
+    }
+
+    return lines;
+  }, []);
+
+  return (
+    <group>
+      <mesh
+        position={[0, -1.2, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+      >
+        <planeGeometry args={[120, 120]} />
+        <meshPhysicalMaterial
+          color="#090909"
+          metalness={0.42}
+          roughness={0.14}
+          clearcoat={1}
+          clearcoatRoughness={0.08}
+        />
+      </mesh>
+
+      {veins.map((curve, index) => (
+        <mesh key={index}>
+          <tubeGeometry
+            args={[curve, 80, index % 4 === 0 ? 0.012 : 0.005, 4, false]}
+          />
+          <meshStandardMaterial
+            color={index % 4 === 0 ? "#b17b32" : "#65431c"}
+            metalness={0.75}
+            roughness={0.35}
+            transparent
+            opacity={index % 4 === 0 ? 0.75 : 0.35}
+          />
+        </mesh>
+      ))}
+
+      <ambientLight intensity={0.4} color="#fff0d8" />
+      <directionalLight
+        position={[-5, 10, 7]}
+        intensity={1.4}
+        color="#ffe3b0"
+        castShadow
+      />
+      <pointLight
+        position={[4, 6, -4]}
+        intensity={18}
+        distance={18}
+        color="#ffbf67"
+      />
+    </group>
+  );
+}
+
+export default function RoyalArchitecture3D() {
+  return <MarbleSurface />;
+}
