@@ -1,5 +1,6 @@
 "use client";
 import "./royalClassicBackground.css";
+import "./arenaPremium.css";
 
 import * as THREE from "three";
 import { Suspense, useMemo } from "react";
@@ -103,7 +104,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial color={selected === square ? "#E6B66E" : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial color={selected === square ? "#E6B66E" : (file + rank) % 2 === 0 ? "#F0D8B1" : "#111014"} />
 </mesh>
 {piece && (
 <Piece
@@ -136,7 +137,7 @@ onClick={() => play(square)}
       />
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
-<pointLight position={[-5, 5, -3]} intensity={45} color="#7ec9ff"/>
+<pointLight position={[-5, 5, -3]} intensity={45} color="#ffbd79"/>
 <mesh position={[0, -0.075, 0]}>
   <boxGeometry args={[8.22, 0.035, 8.22]} />
   <meshStandardMaterial color="#c89545" metalness={0.4} roughness={0.12} />
@@ -229,6 +230,9 @@ const [game, setGame] = useState(() => new Chess());
 const [selected, setSelected] = useState<Square | null>(null);
 const [message, setMessage] = useState("White to move");
 const [fee, setFee] = useState("20");
+const [theme, setTheme] = useState("Clasic Elegant");
+const [showStyle, setShowStyle] = useState(true);
+const [notice, setNotice] = useState("");
 
 function play(square: Square) {
 const piece = game.get(square);
@@ -257,88 +261,52 @@ setSelected(null);
 setMessage("White to move");
 }
 
-const panel: React.CSSProperties = {
-background: "#192638",
-border: "1px solid #30465c",
-borderRadius: 16,
-padding: 18,
-marginTop: 18
-};
-
+const styles = ["Clasic Elegant", "Futurist", "Zen", "Bibliotecă", "Cosmic"];
 return (
-<main style={{
-minHeight: "100vh", background: "#0b1420",
-color: "#edf3f8", padding: "18px",
-fontFamily: "Arial, sans-serif"
-}}>
-<header style={{ textAlign: "center", marginBottom: 14 }}>
-<h1 style={{ color: "#e2bb70", marginBottom: 5 }}>
-♛ CHESS ARENA
-</h1>
-<p style={{ color: "#9baec0" }}>
-3D Chess • Tournaments • Competition
-</p>
-</header>
-
-<section style={{  
-    height: "min(65vh, 620px)",  
-    minHeight: 360,  
-    borderRadius: 18,  
-    overflow: "hidden",  
-    border: "1px solid #40566b"  
-  }}>  
-    <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room" camera={{ position: [0, 10.5, 12.5], fov: 42 }}>  
-      <Board game={game} selected={selected} play={play}/>  
-    </Canvas>  
-  </section>  
-
-  <div style={{ textAlign: "center", padding: 14 }}>  
-    <strong>{message}</strong>  
-    <p style={{ color: "#9baec0", fontSize: 13 }}>  
-      Tap a piece, then tap its destination. Drag to rotate the board.  
-    </p>  
-    <button onClick={reset} style={{  
-      background: "#d5aa62", color: "#111",  
-      border: 0, borderRadius: 9,  
-      padding: "12px 24px", fontWeight: "bold"  
-    }}>  
-      New Game  
-    </button>  
-  </div>  
-
-  <section style={panel}>  
-    <h2>♟ Player Accounts</h2>  
-    <p>Registration and login — coming soon</p>  
-  </section>  
-
-  <section style={panel}>  
-    <h2>🏆 Tournaments</h2>  
-    <label>Entry fee (€)</label>  
-    <input  
-      type="number" min="0" max="10000"  
-      value={fee}  
-      onChange={e => setFee(e.target.value)}  
-      style={{  
-        display: "block", marginTop: 10,  
-        padding: 12, borderRadius: 8,  
-        width: "100%", maxWidth: 260,  
-        background: "#181410", color: "white",  
-        border: "1px solid #50677c"  
-      }}  
-    />  
-    <p style={{ color: "#9baec0" }}>  
-      Configurable entry fee: €0–€10,000  
-    </p>  
-  </section>  
-
-  <section style={panel}>  
-    <h2>🥇 Prizes</h2>  
-    <p style={{ color: "#9baec0" }}>  
-      Prize structure to be announced.  
-    </p>  
-  </section>  
+<main className="arena-app">
+  <div className="arena-shell">
+    <nav className="arena-top">
+      <div className="arena-logo"><span>♞</span> Chess<span>Arena</span><small> LIVE ●</small></div>
+      <div className="arena-nav">
+        <button className="arena-pill selected" onClick={() => setNotice("Modul 2 jucători este activ.")}>♙ 2 Players⌄</button>
+        <button className="arena-pill" onClick={() => setNotice("Modul 3 jucători este în pregătire.")}>♙ 3 Players</button>
+        <button className="arena-pill" onClick={() => setNotice("Turneele vor fi disponibile în curând.")}>🏆 Tournaments</button>
+      </div>
+      <div className="arena-account"><span className="arena-balance">🪙 €50.00 ＋</span><span className="arena-avatar">●</span><span>YoYo<small>ELO 1587</small></span></div>
+    </nav>
+    <div className="arena-match">
+      <div className="arena-player"><span className="arena-player-icon">♞</span><span>YoYo<small>🇷🇴 ELO 1587</small></span></div>
+      <div className="arena-clock"><strong>09:58</strong><span>◷</span><strong>10:00</strong></div>
+      <div className="arena-player"><span>Gustav L<small>🇧🇷 ELO 1502</small></span><span className="arena-player-icon">♚</span></div>
+    </div>
+    <div className="arena-stage">
+      <div className="arena-room royal-classic-room">
+        <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} camera={{ position: [0, 9.5, 12.8], fov: 43 }}>
+          <Board game={game} selected={selected} play={play}/>
+        </Canvas>
+      </div>
+      <aside className="arena-style">
+        <div className="arena-tabs">
+          <button className={showStyle ? "active" : ""} onClick={() => setShowStyle(true)}>✎ Artă / Style</button>
+          <button className={!showStyle ? "active" : ""} onClick={() => setShowStyle(false)}>⚙ Tablă & Piese</button>
+        </div>
+        <div className="arena-style-content">
+          {showStyle ? styles.map((item, index) => (
+            <button key={item} className={"arena-style-option " + (theme === item ? "active" : "")} onClick={() => {setTheme(item);if(item !== "Clasic Elegant")setNotice("Stilul " + item + " este selectat; decorul alternativ va fi adăugat ulterior.");}}>
+              <span className={"arena-thumb thumb-" + index}></span><span>{item}</span><span>{theme === item ? "◉" : "○"}</span>
+            </button>
+          )) : <div className="arena-style-help">Tablă premium negru-crem<br/>Piese 3D clasice<br/>Rotește tabla cu mouse-ul sau degetul.</div>}
+          <div className="arena-intensity">☼ Intensitate <input type="range" min="0" max="100" defaultValue="75" aria-label="Intensitate" /></div>
+        </div>
+      </aside>
+    </div>
+    <div className="arena-bottom">
+      <div className="arena-bottom-tools"><button onClick={() => setNotice("Setări în pregătire.")}>⚙</button><button onClick={() => document.documentElement.requestFullscreen?.()}>⛶</button></div>
+      <button className="arena-money" onClick={() => setNotice("Jocurile pe bani nu sunt activate.")}>🪙 Play for Money ⌄</button>
+      <div className="arena-actions"><button onClick={() => setNotice("Remiză propusă.")}>♧ Remiză</button><button onClick={reset}>⚑ Joc nou</button><button onClick={() => setNotice("Selectează o piesă și apoi destinația.")}>ⓘ</button></div>
+    </div>
+    <div className="arena-status" aria-live="polite">{notice || message} <span>• Atinge piesa, apoi destinația.</span></div>
+  </div>
 </main>
-
 );
 }
-
