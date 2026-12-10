@@ -411,10 +411,7 @@ fontFamily: "Arial, sans-serif"
     <ChessArenaMenu />
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
-    <label htmlFor="chess-board-style" style={{color: "#e8c782"}}>
-        Stilul tablei
-      </label>
-      <select
+    <select
         id="chess-board-style"
         value={style}
         onChange={(e) => setStyle(e.target.value)}
