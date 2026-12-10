@@ -49,3 +49,20 @@
   .arena-style{background:rgba(19,15,17,.92)}
   .arena-room.royal-classic-room::before{background-size:cover;background-position:center}
 }
+
+
+/* Navigation stays beneath the marble chess scene, never in the header. */
+.arena-top{justify-content:space-between}
+.arena-bottom{flex-wrap:wrap;justify-content:center;gap:12px}
+.arena-bottom .arena-nav{order:0;flex:1 1 100%;width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:5px 0 11px;border-bottom:1px solid #6b4c29}
+.arena-bottom .arena-pill{border-color:#b5874e;background:rgba(29,18,12,.9);color:#ffe0a2}
+.arena-bottom .arena-bottom-tools{order:1;margin-right:auto}
+.arena-bottom .arena-money{order:2}
+.arena-bottom .arena-actions{order:3;margin-left:auto}
+@media(max-width:580px){
+ .arena-top .arena-nav{display:none}
+ .arena-bottom .arena-nav{order:0;width:100%;justify-content:center}
+ .arena-bottom .arena-pill{flex:1 1 auto}
+ .arena-bottom .arena-money{order:2}
+ .arena-room{height:min(105vw,480px)}
+}
