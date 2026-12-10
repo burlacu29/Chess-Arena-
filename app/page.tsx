@@ -370,8 +370,8 @@ setMessage("White to move");
 }
 
 const panel: React.CSSProperties = {
-background: "rgba(45,28,18,.9)",
-border: "1px solid #b98a43",
+background: "rgba(39,25,52,.9)",
+border: "1px solid #9872bd",
 borderRadius: 16,
 padding: 18,
 marginTop: 18
@@ -390,7 +390,7 @@ fontFamily: "Arial, sans-serif"
 <h1 style={{ color: "#e2bb70", marginBottom: 5 }}>
 ♛ CHESS ARENA
 </h1>
-<p style={{ color: "#9baec0" }}>
+<p style={{ color: "#c1a9d7" }}>
 3D Chess • Tournaments • Competition
 </p>
 </header>
@@ -403,7 +403,7 @@ fontFamily: "Arial, sans-serif"
     background: "url('/backgrounds/1000004265.png') center center / cover no-repeat",
     borderRadius: 18,  
     overflow: "hidden",  
-    border: "1px solid #b98a43"  
+    border: "1px solid #9872bd"  
   }}>  
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
@@ -416,17 +416,17 @@ fontFamily: "Arial, sans-serif"
         value={style}
         onChange={(e) => setStyle(e.target.value)}
         style={{
-          background: "#151b29",
+          background: "#271a37",
           color: "#f4d99b",
-          border: "1px solid #c9a55d",
+          border: "1px solid #9872bd",
           borderRadius: 8,
           padding: "9px 14px"
         }}
       >
         <option value="classic">Royal Classic</option>
         <option value="futuristic">Royal Futuristic</option>
-        <option value="cosmic" disabled>Royal Cosmic — în pregătire</option>
-        <option value="zen" disabled>Royal Zen — în pregătire</option>
+        <option value="cosmic" disabled>Royal Cosmic — Coming Soon</option>
+        <option value="zen" disabled>Royal Zen — Coming Soon</option>
       </select>
   </div>
 </div>
@@ -449,7 +449,7 @@ fontFamily: "Arial, sans-serif"
 
   <div style={{ textAlign: "center", padding: 14 }}>  
     <strong>{message}</strong>  
-    <p style={{ color: "#9baec0", fontSize: 13 }}>  
+    <p style={{ color: "#c1a9d7", fontSize: 13 }}>  
       Tap a piece, then tap its destination. Drag to rotate the board.  
     </p>  
     <button onClick={reset} style={{  
@@ -481,14 +481,14 @@ fontFamily: "Arial, sans-serif"
         border: "1px solid #50677c"  
       }}  
     />  
-    <p style={{ color: "#9baec0" }}>  
+    <p style={{ color: "#c1a9d7" }}>  
       Configurable entry fee: €0–€10,000  
     </p>  
   </section>  
 
   <section style={panel}>  
     <h2>🥇 Prizes</h2>  
-    <p style={{ color: "#9baec0" }}>  
+    <p style={{ color: "#c1a9d7" }}>  
       Prize structure to be announced.  
     </p>  
   </section>  
