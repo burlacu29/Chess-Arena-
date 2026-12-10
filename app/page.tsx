@@ -395,7 +395,7 @@ fontFamily: "Arial, sans-serif"
 </p>
 </header>
 
-<div style={{position:"relative",zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",padding:"12px 16px",marginBottom:12,background:"rgba(45,28,18,.88)",border:"1px solid #b98a43",borderRadius:12}}>
+<div style={{position:"relative",zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 10px",marginBottom:8,background:"rgba(45,28,18,.88)",border:"1px solid #b98a43",borderRadius:12}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
     <ChessArenaMenu />
@@ -427,15 +427,17 @@ fontFamily: "Arial, sans-serif"
 
 </div>
 <section style={{  
-    height: "min(65vh, 620px)",  
-    minHeight: 360,  
+    height: "min(72vh, 720px)",  
+    minHeight: 430,
+    padding: 0,
+    background: "url('/backgrounds/1000004265.png') center center / cover no-repeat",
     borderRadius: 18,  
     overflow: "hidden",  
     border: "1px solid #b98a43"  
   }}>  
     <ChessArenaStyleSelector />
  <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room"
-    style={{ background: "transparent" }} camera={{ position: [0, 13, 10], fov: 42 }}>  
+    style={{ background: "transparent", width: "100%", height: "100%" }} camera={{ position: [0, 13, 12], fov: 48 }}>  
       
  
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
