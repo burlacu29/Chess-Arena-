@@ -255,9 +255,9 @@ styleMode={styleMode}
       </RoundedBox>
       {/* REFERENCE_FRAME: visible raised dark walnut border and twin golden inlays */}
       {[
-        { distance: 4.27, thickness: 0.68, color: "#251006", y: 0.115, height: 0.22 },
-        { distance: 4.035, thickness: 0.054, color: "#F5C16A", y: 0.24, height: 0.022 },
-        { distance: 4.53, thickness: 0.076, color: "#D59A43", y: 0.24, height: 0.022 },
+        { distance: 4.57, thickness: 1.156, color: "#251006", y: 0.115, height: 0.22 },
+        { distance: 4.065, thickness: 0.065, color: "#F5C16A", y: 0.24, height: 0.022 },
+        { distance: 5.055, thickness: 0.10, color: "#D59A43", y: 0.24, height: 0.022 },
       ].flatMap((rail, index) => [
         <mesh key={`rim-front-${index}`} position={[0, rail.y, rail.distance]} castShadow receiveShadow>
           <boxGeometry args={[9.15, rail.height, rail.thickness]} />
@@ -276,20 +276,33 @@ styleMode={styleMode}
           <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>,
       ])}
-      {[-0.24, -0.76].map((y, index) => [
-        <mesh key={`side-front-gold-${index}`} position={[0, y, 4.29]}>
+      {/* Additional golden marquetry on the visible front of the widened walnut frame */}
+      {[-3.2, -2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4, 3.2].map((x, i) => (
+        <mesh key={`front-inlay-${i}`} position={[x, 0.235, 4.57]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+          <boxGeometry args={[0.10, 0.10, 0.012]} />
+          <meshStandardMaterial color="#E9B65C" metalness={0.9} roughness={0.13} />
+        </mesh>
+      ))}
+      {[-3.2, -2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4, 3.2].map((z, i) => (
+        <mesh key={`side-inlay-${i}`} position={[-4.57, 0.235, z]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+          <boxGeometry args={[0.10, 0.10, 0.012]} />
+          <meshStandardMaterial color="#E9B65C" metalness={0.9} roughness={0.13} />
+        </mesh>
+      ))}
+            {[-0.24, -0.76].map((y, index) => [
+        <mesh key={`side-front-gold-${index}`} position={[0, y, 5.15]}>
           <boxGeometry args={[8.38, 0.035, 0.04]} />
           <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
         </mesh>,
-        <mesh key={`side-back-gold-${index}`} position={[0, y, -4.29]}>
+        <mesh key={`side-back-gold-${index}`} position={[0, y, -5.15]}>
           <boxGeometry args={[8.38, 0.035, 0.04]} />
           <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
         </mesh>,
-        <mesh key={`side-left-gold-${index}`} position={[-4.29, y, 0]}>
+        <mesh key={`side-left-gold-${index}`} position={[-5.15, y, 0]}>
           <boxGeometry args={[0.04, 0.035, 8.38]} />
           <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
         </mesh>,
-        <mesh key={`side-right-gold-${index}`} position={[4.29, y, 0]}>
+        <mesh key={`side-right-gold-${index}`} position={[5.15, y, 0]}>
           <boxGeometry args={[0.04, 0.035, 8.38]} />
           <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
         </mesh>,
@@ -345,7 +358,7 @@ styleMode={styleMode}
       
       
       {squares}
-<OrbitControls minAzimuthAngle={0} maxAzimuthAngle={0} enablePan={false}
+<OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
 minDistance={5.5}
 maxDistance={15}
 minPolarAngle={0.35}
