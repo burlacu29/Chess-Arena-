@@ -343,7 +343,7 @@ const [fee, setFee] = useState("20");
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
 const validStake = stake.trim() !== "" && Number.isFinite(stakeAmount) && stakeAmount > 0;
-const platformRate = stakeAmount > 2000 ? 0.05 : stakeAmount > 1000 ? 0.07 : 0.09;
+const platformRate = stakeAmount > 2000 ? 0.03 : stakeAmount > 1000 ? 0.04 : 0.06;
 const platformFee = validStake ? Math.round(stakeAmount * platformRate * 100) / 100 : 0;
 const euro = (amount: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(amount);
 const [style, setStyle] = useState("classic");
@@ -480,9 +480,9 @@ fontFamily: "Arial, sans-serif"
       onChange={e => setStake(e.target.value)}
       style={{ display: "block", marginTop: 10, padding: 12, borderRadius: 8, width: "100%", maxWidth: 260, background: "#271a37", color: "#fff", border: "1px solid #9872bd" }}
     />
-    <p>Platform fee: {validStake ? `${(platformRate * 100).toFixed(0)}% — ${euro(platformFee)}` : "Enter an amount greater than €0"}</p>
-    <p style={{ color: "#c1a9d7" }}>Up to €1,000: 9% · Over €1,000 to €2,000: 7% · Over €2,000: 5%</p>
-    <p style={{ color: "#c1a9d7", fontSize: 13 }}>The fee is calculated on the full match amount, not progressively by bracket. No funds are collected.</p>
+    <p>Platform fee per player: {validStake ? `${(platformRate * 100).toFixed(0)}% — ${euro(platformFee)}` : "Enter an amount greater than €0"}</p>
+    <p style={{ color: "#c1a9d7" }}>€0–€1,000: 6% per player · Over €1,000 to €2,000: 4% per player · Over €2,000: 3% per player</p>
+    <p style={{ color: "#c1a9d7", fontSize: 13 }}>The fee is calculated separately for each player on their entered amount, not progressively by bracket. No funds are collected.</p>
   </section>
 
   <section style={panel}>  
