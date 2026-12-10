@@ -28,3 +28,24 @@
   .arena-account{font-size:11px}
   .arena-style-content{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Preview: controls in the same scene; responsive without hiding the chessboard. */
+.arena-shell{max-width:1440px}
+.arena-stage{height:clamp(600px,65vw,850px)}
+.arena-room.royal-classic-room{background:#100907}
+.arena-match{left:50%;transform:translateX(-50%);width:min(54%,690px);top:12px}
+.arena-style{top:68px;right:14px;background:rgba(19,15,17,.82)}
+.arena-room canvas{width:100%!important;height:100%!important}
+@media (max-width:850px) and (min-width:581px){
+  .arena-stage{height:clamp(570px,78vw,720px)}
+  .arena-match{left:40%;width:68%}
+  .arena-style{top:80px;right:8px;width:175px}
+}
+@media(max-width:580px){
+  .arena-stage{height:auto}
+  .arena-match{left:auto;transform:none;width:100%;top:auto}
+  .arena-room{height:min(105vw,480px);min-height:320px}
+  .arena-style{background:rgba(19,15,17,.92)}
+  .arena-room.royal-classic-room::before{background-size:cover;background-position:center}
+}
