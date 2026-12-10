@@ -1,28 +1,14 @@
-/*!****************************************************************************************************************************************************************************************************************************************************************************!*\
-  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[3]!./app/royalClassicBackground.css ***!
-  \****************************************************************************************************************************************************************************************************************************************************************************/
+/*!*******************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[3]!./app/royal-library.css ***!
+  \*******************************************************************************************************************************************************************************************************************************************************************/
 
-/* Royal Classic - fundal fix, fara obiecte */
-.royal-classic-room,
-.royal-classic-room-actual {
-  position: relative;
-  background:
-    radial-gradient(ellipse 12% 75% at 18% 35%,
-      rgba(255, 160, 70, .38), transparent 100%),
-    radial-gradient(ellipse 12% 75% at 50% 30%,
-      rgba(255, 180, 95, .30), transparent 100%),
-    radial-gradient(ellipse 12% 75% at 82% 35%,
-      rgba(255, 145, 60, .38), transparent 100%),
-    linear-gradient(180deg, #2b1b15 0%, #130e0d 65%, #080707 100%) !important;
-  background-image:
-    radial-gradient(ellipse 12% 75% at 18% 35%, rgba(255,160,70,.38), transparent),
-    radial-gradient(ellipse 12% 75% at 50% 30%, rgba(255,180,95,.30), transparent),
-    radial-gradient(ellipse 12% 75% at 82% 35%, rgba(255,145,60,.38), transparent),
-    linear-gradient(180deg, #2b1b15, #130e0d 65%, #080707) !important;
+.royal-classic-room {
+  background-image: url('/royal-library.jpg') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
 }
-
-.royal-classic-room::before,
-.royal-classic-room::after {
-  background-image: none !important;
+.royal-classic-room canvas {
+  background: transparent !important;
 }
 

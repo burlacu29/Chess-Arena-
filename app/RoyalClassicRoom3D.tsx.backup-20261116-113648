@@ -1,0 +1,55 @@
+
+function ChessArenaSixGoldenColumns() {
+  const positions = [-7.8, -6.2, -4.6, 4.6, 6.2, 7.8];
+
+  return (
+    <group name="ChessArenaSixGoldenColumns">
+      {positions.map((x, i) => (
+        <group key={i} position={[x, 0, -7.5]}>
+          <mesh position={[0, 2.4, 0]}>
+            <boxGeometry args={[0.13, 5.6, 0.12]} />
+            <meshBasicMaterial
+              color="#ffae36"
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[0, 2.4, -0.08]}>
+            <planeGeometry args={[0.7, 6.1]} />
+            <meshBasicMaterial
+              color="#ff9d27"
+              transparent
+              opacity={0.16}
+              depthWrite={false}
+            />
+          </mesh>
+          <pointLight
+            position={[0, 0.5, 0.5]}
+            color="#ff9b30"
+            intensity={3}
+            distance={5}
+          />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+"use client";
+
+import * as THREE from "three";
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <group>
+ <ChessArenaSixGoldenColumns />
+      <mesh position={[0, 8, -20]}>
+        <planeGeometry args={[100, 50]} />
+        <meshBasicMaterial
+          color="#080808"
+          side={THREE.DoubleSide}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}

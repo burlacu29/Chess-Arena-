@@ -1,141 +1,89 @@
 "use client";
 
-import { Suspense, useMemo } from "react";
-import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
+import { useMemo } from "react";
 
+function GoldenWallTexture() {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048;
+    canvas.height = 1024;
 
-function RoyalWallGoldBeams() {
-  return (
-    <group name="royal-wall-gold-beams">
-      {[-15, -7.5, 0, 7.5, 15].map((x) => (
-        <group key={x} position={[x, 8, -17.70]}>
-          <mesh>
-            <planeGeometry args={[3.8, 9]} />
-            <meshBasicMaterial
-              color="#ffae35"
-              transparent
-              opacity={0.16}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[0, 0, 0.015]}>
-            <planeGeometry args={[1.2, 9]} />
-            <meshBasicMaterial
-              color="#ffd17a"
-              transparent
-              opacity={0.24}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[0, 0, 0.03]}>
-            <planeGeometry args={[0.25, 9]} />
-            <meshBasicMaterial
-              color="#ffe4a5"
-              transparent
-              opacity={0.35}
-              depthWrite={false}
-            />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
+    const ctx = canvas.getContext("2d")!;
+
+    ctx.fillStyle = "#090807";
+    ctx.fillRect(0, 0, 2048, 1024);
+
+    const lights = [170, 510, 850, 1190, 1530, 1870];
+
+    lights.forEach((x) => {
+      // Lumina verticala difuza
+      const vertical = ctx.createLinearGradient(
+        x - 145, 0, x + 145, 0
+      );
+
+      vertical.addColorStop(0, "rgba(255,125,20,0)");
+      vertical.addColorStop(0.25, "rgba(255,145,35,0.08)");
+      vertical.addColorStop(0.5, "rgba(255,190,90,0.38)");
+      vertical.addColorStop(0.75, "rgba(255,145,35,0.08)");
+      vertical.addColorStop(1, "rgba(255,125,20,0)");
+
+      ctx.fillStyle = vertical;
+      ctx.fillRect(x - 145, 0, 290, 1024);
+
+      // Halou cald la baza peretelui
+      const glow = ctx.createRadialGradient(
+        x, 930, 5,
+        x, 930, 310
+      );
+
+      glow.addColorStop(0, "rgba(255,190,85,0.72)");
+      glow.addColorStop(0.2, "rgba(255,145,35,0.35)");
+      glow.addColorStop(0.55, "rgba(200,85,15,0.10)");
+      glow.addColorStop(1, "rgba(120,40,0,0)");
+
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 320, 600, 640, 424);
+    });
+
+    const result = new THREE.CanvasTexture(canvas);
+    result.colorSpace = THREE.SRGBColorSpace;
+    result.anisotropy = 8;
+
+    return result;
+  }, []);
+
+  return texture;
 }
 
-function RoyalRoom() {
-  const source = useTexture("/backgrounds/royal-wall-gold-lights.png");
-
-  const wall = useMemo(() => {
-    const t = source.clone();
-    t.wrapS = THREE.ClampToEdgeWrapping;
-    t.wrapT = THREE.ClampToEdgeWrapping;
-    t.repeat.set(1, 0.55);
-    t.offset.set(0, 0.45);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 16;
-    t.needsUpdate = true;
-    return t;
-  }, [source]);
+export default function RoyalClassicRoom3D() {
+  const wall = GoldenWallTexture();
 
   return (
-    <group>
- <RoyalWallGoldBeams />
+    <group name="RoyalClassicGoldenRoom">
 
-      {/* Fundal intunecat cu lumini aurii verticale */}
-      <group position={[0, 0, -17.5]}>
-        <mesh position={[0, 5, 0]}>
-          <planeGeometry args={[70, 25]} />
-          <meshBasicMaterial color="#100c0a" />
-        </mesh>
-
-        {[-12, 0, 12].map((x) => (
-          <group key={x} position={[x, 0, 0.05]}>
-            <mesh position={[0, 6, 0]}>
-              <planeGeometry args={[3.5, 13]} />
-              <meshBasicMaterial
-                color="#d78a29"
-                transparent
-                opacity={0.30}
-                depthWrite={false}
-              />
-            </mesh>
-            <mesh position={[0, 8, 0.02]}>
-              <planeGeometry args={[1.3, 9]} />
-              <meshBasicMaterial
-                color="#ffbd55"
-                transparent
-                opacity={0.48}
-                depthWrite={false}
-              />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* Un singur perete continuu */}
-      <mesh position={[0, 5, -18]}>
-        <planeGeometry args={[44, 18]} />
+      {/* Peretele principal */}
+      <mesh position={[0, 7, -19]}>
+        <planeGeometry args={[38, 16]} />
         <meshBasicMaterial
           map={wall}
           side={THREE.DoubleSide}
           toneMapped={false}
         />
       </mesh>
+
+      {/* Iluminare aurie ambientala */}
+      {[-13, -8, -3, 3, 8, 13].map((x, i) => (
+        <pointLight
+          key={i}
+          position={[x, 3, -11]}
+          color="#ffb45e"
+          intensity={35}
+          distance={28}
+          decay={2}
+        />
+      ))}
+
     </group>
-  );
-}
-
-export default function RoyalClassicRoom3D() {
-  return (
-    <Suspense fallback={null}>
-      <RoyalRoom />
-      {/* royal-gold-wall-panel */}
-      <group position={[0, 0, -17.65]}>
-        <mesh position={[0, 8, 0]}>
-          <planeGeometry args={[44, 18]} />
-          <meshBasicMaterial color="#100d0c" toneMapped={false} />
-        </mesh>
-        {[-19, -12, -5, 2, 9, 16].map((x) => (
-          <group key={x} position={[x, 0, 0.03]}>
-            <mesh position={[0, 9.5, 0]}>
-              <planeGeometry args={[0.13, 15]} />
-              <meshBasicMaterial color="#ffbb55" toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 9.5, -0.01]}>
-              <planeGeometry args={[1.5, 16]} />
-              <meshBasicMaterial
-                color="#a64b12"
-                transparent
-                opacity={0.23}
-                depthWrite={false}
-                toneMapped={false}
-              />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-    </Suspense>
   );
 }

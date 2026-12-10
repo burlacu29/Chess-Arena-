@@ -1,0 +1,15 @@
+
+.royal-classic-room {
+  background-image: url('/royal-library.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+
+.royal-classic-room {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}

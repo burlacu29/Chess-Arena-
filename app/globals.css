@@ -1,0 +1,85 @@
+
+.royal-classic-room {
+  background-image: url('/royal-library.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+
+.royal-classic-room {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+.royal-classic-room,
+.royal-classic-room canvas {
+  background: transparent !important;
+}
+
+section:has(.royal-classic-room) {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+
+/* Royal Classic - fundal fotografic */
+section:has(.royal-classic-room) {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+.royal-classic-room {
+  background: transparent !important;
+}
+
+/* Chess Arena - fundal Royal Classic */
+section:has(.royal-classic-room) {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+section:has(.royal-classic-room) canvas {
+  background: transparent !important;
+}
+
+/* Fundal Royal Classic */
+section:has(.royal-classic-room) {
+  background: url('/backgrounds/1000004265.png') center center / cover no-repeat !important;
+}
+
+section:has(.royal-classic-room) .royal-classic-room,
+section:has(.royal-classic-room) canvas {
+  background: transparent !important;
+}
+
+/* Fundal Royal Classic */
+.royal-classic-room {
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+
+/* CHESS ARENA — fundal Royal Classic */
+section:has(.royal-classic-room) {
+  position: relative !important;
+  isolation: isolate;
+  background-color: #344f5c !important;
+  background-image: url('/backgrounds/1000004265.png') !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+}
+
+section:has(.royal-classic-room) canvas {
+  background: transparent !important;
+}

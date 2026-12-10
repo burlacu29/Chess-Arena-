@@ -1,12 +1,20 @@
 "use client";
+import "./royal-library.css";
+import ChessArenaMenu from "./ChessArenaMenu";import { futuristicCrystalMaterial } from "./FuturisticCrystal";
+import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
+
+
+import RoyalArchitecture3D from "./RoyalArchitecture3D";
+
+import { Color as ChessBackdropColor } from "three";
 
 import * as React from "react";
 
-import RoyalArchitecture3D from "./RoyalArchitecture3D";
-import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
+
+
 import { useLoader } from "@react-three/fiber";
 
-import "./royalClassicBackground.css";
+/* Fundalul vechi dezactivat */
 
 import * as THREE from "three";
 import { Suspense, useMemo } from "react";
@@ -40,7 +48,7 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
-function PremiumModel({ url }: { url: string }) {
+function PremiumModel({ url, crystal = false }: { url: string; crystal?: boolean }) {
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -59,20 +67,39 @@ function PremiumModel({ url }: { url: string }) {
     const scale = 0.85 / Math.max(size.x, size.z, 0.001);
     copy.position.set(-center.x, -bounds.min.y, -center.z);
     const holder = new THREE.Group();
+    if (crystal) {
+      copy.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: url.includes("_b") ? "#171b29" : "#eef5ff",
+            metalness: 0.12,
+            roughness: 0.015,
+            transmission: 0.38,
+            thickness: 2,
+            ior: 1.5,
+            clearcoat: 1,
+            clearcoatRoughness: 0.005,
+            envMapIntensity: 3
+          });
+        }
+      });
+    }
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene]);
+  }, [scene, crystal]);
   return <primitive object={model} />;
 }
 
-function Piece({ type, color, x, z, onClick }: {
+function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
   type: string;
   color: string;
   x: number;
   z: number;
   onClick: () => void;
+ styleMode?: string;
 }) {
+  const futuristic = styleMode === "futuristic";
   const base = CHESS_MODELS[type];
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
   const filename = String(number).padStart(2, "0") + base.slice(2);
@@ -86,7 +113,7 @@ function Piece({ type, color, x, z, onClick }: {
         onClick();
       }}>
       <Suspense fallback={null}>
-        <PremiumModel url={url} />
+        <PremiumModel url={url} crystal={futuristic} />
       </Suspense>
     </group>
   );
@@ -97,7 +124,7 @@ function Piece({ type, color, x, z, onClick }: {
 function RoyalClassic3DMarble() {
   const texture = useLoader(
     THREE.TextureLoader,
-    "/backgrounds/royal-classic-marble.jpg"
+    ""
   );
 
   texture.wrapS = THREE.RepeatWrapping;
@@ -138,10 +165,15 @@ function RoyalClassicCameraDepth() {
   return null;
 }
 
-function Board({ game, selected, play }: {
+function Board({ game, selected, play, styleMode = "classic" }: {
 game: Chess; selected: Square | null;
 play: (square: Square) => void;
 }) {
+  const crystalWhite = futuristicCrystalMaterial(true);
+  const crystalBlack = futuristicCrystalMaterial(false);
+ crystalWhite.roughness = 0.06;
+ crystalBlack.roughness = 0.06;
+
 const squares = [];
 for (let rank = 0; rank < 8; rank++) {
 for (let file = 0; file < 8; file++) {
@@ -269,7 +301,7 @@ onClick={() => play(square)}
       
       
       {squares}
-<OrbitControls  
+<OrbitControls minAzimuthAngle={0} maxAzimuthAngle={0} minPolarAngle={0.45} maxPolarAngle={1.15}  
 enablePan={false}  
 minDistance={5.5}  
 maxDistance={15}  
@@ -296,26 +328,7 @@ function ChessArenaStyleSelector() {
         flexWrap: "wrap"
       }}
     >
-      <label htmlFor="chess-board-style" style={{color: "#e8c782"}}>
-        Stilul tablei
-      </label>
-      <select
-        id="chess-board-style"
-        value={style}
-        onChange={(e) => setStyle(e.target.value)}
-        style={{
-          background: "#151b29",
-          color: "#f4d99b",
-          border: "1px solid #c9a55d",
-          borderRadius: 8,
-          padding: "9px 14px"
-        }}
-      >
-        <option value="classic">Royal Classic</option>
-        <option value="futuristic" disabled>Royal Futuristic — în pregătire</option>
-        <option value="cosmic" disabled>Royal Cosmic — în pregătire</option>
-        <option value="zen" disabled>Royal Zen — în pregătire</option>
-      </select>
+      
     </div>
   );
 }
@@ -362,12 +375,43 @@ marginTop: 18
 };
 
 return (
+<>
+
+
 <main style={{
 minHeight: "100vh", background: "#0b1420",
 color: "#edf3f8", padding: "18px",
 fontFamily: "Arial, sans-serif"
 }}>
 <header style={{ textAlign: "center", marginBottom: 14 }}>
+<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:"12px 20px"}}>
+  <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
+    <ChessArenaMenu />
+  </div>
+  <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
+    <label htmlFor="chess-board-style" style={{color: "#e8c782"}}>
+        Stilul tablei
+      </label>
+      <select
+        id="chess-board-style"
+        value={style}
+        onChange={(e) => setStyle(e.target.value)}
+        style={{
+          background: "#151b29",
+          color: "#f4d99b",
+          border: "1px solid #c9a55d",
+          borderRadius: 8,
+          padding: "9px 14px"
+        }}
+      >
+        <option value="classic">Royal Classic</option>
+        <option value="futuristic">Royal Futuristic</option>
+        <option value="cosmic" disabled>Royal Cosmic — în pregătire</option>
+        <option value="zen" disabled>Royal Zen — în pregătire</option>
+      </select>
+  </div>
+</div>
+
 <h1 style={{ color: "#e2bb70", marginBottom: 5 }}>
 ♛ CHESS ARENA
 </h1>
@@ -384,13 +428,27 @@ fontFamily: "Arial, sans-serif"
     border: "1px solid #40566b"  
   }}>  
     <ChessArenaStyleSelector />
- <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room" camera={{ position: [0, 10.5, 12.5], fov: 42 }}>  
-      <RoyalArchitecture3D />
+ <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room"
+    style={{
+      backgroundImage: "url('/backgrounds/1000004265.png')",
+      backgroundSize: "cover",
+      backgroundPosition: "center center",
+      backgroundRepeat: "no-repeat"
+    }}
+    style={{
+      backgroundImage: 'url("/backgrounds/1000004265.png")',
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+      backgroundRepeat: "no-repeat"
+    }} camera={{ position: [0, 13, 10], fov: 42 }}>  
+      
  
- <group scale={1.12}><Board game={game} selected={selected} play={play}/></group>  
+ <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
+ 
+ <Board game={game} selected={selected} play={play} styleMode="futuristic" /></group>  
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
- <RoyalClassicCameraDepth />
+ {/* RoyalClassicCameraDepth dezactivat temporar */}
 </Canvas>  
   </section>  
 
@@ -441,6 +499,8 @@ fontFamily: "Arial, sans-serif"
   </section>  
 </main>
 
+
+</>
 );
 }
 

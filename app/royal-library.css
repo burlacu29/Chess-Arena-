@@ -1,0 +1,10 @@
+
+.royal-classic-room {
+  background-image: url('/royal-library.jpg') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+.royal-classic-room canvas {
+  background: transparent !important;
+}

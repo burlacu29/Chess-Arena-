@@ -1,0 +1,65 @@
+"use client";
+
+import * as THREE from "three";
+
+function ChessArenaSixGoldenColumns() {
+  const positions = [-13, -9, -5, 5, 9, 13];
+
+  return (
+    <group name="ChessArenaSixGoldenColumns">
+      {positions.map((x, i) => (
+        <group key={i} position={[x, 0, -19.5]}>
+          {/* Coloana verticala aurie */}
+          <mesh position={[0, 8, 0]}>
+            <boxGeometry args={[0.22, 16, 0.15]} />
+            <meshBasicMaterial
+              color="#ffb238"
+              toneMapped={false}
+            />
+          </mesh>
+
+          {/* Halou luminos */}
+          <mesh position={[0, 8, 0.08]}>
+            <planeGeometry args={[2.1, 17]} />
+            <meshBasicMaterial
+              color="#ff8c18"
+              transparent
+              opacity={0.13}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+
+          {/* Lumina calda */}
+          <pointLight
+            position={[0, 4, 1]}
+            color="#ff9d35"
+            intensity={30}
+            distance={15}
+            decay={2}
+          />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export default function RoyalClassicRoom3D() {
+  return (
+    <group>
+      {/* Peretele negru */}
+      <mesh position={[0, 8, -20]}>
+        <planeGeometry args={[100, 50]} />
+        <meshBasicMaterial
+          color="#080808"
+          side={THREE.DoubleSide}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Cele sase coloane aurii */}
+      <ChessArenaSixGoldenColumns />
+    </group>
+  );
+}

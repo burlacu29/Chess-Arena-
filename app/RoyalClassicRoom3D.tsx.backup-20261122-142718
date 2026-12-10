@@ -1,0 +1,98 @@
+"use client";
+
+import * as THREE from "three";
+import { useMemo } from "react";
+
+function GoldenAtmosphereTexture() {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048;
+    canvas.height = 1024;
+    const ctx = canvas.getContext("2d")!;
+
+    ctx.fillStyle = "#080707";
+    ctx.fillRect(0, 0, 2048, 1024);
+
+    // Sase zone de lumina, nu bare solide.
+    const centers = [190, 500, 810, 1238, 1548, 1858];
+
+    centers.forEach((cx, i) => {
+      const glow = ctx.createRadialGradient(
+        cx, 820, 8,
+        cx, 820, 410
+      );
+      glow.addColorStop(0, "rgba(255,172,60,0.85)");
+      glow.addColorStop(0.12, "rgba(255,126,24,0.48)");
+      glow.addColorStop(0.45, "rgba(190,75,10,0.16)");
+      glow.addColorStop(1, "rgba(120,35,0,0)");
+
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - 420, 390, 840, 634);
+
+      // Fascicul vertical cu margini foarte moi.
+      const beam = ctx.createLinearGradient(
+        cx - 115, 0, cx + 115, 0
+      );
+      beam.addColorStop(0, "rgba(255,155,35,0)");
+      beam.addColorStop(0.25, "rgba(255,135,30,0.035)");
+      beam.addColorStop(0.5, "rgba(255,188,95,0.23)");
+      beam.addColorStop(0.75, "rgba(255,135,30,0.035)");
+      beam.addColorStop(1, "rgba(255,155,35,0)");
+
+      ctx.fillStyle = beam;
+      ctx.fillRect(cx - 115, 0, 230, 850);
+
+      // Stralucire concentrata aproape de baza.
+      const foot = ctx.createRadialGradient(
+        cx, 870, 2,
+        cx, 870, 105
+      );
+      foot.addColorStop(0, "rgba(255,204,110,0.8)");
+      foot.addColorStop(0.3, "rgba(255,139,36,0.35)");
+      foot.addColorStop(1, "rgba(255,110,15,0)");
+      ctx.fillStyle = foot;
+      ctx.fillRect(cx - 110, 760, 220, 220);
+    });
+
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, []);
+
+  return texture;
+}
+
+export default function RoyalClassicRoom3D() {
+  const atmosphere = GoldenAtmosphereTexture();
+
+  return (
+    <group name="RoyalClassicGoldenAtmosphere">
+      {/* Perete cu iluminare aurie graduala */}
+      <mesh position={[0, 8, -20]}>
+        <planeGeometry args={[40, 20]} />
+        <meshBasicMaterial
+          map={atmosphere}
+          side={THREE.DoubleSide}
+          toneMapped={false}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Lumina reala pentru reflexii pe marmura */}
+      {[-12, -7.5, -3, 3, 7.5, 12].map((x, i) => (
+        <pointLight
+          key={i}
+          position={[x, 0.8, -7]}
+          color="#ffae53"
+          intensity={i === 2 || i === 3 ? 18 : 12}
+          distance={13}
+          decay={2}
+        />
+      ))}
+
+      {/* Lumina ambientala calda, discreta */}
+      <ambientLight color="#a86b35" intensity={0.12} />
+    </group>
+  );
+}
