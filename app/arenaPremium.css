@@ -66,3 +66,20 @@
  .arena-bottom .arena-money{order:2}
  .arena-room{height:min(105vw,480px)}
 }
+
+
+/* Marble-room final layout: background visible behind the transparent WebGL canvas. */
+.arena-app{background:#080604!important}
+.arena-shell{background:#100c0b!important}
+.arena-stage{background:#100907 url("/backgrounds/1000004265.png") center center / cover no-repeat!important}
+.arena-room.royal-classic-room{background:transparent!important}
+.arena-room.royal-classic-room::before{background-image:url("/backgrounds/1000004265.png")!important;background-size:cover!important;background-position:center center!important}
+.arena-room canvas{background:transparent!important}
+.arena-top{background:linear-gradient(180deg,#211710,#110e0d)!important}
+.arena-bottom{background:linear-gradient(180deg,#1b120d,#100b09)!important}
+.arena-bottom .arena-nav{margin:0 auto}
+@media(max-width:580px){
+ .arena-stage{background:#100907!important}
+ .arena-room.royal-classic-room{background:#100907 url("/backgrounds/1000004265.png") center center / cover no-repeat!important}
+ .arena-room.royal-classic-room::before{background-image:url("/backgrounds/1000004265.png")!important}
+}
