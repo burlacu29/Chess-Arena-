@@ -437,7 +437,7 @@ fontFamily: "Arial, sans-serif"
   }}>  
     <ChessArenaStyleSelector />
  <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room"
-    style={{ background: "transparent", width: "100%", height: "100%" }} camera={{ position: [0, 9, 13], fov: 46 }}>  
+    style={{ background: "transparent", width: "100%", height: "100%" }} camera={{ position: [0, 13, 12], fov: 48 }}>  
       
  
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
