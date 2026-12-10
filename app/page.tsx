@@ -267,11 +267,7 @@ return (
   <div className="arena-shell">
     <nav className="arena-top">
       <div className="arena-logo"><span>♞</span> Chess<span>Arena</span><small> LIVE ●</small></div>
-      <div className="arena-nav">
-        <button className="arena-pill selected" onClick={() => setNotice("Modul 2 jucători este activ.")}>♙ 2 Players⌄</button>
-        <button className="arena-pill" onClick={() => setNotice("Modul 3 jucători este în pregătire.")}>♙ 3 Players</button>
-        <button className="arena-pill" onClick={() => setNotice("Turneele vor fi disponibile în curând.")}>🏆 Tournaments</button>
-      </div>
+
       <div className="arena-account"><span className="arena-balance">🪙 €50.00 ＋</span><span className="arena-avatar">●</span><span>YoYo<small>ELO 1587</small></span></div>
     </nav>
     <div className="arena-match">
@@ -301,6 +297,11 @@ return (
       </aside>
     </div>
     <div className="arena-bottom">
+      <div className="arena-nav">
+        <button className="arena-pill selected" onClick={() => setNotice("Modul 2 jucători este activ.")}>♙ 2 Players⌄</button>
+        <button className="arena-pill" onClick={() => setNotice("Modul 3 jucători este în pregătire.")}>♙ 3 Players</button>
+        <button className="arena-pill" onClick={() => setNotice("Turneele vor fi disponibile în curând.")}>🏆 Tournaments</button>
+      </div>
       <div className="arena-bottom-tools"><button onClick={() => setNotice("Setări în pregătire.")}>⚙</button><button onClick={() => document.documentElement.requestFullscreen?.()}>⛶</button></div>
       <button className="arena-money" onClick={() => setNotice("Jocurile pe bani nu sunt activate.")}>🪙 Play for Money ⌄</button>
       <div className="arena-actions"><button onClick={() => setNotice("Remiză propusă.")}>♧ Remiză</button><button onClick={reset}>⚑ Joc nou</button><button onClick={() => setNotice("Selectează o piesă și apoi destinația.")}>ⓘ</button></div>
