@@ -253,60 +253,23 @@ styleMode={styleMode}
           emissiveIntensity={0.08}
         />
       </RoundedBox>
-      {/* REFERENCE_FRAME: visible raised dark walnut border and twin golden inlays */}
-      {[
-        { distance: 4.57, thickness: 1.156, color: "#251006", y: 0.115, height: 0.22 },
-        { distance: 4.065, thickness: 0.065, color: "#F5C16A", y: 0.24, height: 0.022 },
-        { distance: 5.055, thickness: 0.10, color: "#D59A43", y: 0.24, height: 0.022 },
-      ].flatMap((rail, index) => [
-        <mesh key={`rim-front-${index}`} position={[0, rail.y, rail.distance]} castShadow receiveShadow>
-          <boxGeometry args={[9.15, rail.height, rail.thickness]} />
-          <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
-        </mesh>,
-        <mesh key={`rim-back-${index}`} position={[0, rail.y, -rail.distance]} castShadow receiveShadow>
-          <boxGeometry args={[8.65, rail.height, rail.thickness]} />
-          <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
-        </mesh>,
-        <mesh key={`rim-left-${index}`} position={[-rail.distance, rail.y, 0]} castShadow receiveShadow>
-          <boxGeometry args={[rail.thickness, rail.height, 9.15]} />
-          <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
-        </mesh>,
-        <mesh key={`rim-right-${index}`} position={[rail.distance, rail.y, 0]} castShadow receiveShadow>
-          <boxGeometry args={[rail.thickness, rail.height, 8.65]} />
-          <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
-        </mesh>,
-      ])}
-      {/* Fine continuous gold inlays, replacing the dotted ornaments */}
-      {[-4.98, 4.98].map((z, i) => (
-        <mesh key={`fine-inlay-horizontal-${i}`} position={[0, 0.235, z]}>
-          <boxGeometry args={[9.0, 0.009, 0.014]} />
-          <meshStandardMaterial color="#C99448" metalness={0.8} roughness={0.23} emissive="#6C3B13" emissiveIntensity={0.08} />
-        </mesh>
+      {/* Subtle walnut side rails only — no raised front or rear bands */}
+      {[-1, 1].map((side) => (
+        <group key={`walnut-side-${side}`}>
+          <mesh position={[side * 4.28, 0.09, 0]} receiveShadow castShadow>
+            <boxGeometry args={[0.38, 0.17, 8.48]} />
+            <meshPhysicalMaterial color="#25140D" roughness={0.22} metalness={0.16} clearcoat={0.85} clearcoatRoughness={0.12} />
+          </mesh>
+          <mesh position={[side * 4.13, 0.182, 0]}>
+            <boxGeometry args={[0.018, 0.008, 8.32]} />
+            <meshStandardMaterial color="#C69A58" metalness={0.7} roughness={0.28} />
+          </mesh>
+          <mesh position={[side * 4.43, 0.182, 0]}>
+            <boxGeometry args={[0.014, 0.008, 8.32]} />
+            <meshStandardMaterial color="#AD8248" metalness={0.65} roughness={0.3} />
+          </mesh>
+        </group>
       ))}
-      {[-4.98, 4.98].map((x, i) => (
-        <mesh key={`fine-inlay-vertical-${i}`} position={[x, 0.235, 0]}>
-          <boxGeometry args={[0.014, 0.009, 9.0]} />
-          <meshStandardMaterial color="#C99448" metalness={0.8} roughness={0.23} emissive="#6C3B13" emissiveIntensity={0.08} />
-        </mesh>
-      ))}
-      {[-0.24, -0.76].map((y, index) => [
-        <mesh key={`side-front-gold-${index}`} position={[0, y, 5.15]}>
-          <boxGeometry args={[8.38, 0.035, 0.04]} />
-          <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
-        </mesh>,
-        <mesh key={`side-back-gold-${index}`} position={[0, y, -5.15]}>
-          <boxGeometry args={[8.38, 0.035, 0.04]} />
-          <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
-        </mesh>,
-        <mesh key={`side-left-gold-${index}`} position={[-5.15, y, 0]}>
-          <boxGeometry args={[0.04, 0.035, 8.38]} />
-          <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
-        </mesh>,
-        <mesh key={`side-right-gold-${index}`} position={[5.15, y, 0]}>
-          <boxGeometry args={[0.04, 0.035, 8.38]} />
-          <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
-        </mesh>,
-      ])}
       {/* CHESS_ARENA_BOTTOM_EDGE */}
       {[
         [0, -0.895, 4.277, 8.25, 0.018, 0.012],
