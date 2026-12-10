@@ -276,20 +276,20 @@ styleMode={styleMode}
           <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>,
       ])}
-      {/* Additional golden marquetry on the visible front of the widened walnut frame */}
-      {[-3.2, -2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4, 3.2].map((x, i) => (
-        <mesh key={`front-inlay-${i}`} position={[x, 0.235, 4.57]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.10, 0.10, 0.012]} />
-          <meshStandardMaterial color="#E9B65C" metalness={0.9} roughness={0.13} />
+      {/* Fine continuous gold inlays, replacing the dotted ornaments */}
+      {[-4.98, 4.98].map((z, i) => (
+        <mesh key={`fine-inlay-horizontal-${i}`} position={[0, 0.235, z]}>
+          <boxGeometry args={[9.0, 0.009, 0.014]} />
+          <meshStandardMaterial color="#C99448" metalness={0.8} roughness={0.23} emissive="#6C3B13" emissiveIntensity={0.08} />
         </mesh>
       ))}
-      {[-3.2, -2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4, 3.2].map((z, i) => (
-        <mesh key={`side-inlay-${i}`} position={[-4.57, 0.235, z]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.10, 0.10, 0.012]} />
-          <meshStandardMaterial color="#E9B65C" metalness={0.9} roughness={0.13} />
+      {[-4.98, 4.98].map((x, i) => (
+        <mesh key={`fine-inlay-vertical-${i}`} position={[x, 0.235, 0]}>
+          <boxGeometry args={[0.014, 0.009, 9.0]} />
+          <meshStandardMaterial color="#C99448" metalness={0.8} roughness={0.23} emissive="#6C3B13" emissiveIntensity={0.08} />
         </mesh>
       ))}
-            {[-0.24, -0.76].map((y, index) => [
+      {[-0.24, -0.76].map((y, index) => [
         <mesh key={`side-front-gold-${index}`} position={[0, y, 5.15]}>
           <boxGeometry args={[8.38, 0.035, 0.04]} />
           <meshStandardMaterial color="#D8A04D" metalness={0.85} roughness={0.14} />
@@ -341,7 +341,10 @@ styleMode={styleMode}
       </RoundedBox>
 
  
-      {/* CHESS_ARENA_SIDE_LIGHTS */}
+      {/* Gentle warm highlights on the walnut and gold frame */}
+      <pointLight position={[-4.8, 2.1, 4.5]} color="#FFCE87" intensity={3.5} distance={11} decay={2} />
+      <pointLight position={[4.8, 1.8, -3.8]} color="#F2C47B" intensity={2.5} distance={10} decay={2} />
+            {/* CHESS_ARENA_SIDE_LIGHTS */}
       <ambientLight color="#D9A66F" intensity={0.22} />
 
       <directionalLight
