@@ -405,7 +405,7 @@ fontFamily: "Arial, sans-serif"
     overflow: "hidden",  
     border: "1px solid #b98a43"  
   }}>  
-    <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 10px",marginBottom:0,background:"rgba(45,28,18,.72)",border:"1px solid #b98a43",borderRadius:12}}>
+    <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
     <ChessArenaMenu />
