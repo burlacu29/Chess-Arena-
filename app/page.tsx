@@ -253,32 +253,33 @@ styleMode={styleMode}
           emissiveIntensity={0.08}
         />
       </RoundedBox>
-      {/* Slightly wider walnut side rails with delicate irregular gold veins */}
+      {/* Wide walnut side rails with fine gold and chess-cream marbling */}
       {[-1, 1].map((side) => (
         <group key={`walnut-side-${side}`}>
-          <mesh position={[side * 4.36, 0.09, 0]} receiveShadow castShadow>
-            <boxGeometry args={[0.55, 0.17, 8.48]} />
-            <meshPhysicalMaterial color="#25140D" roughness={0.22} metalness={0.16} clearcoat={0.85} clearcoatRoughness={0.12} />
+          <mesh position={[side * 4.46, 0.09, 0]} receiveShadow castShadow>
+            <boxGeometry args={[0.82, 0.17, 8.48]} />
+            <meshPhysicalMaterial color="#25140D" roughness={0.2} metalness={0.16} clearcoat={0.9} clearcoatRoughness={0.1} />
           </mesh>
-          {[-0.18, 0.18].map((offset, i) => (
-            <mesh key={`side-fine-line-${i}`} position={[side * (4.36 + offset), 0.182, 0]}>
-              <boxGeometry args={[0.012, 0.008, 8.32]} />
-              <meshStandardMaterial color={i === 0 ? "#C69A58" : "#AD8248"} metalness={0.7} roughness={0.28} />
+          {[-0.32, -0.23, 0.23, 0.32].map((offset, i) => (
+            <mesh key={`side-fine-line-${i}`} position={[side * (4.46 + offset), 0.182, 0]}>
+              <boxGeometry args={[0.009, 0.006, 8.3]} />
+              <meshStandardMaterial color={i % 2 === 0 ? "#D5A35A" : "#E9D5AE"} metalness={0.58} roughness={0.31} />
             </mesh>
           ))}
-          {[-0.08, 0.07].map((offset, vein) => (
-            <group key={`gold-vein-${vein}`}>
-              {Array.from({ length: 20 }, (_, i) => {
-                const z1 = -3.9 + i * 0.39;
-                const z2 = z1 + 0.39;
-                const x1 = side * (4.36 + offset + 0.018 * Math.sin(i * 1.37 + vein));
-                const x2 = side * (4.36 + offset + 0.018 * Math.sin((i + 1) * 1.37 + vein));
+          {[-0.17, -0.09, 0.025, 0.12, 0.19].map((offset, vein) => (
+            <group key={`side-vein-${vein}`}>
+              {Array.from({ length: 28 }, (_, i) => {
+                const z1 = -4.0 + i * (8 / 28);
+                const z2 = z1 + 8 / 28;
+                const wave = (step: number) => 0.024 * Math.sin(step * 0.79 + vein * 1.8) + 0.011 * Math.sin(step * 1.73 + vein);
+                const x1 = side * (4.46 + offset + wave(i));
+                const x2 = side * (4.46 + offset + wave(i + 1));
                 const dx = x2 - x1;
                 const dz = z2 - z1;
                 return (
-                  <mesh key={i} position={[(x1 + x2) / 2, 0.183, (z1 + z2) / 2]} rotation={[0, Math.atan2(dx, dz), 0]}>
-                    <boxGeometry args={[0.005, 0.004, Math.hypot(dx, dz)]} />
-                    <meshStandardMaterial color="#B88A4A" metalness={0.65} roughness={0.34} />
+                  <mesh key={i} position={[(x1 + x2) / 2, 0.184, (z1 + z2) / 2]} rotation={[0, Math.atan2(dx, dz), 0]}>
+                    <boxGeometry args={[vein % 2 === 0 ? 0.006 : 0.009, 0.004, Math.hypot(dx, dz) + 0.003]} />
+                    <meshStandardMaterial color={vein % 2 === 0 ? "#D3A35D" : "#E5D3B3"} metalness={vein % 2 === 0 ? 0.7 : 0.25} roughness={0.32} />
                   </mesh>
                 );
               })}
@@ -320,6 +321,9 @@ styleMode={styleMode}
       </RoundedBox>
 
  
+      {/* Soft overhead illumination for gold and cream details */}
+      <spotLight position={[-3.8, 8, 2.5]} angle={0.7} penumbra={0.95} intensity={2.0} distance={19} decay={2} color="#FFE3B4" />
+      <spotLight position={[3.8, 8, -2.5]} angle={0.7} penumbra={0.95} intensity={1.5} distance={19} decay={2} color="#FFF0D5" />
       {/* Gentle warm highlights on the walnut and gold frame */}
       <pointLight position={[-4.8, 2.1, 4.5]} color="#FFCE87" intensity={3.5} distance={11} decay={2} />
       <pointLight position={[4.8, 1.8, -3.8]} color="#F2C47B" intensity={2.5} distance={10} decay={2} />
