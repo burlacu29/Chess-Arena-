@@ -4,33 +4,33 @@ import { useState } from "react";
 
 const sections = [
   {
-    title: "♟ Moduri de joc",
+    title: "♟ Game Modes",
     items: [
-      "Joc contra AI",
-      "2 jucători",
-      "3 jucători",
+      "Play vs AI",
+      "2 Players",
+      "3 Players",
     ],
   },
   {
-    title: "🏆 Turnee",
+    title: "🏆 Tournaments",
     items: [
-           "Turnee săptămânale",
-      "Turneele mele",
+           "Weekly Tournaments",
+      "My Tournaments",
     ],
   },
   {
-    title: "👑 Competiții",
+    title: "👑 Competitions",
     items: [
-      "Liga Chess Arena",
-      "Clasament",
+      "Chess Arena League",
+      "Leaderboard",
     ],
   },
   {
-    title: "⚙ Profil și setări",
+    title: "⚙ Profile & Settings",
     items: [
-      "Profilul meu",
-      "Istoric partide",
-      "Setări",
+      "My Profile",
+      "Match History",
+      "Settings",
     ],
   },
 ];
@@ -46,8 +46,8 @@ export default function ChessArenaMenu() {
       justifyContent: "center",
       gap: 12,
       padding: 16,
-      background: "#11100e",
-      border: "1px solid #a87a35",
+      background: "#191222",
+      border: "1px solid #8f68b5",
       borderRadius: 14,
       marginBottom: 18,
     }}>
@@ -58,9 +58,9 @@ export default function ChessArenaMenu() {
               setOpened(opened === index ? null : index)
             }
             style={{
-              background: "#211b15",
+              background: "#2b1b3c",
               color: "#f5cf83",
-              border: "1px solid #b98a43",
+              border: "1px solid #9872bd",
               borderRadius: 9,
               padding: "12px 18px",
               cursor: "pointer",
@@ -78,10 +78,10 @@ export default function ChessArenaMenu() {
               zIndex: 100,
               minWidth: 210,
               padding: 8,
-              background: "#17130f",
-              border: "1px solid #b98a43",
+              background: "#21152e",
+              border: "1px solid #9872bd",
               borderRadius: 10,
-              boxShadow: "0 12px 28px #0009",
+              boxShadow: "0 12px 28px #1a0c2999",
             }}>
               {section.items.map(item => (
                 <button
@@ -115,7 +115,7 @@ export default function ChessArenaMenu() {
           color: "#f5cf83",
           fontSize: 13,
         }}>
-          Selectat: {selected}
+          Selected: {selected}
         </div>
       )}
     </nav>
