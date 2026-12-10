@@ -255,12 +255,12 @@ styleMode={styleMode}
       </RoundedBox>
       {/* REFERENCE_FRAME: visible raised dark walnut border and twin golden inlays */}
       {[
-        { distance: 4.18, thickness: 0.34, color: "#251006", y: 0.115, height: 0.22 },
-        { distance: 4.035, thickness: 0.027, color: "#F5C16A", y: 0.24, height: 0.022 },
-        { distance: 4.305, thickness: 0.038, color: "#D59A43", y: 0.24, height: 0.022 },
+        { distance: 4.27, thickness: 0.68, color: "#251006", y: 0.115, height: 0.22 },
+        { distance: 4.035, thickness: 0.054, color: "#F5C16A", y: 0.24, height: 0.022 },
+        { distance: 4.53, thickness: 0.076, color: "#D59A43", y: 0.24, height: 0.022 },
       ].flatMap((rail, index) => [
         <mesh key={`rim-front-${index}`} position={[0, rail.y, rail.distance]} castShadow receiveShadow>
-          <boxGeometry args={[8.65, rail.height, rail.thickness]} />
+          <boxGeometry args={[9.15, rail.height, rail.thickness]} />
           <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>,
         <mesh key={`rim-back-${index}`} position={[0, rail.y, -rail.distance]} castShadow receiveShadow>
@@ -268,7 +268,7 @@ styleMode={styleMode}
           <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>,
         <mesh key={`rim-left-${index}`} position={[-rail.distance, rail.y, 0]} castShadow receiveShadow>
-          <boxGeometry args={[rail.thickness, rail.height, 8.65]} />
+          <boxGeometry args={[rail.thickness, rail.height, 9.15]} />
           <meshPhysicalMaterial color={rail.color} metalness={index === 0 ? 0.24 : 0.88} roughness={index === 0 ? 0.16 : 0.12} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>,
         <mesh key={`rim-right-${index}`} position={[rail.distance, rail.y, 0]} castShadow receiveShadow>
