@@ -83,3 +83,15 @@
  .arena-room.royal-classic-room{background:#100907 url("/backgrounds/1000004265.png") center center / cover no-repeat!important}
  .arena-room.royal-classic-room::before{background-image:url("/backgrounds/1000004265.png")!important}
 }
+
+
+/* Final visual pass: original marble room, no blue cards, bottom navigation. */
+.arena-app,.arena-shell{background:#0d0907!important}
+.arena-stage{background:#120c08 url("/backgrounds/1000004265.png") center / cover no-repeat!important}
+.arena-room.royal-classic-room{background:#120c08 url("/backgrounds/1000004265.png") center / cover no-repeat!important}
+.arena-room.royal-classic-room::before{background-image:url("/backgrounds/1000004265.png")!important;opacity:1!important}
+.arena-style{background:rgba(20,12,8,.72)!important;border:1px solid rgba(218,163,87,.65)!important;box-shadow:0 10px 28px #0005!important}
+.arena-bottom{background:linear-gradient(180deg,#21150e,#0f0a08)!important}
+.arena-bottom .arena-nav{display:flex!important;flex-wrap:wrap;justify-content:center;gap:10px}
+.arena-bottom .arena-pill{border-color:#c99553!important;color:#ffe0a2!important;background:rgba(29,18,12,.9)!important}
+@media(max-width:580px){.arena-room.royal-classic-room{background-position:center!important}.arena-bottom .arena-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}.arena-bottom .arena-pill{min-width:0;font-size:12px;padding:10px 5px}}
