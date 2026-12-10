@@ -298,9 +298,10 @@ return (
     </div>
     <div className="arena-bottom">
       <div className="arena-nav">
-        <button className="arena-pill selected" onClick={() => setNotice("Modul 2 jucători este activ.")}>♙ 2 Players⌄</button>
-        <button className="arena-pill" onClick={() => setNotice("Modul 3 jucători este în pregătire.")}>♙ 3 Players</button>
-        <button className="arena-pill" onClick={() => setNotice("Turneele vor fi disponibile în curând.")}>🏆 Tournaments</button>
+        <button className="arena-pill selected" onClick={() => setNotice("Moduri de joc: partida locală pentru doi jucători este activă.")}>♙ Moduri de joc ▾</button>
+        <button className="arena-pill" onClick={() => setNotice("Turneele vor fi disponibile în curând.")}>🏆 Turnee ▾</button>
+        <button className="arena-pill" onClick={() => setNotice("Competițiile vor fi disponibile în curând.")}>♛ Competiții ▾</button>
+        <button className="arena-pill" onClick={() => setNotice("Profilul și setările vor fi disponibile în curând.")}>⚙ Profil și setări ▾</button>
       </div>
       <div className="arena-bottom-tools"><button onClick={() => setNotice("Setări în pregătire.")}>⚙</button><button onClick={() => document.documentElement.requestFullscreen?.()}>⛶</button></div>
       <button className="arena-money" onClick={() => setNotice("Jocurile pe bani nu sunt activate.")}>🪙 Play for Money ⌄</button>
