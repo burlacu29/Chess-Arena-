@@ -253,6 +253,47 @@ styleMode={styleMode}
           emissiveIntensity={0.08}
         />
       </RoundedBox>
+      {/* REFERENCE_FRAME: glossy dark walnut with fine double gold inlay */}
+      {[
+        { offset: 4.065, width: 0.024, height: 0.025, y: 0.105, gold: "#F1BE65" },
+        { offset: 4.205, width: 0.034, height: 0.032, y: 0.105, gold: "#C58B3C" },
+      ].flatMap((rail, layer) => [
+        <mesh key={`frame-gold-front-${layer}`} position={[0, rail.y, rail.offset]}>
+          <boxGeometry args={[rail.offset * 2, rail.height, rail.width]} />
+          <meshStandardMaterial color={rail.gold} metalness={0.88} roughness={0.16} emissive="#6D390D" emissiveIntensity={0.16} />
+        </mesh>,
+        <mesh key={`frame-gold-back-${layer}`} position={[0, rail.y, -rail.offset]}>
+          <boxGeometry args={[rail.offset * 2, rail.height, rail.width]} />
+          <meshStandardMaterial color={rail.gold} metalness={0.88} roughness={0.16} emissive="#6D390D" emissiveIntensity={0.16} />
+        </mesh>,
+        <mesh key={`frame-gold-left-${layer}`} position={[-rail.offset, rail.y, 0]}>
+          <boxGeometry args={[rail.width, rail.height, rail.offset * 2]} />
+          <meshStandardMaterial color={rail.gold} metalness={0.88} roughness={0.16} emissive="#6D390D" emissiveIntensity={0.16} />
+        </mesh>,
+        <mesh key={`frame-gold-right-${layer}`} position={[rail.offset, rail.y, 0]}>
+          <boxGeometry args={[rail.width, rail.height, rail.offset * 2]} />
+          <meshStandardMaterial color={rail.gold} metalness={0.88} roughness={0.16} emissive="#6D390D" emissiveIntensity={0.16} />
+        </mesh>,
+      ])}
+      {/* Warm metallic accent across the visible vertical walnut frame */}
+      {[-0.22, -0.75].map((y, layer) => [
+        <mesh key={`walnut-front-gold-${layer}`} position={[0, y, 4.282]}>
+          <boxGeometry args={[8.32, 0.022, 0.014]} />
+          <meshStandardMaterial color={layer === 0 ? "#E6AC52" : "#B47B32"} metalness={0.85} roughness={0.18} />
+        </mesh>,
+        <mesh key={`walnut-back-gold-${layer}`} position={[0, y, -4.282]}>
+          <boxGeometry args={[8.32, 0.022, 0.014]} />
+          <meshStandardMaterial color={layer === 0 ? "#E6AC52" : "#B47B32"} metalness={0.85} roughness={0.18} />
+        </mesh>,
+        <mesh key={`walnut-left-gold-${layer}`} position={[-4.282, y, 0]}>
+          <boxGeometry args={[0.014, 0.022, 8.32]} />
+          <meshStandardMaterial color={layer === 0 ? "#E6AC52" : "#B47B32"} metalness={0.85} roughness={0.18} />
+        </mesh>,
+        <mesh key={`walnut-right-gold-${layer}`} position={[4.282, y, 0]}>
+          <boxGeometry args={[0.014, 0.022, 8.32]} />
+          <meshStandardMaterial color={layer === 0 ? "#E6AC52" : "#B47B32"} metalness={0.85} roughness={0.18} />
+        </mesh>,
+      ])}
       {/* CHESS_ARENA_BOTTOM_EDGE */}
       {[
         [0, -0.895, 4.277, 8.25, 0.018, 0.012],
