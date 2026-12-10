@@ -253,21 +253,37 @@ styleMode={styleMode}
           emissiveIntensity={0.08}
         />
       </RoundedBox>
-      {/* Subtle walnut side rails only — no raised front or rear bands */}
+      {/* Slightly wider walnut side rails with delicate irregular gold veins */}
       {[-1, 1].map((side) => (
         <group key={`walnut-side-${side}`}>
-          <mesh position={[side * 4.28, 0.09, 0]} receiveShadow castShadow>
-            <boxGeometry args={[0.38, 0.17, 8.48]} />
+          <mesh position={[side * 4.36, 0.09, 0]} receiveShadow castShadow>
+            <boxGeometry args={[0.55, 0.17, 8.48]} />
             <meshPhysicalMaterial color="#25140D" roughness={0.22} metalness={0.16} clearcoat={0.85} clearcoatRoughness={0.12} />
           </mesh>
-          <mesh position={[side * 4.13, 0.182, 0]}>
-            <boxGeometry args={[0.018, 0.008, 8.32]} />
-            <meshStandardMaterial color="#C69A58" metalness={0.7} roughness={0.28} />
-          </mesh>
-          <mesh position={[side * 4.43, 0.182, 0]}>
-            <boxGeometry args={[0.014, 0.008, 8.32]} />
-            <meshStandardMaterial color="#AD8248" metalness={0.65} roughness={0.3} />
-          </mesh>
+          {[-0.18, 0.18].map((offset, i) => (
+            <mesh key={`side-fine-line-${i}`} position={[side * (4.36 + offset), 0.182, 0]}>
+              <boxGeometry args={[0.012, 0.008, 8.32]} />
+              <meshStandardMaterial color={i === 0 ? "#C69A58" : "#AD8248"} metalness={0.7} roughness={0.28} />
+            </mesh>
+          ))}
+          {[-0.08, 0.07].map((offset, vein) => (
+            <group key={`gold-vein-${vein}`}>
+              {Array.from({ length: 20 }, (_, i) => {
+                const z1 = -3.9 + i * 0.39;
+                const z2 = z1 + 0.39;
+                const x1 = side * (4.36 + offset + 0.018 * Math.sin(i * 1.37 + vein));
+                const x2 = side * (4.36 + offset + 0.018 * Math.sin((i + 1) * 1.37 + vein));
+                const dx = x2 - x1;
+                const dz = z2 - z1;
+                return (
+                  <mesh key={i} position={[(x1 + x2) / 2, 0.183, (z1 + z2) / 2]} rotation={[0, Math.atan2(dx, dz), 0]}>
+                    <boxGeometry args={[0.005, 0.004, Math.hypot(dx, dz)]} />
+                    <meshStandardMaterial color="#B88A4A" metalness={0.65} roughness={0.34} />
+                  </mesh>
+                );
+              })}
+            </group>
+          ))}
         </group>
       ))}
       {/* CHESS_ARENA_BOTTOM_EDGE */}
