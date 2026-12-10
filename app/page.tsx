@@ -340,6 +340,12 @@ const [game, setGame] = useState(() => new Chess());
 const [selected, setSelected] = useState<Square | null>(null);
 const [message, setMessage] = useState("White to move");
 const [fee, setFee] = useState("20");
+const [stake, setStake] = useState("100");
+const stakeAmount = Number(stake);
+const validStake = stake.trim() !== "" && Number.isFinite(stakeAmount) && stakeAmount > 0;
+const platformRate = stakeAmount > 2000 ? 0.05 : stakeAmount > 1000 ? 0.07 : 0.09;
+const platformFee = validStake ? Math.round(stakeAmount * platformRate * 100) / 100 : 0;
+const euro = (amount: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(amount);
 const [style, setStyle] = useState("classic");
 
 function play(square: Square) {
@@ -460,6 +466,24 @@ fontFamily: "Arial, sans-serif"
       New Game  
     </button>  
   </div>  
+
+  <section id="play-for-money" style={panel}>
+    <h2>♟ Play for Money</h2>
+    <p style={{ color: "#c1a9d7" }}>Preview only — real-money matches and payments are not enabled.</p>
+    <label htmlFor="money-stake">Match amount (€)</label>
+    <input
+      id="money-stake"
+      type="number"
+      min="0.01"
+      step="0.01"
+      value={stake}
+      onChange={e => setStake(e.target.value)}
+      style={{ display: "block", marginTop: 10, padding: 12, borderRadius: 8, width: "100%", maxWidth: 260, background: "#271a37", color: "#fff", border: "1px solid #9872bd" }}
+    />
+    <p>Platform fee: {validStake ? `${(platformRate * 100).toFixed(0)}% — ${euro(platformFee)}` : "Enter an amount greater than €0"}</p>
+    <p style={{ color: "#c1a9d7" }}>Up to €1,000: 9% · Over €1,000 to €2,000: 7% · Over €2,000: 5%</p>
+    <p style={{ color: "#c1a9d7", fontSize: 13 }}>The fee is calculated on the full match amount, not progressively by bracket. No funds are collected.</p>
+  </section>
 
   <section style={panel}>  
     <h2>♟ Player Accounts</h2>  
