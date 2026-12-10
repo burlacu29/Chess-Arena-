@@ -7,6 +7,7 @@ const sections = [
     title: "♟ Game Modes",
     items: [
       "Play vs AI",
+      "Play for Money",
       "2 Players",
       "3 Players",
     ],
@@ -89,6 +90,9 @@ export default function ChessArenaMenu() {
                   onClick={() => {
                     setSelected(item);
                     setOpened(null);
+                    if (item === "Play for Money") {
+                      document.getElementById("play-for-money")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
                   }}
                   style={{
                     display: "block",
