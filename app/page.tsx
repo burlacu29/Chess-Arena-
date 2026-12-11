@@ -454,7 +454,7 @@ fontFamily: "Arial, sans-serif"
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    <ChessArenaMenu />
+    <ChessArenaMenu onNewGame={reset} />
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -525,12 +525,12 @@ fontFamily: "Arial, sans-serif"
     <p style={{ color: "#c1a9d7", fontSize: 13 }}>The fee is calculated separately for each player on their entered amount, not progressively by bracket. No funds are collected.</p>
   </section>
 
-  <section style={panel}>  
+  <section id="chess-accounts" style={panel}>  
     <h2>♟ Player Accounts</h2>  
     <p>Registration and login — coming soon</p>  
   </section>  
 
-  <section style={panel}>  
+  <section id="chess-tournaments" style={panel}>  
     <h2>🏆 Tournaments</h2>  
     <label>Entry fee (€)</label>  
     <input  
@@ -550,7 +550,7 @@ fontFamily: "Arial, sans-serif"
     </p>  
   </section>  
 
-  <section style={panel}>  
+  <section id="chess-prizes" style={panel}>  
     <h2>🥇 Prizes</h2>  
     <p style={{ color: "#c1a9d7" }}>  
       Prize structure to be announced.  
