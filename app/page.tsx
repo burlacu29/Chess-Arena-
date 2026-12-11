@@ -446,7 +446,7 @@ fontFamily: "Arial, sans-serif"
     height: "min(72vh, 720px)",  
     minHeight: 430,
     padding: 0,
-    background: "url('/backgrounds/1000004265.png') center center / cover no-repeat",
+    background: style === "zen" ? "url('/backgrounds/royal-zen-garden.svg') center center / cover no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
     borderRadius: 18,  
     overflow: "hidden",  
     border: "1px solid #9872bd"  
@@ -472,7 +472,7 @@ fontFamily: "Arial, sans-serif"
         <option value="classic">Royal Classic</option>
         <option value="futuristic">Royal Futuristic</option>
         <option value="cosmic" disabled>Royal Cosmic — Coming Soon</option>
-        <option value="zen" disabled>Royal Zen — Coming Soon</option>
+        <option value="zen">Royal Zen</option>
       </select>
   </div>
 </div>
@@ -480,7 +480,7 @@ fontFamily: "Arial, sans-serif"
 
 </div>
     <ChessArenaStyleSelector />
- <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className="royal-classic-room"
+ <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : "royal-classic-room" }
     style={{ background: "transparent", width: "100%", height: "100%" }} camera={{ position: [0, 9.5, 8.75], fov: 53 }}>  
       
  
