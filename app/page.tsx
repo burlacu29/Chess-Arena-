@@ -138,15 +138,10 @@ onClick={() => play(square)}
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
 <pointLight position={[-5, 5, -3]} intensity={45} color="#ffbd79"/>
-<mesh position={[0, -0.075, 0]}>
-  <boxGeometry args={[8.22, 0.035, 8.22]} />
-  <meshStandardMaterial color="#c89545" metalness={0.4} roughness={0.12} />
-</mesh>
-<RoundedBox args={[8.5, 0.4, 8.5]} radius={0.12} position={[0, -0.28, 0]}>
-<meshStandardMaterial color="#27170f" metalness={0.4} roughness={0.12}/>
-</RoundedBox>
+      <RoundedBox args={[8.58, 0.26, 8.58]} radius={0.06} position={[0, -0.065, 0]}>
+        <meshStandardMaterial color="#43291E" roughness={0.48} />
+      </RoundedBox>
 
-      {/* CHESS_ARENA_THICK_SIDE */}
       <RoundedBox
         args={[8.55, 0.78, 8.55]}
         radius={0.08}
@@ -155,50 +150,30 @@ onClick={() => play(square)}
         castShadow
         receiveShadow
       >
-        <meshPhysicalMaterial
-          color="#160B09"
-          roughness={0.08}
-          metalness={0.22}
-          clearcoat={1}
- clearcoatRoughness={0.04}
-          emissive="#382018"
-          emissiveIntensity={0.08}
-        />
+        <meshPhysicalMaterial color="#312017" roughness={0.46} clearcoat={0.24} />
       </RoundedBox>
-      {/* CHESS_ARENA_BOTTOM_EDGE */}
+
+      {/* A narrow gold inlay set into the top rim. */}
       {[
-        [0, -0.895, 4.277, 8.25, 0.018, 0.012],
-        [0, -0.895, -4.277, 8.25, 0.018, 0.012],
-        [4.277, -0.895, 0, 0.012, 0.018, 8.25],
-        [-4.277, -0.895, 0, 0.012, 0.018, 8.25],
-      ].map(([x, y, z, w, h, d], i) => (
-        <mesh key={"bottom-gold-" + i} position={[x, y, z]}>
-          <boxGeometry args={[w, h, d]} />
-          <meshStandardMaterial
-            color="#C59A62"
-            emissive="#A06B36"
-            emissiveIntensity={0.32}
-            metalness={0.6}
-            roughness={0.1}
-          />
+        { x: 0, z: 4.14, width: 8.31, depth: 0.03 },
+        { x: 0, z: -4.14, width: 8.31, depth: 0.03 },
+        { x: 4.14, z: 0, width: 0.03, depth: 8.25 },
+        { x: -4.14, z: 0, width: 0.03, depth: 8.25 },
+      ].map(({ x, z, width, depth }) => (
+        <mesh key={`${x},${z}`} position={[x, 0.065, z]}>
+          <boxGeometry args={[width, 0.01, depth]} />
+          <meshStandardMaterial color="#B69256" metalness={0.44} roughness={0.44} />
         </mesh>
       ))}
 
-
       <RoundedBox
-        args={[8.62, 0.055, 8.62]}
-        radius={0.025}
-        smoothness={4}
-        position={[0, -0.13, 0]}
+        args={[8.564, 0.023, 8.564]}
+        radius={0.01}
+        position={[0, -0.72, 0]}
       >
-        <meshStandardMaterial
-          color="#B77B37"
-          metalness={0.7}
-          roughness={0.23}
-        />
+        <meshStandardMaterial color="#B69256" metalness={0.44} roughness={0.44} />
       </RoundedBox>
 
- 
       {/* CHESS_ARENA_SIDE_LIGHTS */}
       <ambientLight color="#D9A66F" intensity={0.22} />
 
