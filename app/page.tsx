@@ -1,5 +1,6 @@
 "use client";
 import "./royal-library.css";
+import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 import { futuristicCrystalMaterial } from "./FuturisticCrystal";
 import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
@@ -532,9 +533,8 @@ function ChessArenaStyleSelector() {
 }
 
 export default function Home() {
-const [game, setGame] = useState(() => new Chess());
-const [selected, setSelected] = useState<Square | null>(null);
-const [message, setMessage] = useState("White to move");
+const match = useMatch();
+const {game, selected, play, reset} = match;
 const [fee, setFee] = useState("20");
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
@@ -543,33 +543,6 @@ const platformRate = stakeAmount > 2000 ? 0.03 : stakeAmount > 1000 ? 0.04 : 0.0
 const platformFee = validStake ? Math.round(stakeAmount * platformRate * 100) / 100 : 0;
 const euro = (amount: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(amount);
 const [style, setStyle] = useState("classic");
-
-function play(square: Square) {
-const piece = game.get(square);
-if (!selected) {
-if (piece?.color === game.turn()) setSelected(square);
-return;
-}
-const next = new Chess(game.fen());
-try {
-next.move({ from: selected, to: square, promotion: "q" });
-setGame(next);
-setMessage(next.isCheckmate()
-? "Checkmate!"
-: next.isDraw()
-? "Draw!"
-: next.turn() === "w" ? "White to move" : "Black to move");
-setSelected(null);
-} catch {
-setSelected(piece?.color === game.turn() ? square : null);
-}
-}
-
-function reset() {
-setGame(new Chess());
-setSelected(null);
-setMessage("White to move");
-}
 
 const panel: React.CSSProperties = {
 background: "rgba(39,25,52,.9)",
@@ -620,7 +593,7 @@ fontFamily: "Arial, sans-serif"
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    <ChessArenaMenu onNewGame={reset} />
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} />}
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -660,19 +633,7 @@ fontFamily: "Arial, sans-serif"
 </Canvas>  
   </section>  
 
-  <div style={{ textAlign: "center", padding: 14 }}>  
-    <strong>{message}</strong>  
-    <p style={{ color: "#c1a9d7", fontSize: 13 }}>  
-      Tap a piece, then tap its destination. Drag to rotate the board.  
-    </p>  
-    <button onClick={reset} style={{  
-      background: "#d5aa62", color: "#111",  
-      border: 0, borderRadius: 9,  
-      padding: "12px 24px", fontWeight: "bold"  
-    }}>  
-      New Game  
-    </button>  
-  </div>  
+  <MatchMenu key={match.serial} m={match} />
 
   <section id="play-for-money" style={panel}>
     <h2>♟ Play for Money</h2>
