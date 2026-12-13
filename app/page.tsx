@@ -340,7 +340,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#ffae58" : "#532413") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial toneMapped={styleMode !== "classic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC994" : "#221914") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
 </mesh>
 {piece && (
 <Piece
