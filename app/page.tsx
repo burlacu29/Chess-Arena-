@@ -109,7 +109,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
+      scale={styleMode === "classic" ? [0.77, type === "p" ? 0.73 : 0.62, 1.045] : styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -206,7 +206,31 @@ function ZenGarden() {
   );
 }
 
-function ZenFrame() {
+function ZenFrame({ classic = false }: { classic?: boolean }) {
+  // Keep the playing surface at the same height as the frame gets deeper.
+  const depth = classic ? 1.06 : 0.65;
+  const wood = useMemo(() => {
+    if (!classic) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#23120e";
+    ctx.fillRect(0, 0, 1024, 128);
+    for (let i = 0; i < 256; i++) {
+      ctx.strokeStyle = i % 3 ? "#11060442" : "#83401d38";
+      ctx.beginPath();
+      for (let x = 0; x <= 1024; x += 4) {
+        const y = i / 2 + 4 * Math.sin(x / 68 + i / 30) + Math.sin(x / 21 + i);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, [classic]);
+  React.useEffect(() => () => wood?.dispose(), [wood]);
   const [corner, crest] = useMemo(() => [false, true].map(front => {
     const canvas = document.createElement("canvas");
     canvas.width = front ? 1200 : 512;
@@ -250,8 +274,8 @@ function ZenFrame() {
   React.useEffect(() => () => {corner.dispose(); crest.dispose();}, [corner,crest]);
   return (
     <group>
-      <RoundedBox args={[9.58,0.65,9.58]} radius={0.045} position={[0,-0.258,0]}>
-        <meshPhysicalMaterial color="#130e0c" roughness={0.32} clearcoat={0.55} clearcoatRoughness={0.22}/>
+      <RoundedBox args={[9.58,depth,9.58]} radius={classic ? 0.09 : 0.045} position={[0,0.067-depth/2,0]}>
+        <meshPhysicalMaterial map={wood} color={classic ? "#ffffff" : "#130e0c"} roughness={0.32} clearcoat={0.55} clearcoatRoughness={0.22}/>
       </RoundedBox>
       {[4.07,4.65,4.753].map(r => (
         <group key={r}>
@@ -272,17 +296,17 @@ function ZenFrame() {
           <planeGeometry args={[1.26,1.26]}/>
           <meshBasicMaterial map={corner} transparent depthWrite={false}/>
         </mesh>
-        <mesh position={[0,-0.46,4.791]}>
-          <planeGeometry args={[9.49,0.022]}/>
-          <meshBasicMaterial color="#cc8426"/>
+        <mesh position={[0,classic ? -0.86 : -0.46,4.791]}>
+          <planeGeometry args={[9.49,classic ? 0.048 : 0.022]}/>
+          <meshBasicMaterial color={classic ? "#ffaf30" : "#cc8426"}/>
         </mesh>
       </group>)}
-      <mesh position={[0,-0.188,4.795]}>
+      <mesh position={[0,classic ? -0.42 : -0.188,4.795]}>
         <planeGeometry args={[2.55,0.49]}/>
         <meshBasicMaterial map={crest} transparent depthWrite={false}/>
       </mesh>
       {Array.from({length: 10}, (_, i) => (
-        <mesh key={i} position={[0, -0.59, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh key={i} position={[0, classic ? -1 : -0.59, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[9.45+i*0.05, 9.45+i*0.05]} />
           <meshBasicMaterial transparent opacity={0.14-i*0.012} depthWrite={false} color="#130602" />
         </mesh>
@@ -316,7 +340,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial color={selected === square ? "#E6B66E" : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#ffae58" : "#532413") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
 </mesh>
 {piece && (
 <Piece
@@ -351,7 +375,7 @@ styleMode={styleMode}
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
 <pointLight position={[-5, 5, -3]} intensity={45} color="#7ec9ff"/>
-{styleMode !== "zen" && <>
+{styleMode !== "zen" && styleMode !== "classic" && <>
 <mesh position={[0, -0.075, 0]}>
   <boxGeometry args={[8.22, 0.035, 8.22]} />
   <meshStandardMaterial color="#c89545" metalness={0.4} roughness={0.12} />
@@ -475,10 +499,15 @@ styleMode={styleMode}
           <ZenFrame />
           {squares}
         </group>
+      ) : styleMode === "classic" ? (
+        <group position={[0, -0.37, 0.35]} scale={[1.045, 1, 0.77]}>
+          <ZenFrame classic />
+          {squares}
+        </group>
       ) : squares}
 <OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
 minDistance={5.5}
-maxDistance={styleMode === "zen" ? 26 : 15}
+maxDistance={styleMode === "zen" || styleMode === "classic" ? 26 : 15}
 minPolarAngle={0.35}
 maxPolarAngle={1.35}  
 />
@@ -560,7 +589,7 @@ return (
 
 
 <main style={{
-maxWidth: style === "zen" ? 998 : undefined,
+maxWidth: style === "zen" ? 998 : style === "classic" ? 1216 : undefined,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
 color: "#edf3f8", padding: "18px",
 fontFamily: "Arial, sans-serif"
@@ -574,16 +603,24 @@ fontFamily: "Arial, sans-serif"
 </p>
 </header>
 
-<section style={{
+<style>{`
+  @media (max-width: 760px) {
+    .classic-stage { padding-top: 68px !important; box-sizing: content-box; background-origin: content-box !important; }
+    .classic-stage > div:first-child { top: 4px !important; left: 3px !important; right: 3px !important; }
+    .classic-stage > div:first-child > div { flex-wrap: nowrap !important; gap: 4px !important; }
+    .classic-stage button, .classic-stage select { padding: 6px !important; font-size: 12px !important; }
+  }
+`}</style>
+<section className={style === "classic" ? "classic-stage" : undefined} style={{
     position: "relative",  
-    height: style === "zen" ? "auto" : "min(72vh, 720px)",
-    aspectRatio: style === "zen" ? "1.38" : undefined,
-    minHeight: style === "zen" ? 0 : 430,
+    height: style === "zen" || style === "classic" ? "auto" : "min(72vh, 720px)",
+    aspectRatio: style === "zen" ? "1.38" : style === "classic" ? "16 / 9" : undefined,
+    minHeight: style === "zen" || style === "classic" ? 0 : 430,
     padding: 0,
-    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
+    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : style === "classic" ? "url('/backgrounds/1000004265.png') center bottom / 100% 124% no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
     borderRadius: 18,  
-    overflow: "hidden",  
-    border: "1px solid #9872bd"  
+    overflow: style === "classic" ? "visible" : "hidden",  
+    border: style === "classic" ? "1px solid #916335" : "1px solid #9872bd"  
   }}>  
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
@@ -613,9 +650,9 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-    <ChessArenaStyleSelector />
- <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : "royal-classic-room" }
-    style={{ ...(style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" ? "102%" : "100%", height: style === "zen" ? "103.23%" : "100%" }} key={style === "zen" ? "zen" : "standard"} camera={style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
+    {style !== "classic" && <ChessArenaStyleSelector />}
+ <Canvas frameloop={style === "classic" ? "demand" : "always"} onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
+    style={{ ...(style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" ? "102%" : "100%", height: style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 12, 17], fov: 24.7 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
  {style === "zen" && <ZenGarden />}
