@@ -109,6 +109,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
+      scale={styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -166,6 +167,130 @@ function RoyalClassicCameraDepth() {
   return null;
 }
 
+function ZenGarden() {
+  const garden = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
+  garden.colorSpace = THREE.SRGBColorSpace;
+  const uniforms = useMemo(() => ({ garden: { value: garden } }), [garden]);
+  return (
+    <mesh frustumCulled={false} renderOrder={-100} raycast={() => {}}>
+      <planeGeometry args={[2, 2]} />
+      <shaderMaterial depthTest={false} depthWrite={false} uniforms={uniforms}
+        vertexShader={`
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0., 1.);
+          }`}
+        fragmentShader={`
+          uniform sampler2D garden;
+          varying vec2 vUv;
+          void main() {
+            float y = ((1. - vUv.y) * 1.0323 - .03 + .1326) / 1.17;
+            // Match the tabletop edges to the board's vanishing point.
+            float t = (y - .368) / .574;
+            float sourceWidth = .472 + .501 * t;
+            float projectedWidth = .614 + .306 * t;
+            float x = vUv.x - .5;
+            float u = abs(x) * sourceWidth / projectedWidth;
+            // Keep the outside edges of the photograph within the texture.
+            float edge = max(0., abs(x) - projectedWidth * .5);
+            u -= edge * max(0., sourceWidth / projectedWidth -
+                  max(0., .998 - sourceWidth) / max(.001, 1. - projectedWidth));
+            float original = x * (.472 / .614);
+            float mapped = mix(original, sign(x) * u, smoothstep(.368, .45, y));
+            gl_FragColor = texture2D(garden, vec2(.5 + mapped, 1. - y));
+            #include <colorspace_fragment>
+          }`}
+      />
+    </mesh>
+  );
+}
+
+function ZenFrame() {
+  const [corner, crest] = useMemo(() => [false, true].map(front => {
+    const canvas = document.createElement("canvas");
+    canvas.width = front ? 1200 : 512;
+    canvas.height = front ? 180 : 512;
+    const c = canvas.getContext("2d")!;
+    const gold = c.createLinearGradient(0,0,0,canvas.height);
+    gold.addColorStop(0,"#fdb736");
+    gold.addColorStop(0.47,"#fff2a1");
+    gold.addColorStop(1,"#e4981e");
+    c.fillStyle = c.strokeStyle = gold;
+    c.lineWidth = 9;
+    c.lineCap = "round";
+    function leaf(x:number,y:number,a:number,length:number) {
+      c.save(); c.translate(x,y); c.rotate(a); c.scale(length,length);
+      c.fill(new Path2D("M0 0 Q.33 -.39 1 0 Q.36 .39 0 0"));
+      c.restore();
+    }
+    if (front) {
+      c.translate(600,90);
+      for(let i=0;i<8;i++) leaf(0,0,i*Math.PI/4,88);
+      for(const side of [-1,1]){
+        c.save(); c.scale(side,1);
+        c.stroke(new Path2D("M65 0 Q260 -10 525 0"));
+        for(let i=0;i<4;i++) for(const d of [-1,1]) leaf(108+i*84,0,d*.49,110-i*10);
+        leaf(445,0,0,140); c.restore();
+      }
+    } else {
+      for(let i=0;i<2;i++){
+        c.save(); if(i) c.transform(0,1,1,0,0,0);
+        c.stroke(new Path2D("M32 32 Q135 138 250 83 T454 62 M132 85 C298 218 340 48 247 115"));
+        leaf(55,40,.16,118); leaf(196,96,-.55,106); leaf(361,59,.18,122);
+        c.restore();
+      }
+      leaf(28,28,Math.PI/4,156);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+  }), []);
+  React.useEffect(() => () => {corner.dispose(); crest.dispose();}, [corner,crest]);
+  return (
+    <group>
+      <RoundedBox args={[9.58,0.65,9.58]} radius={0.045} position={[0,-0.258,0]}>
+        <meshPhysicalMaterial color="#130e0c" roughness={0.32} clearcoat={0.55} clearcoatRoughness={0.22}/>
+      </RoundedBox>
+      {[4.07,4.65,4.753].map(r => (
+        <group key={r}>
+          {[-1,1].map(side => <group key={side}>
+            <mesh position={[0,0.07,side*r]}>
+              <boxGeometry args={[2*r+0.026,0.005,0.026]}/>
+              <meshBasicMaterial color="#efac41"/>
+            </mesh>
+            <mesh position={[side*r,0.07,0]}>
+              <boxGeometry args={[0.026,0.005,2*r]}/>
+              <meshBasicMaterial color="#efac41"/>
+            </mesh>
+          </group>)}
+        </group>
+      ))}
+      {[0,1,2,3].map(i => <group key={i} rotation={[0,i*Math.PI/2,0]}>
+        <mesh position={[-4.01,0.076,-4.01]} rotation={[-Math.PI/2,0,0]}>
+          <planeGeometry args={[1.26,1.26]}/>
+          <meshBasicMaterial map={corner} transparent depthWrite={false}/>
+        </mesh>
+        <mesh position={[0,-0.46,4.791]}>
+          <planeGeometry args={[9.49,0.022]}/>
+          <meshBasicMaterial color="#cc8426"/>
+        </mesh>
+      </group>)}
+      <mesh position={[0,-0.188,4.795]}>
+        <planeGeometry args={[2.55,0.49]}/>
+        <meshBasicMaterial map={crest} transparent depthWrite={false}/>
+      </mesh>
+      {Array.from({length: 10}, (_, i) => (
+        <mesh key={i} position={[0, -0.59, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[9.45+i*0.05, 9.45+i*0.05]} />
+          <meshBasicMaterial transparent opacity={0.14-i*0.012} depthWrite={false} color="#130602" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function Board({ game, selected, play, styleMode = "classic" }: {
 game: Chess; selected: Square | null;
 play: (square: Square) => void;
@@ -191,7 +316,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial color={selected === square ? "#E6B66E" : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial color={selected === square ? "#E6B66E" : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
 </mesh>
 {piece && (
 <Piece
@@ -226,6 +351,7 @@ styleMode={styleMode}
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
 <pointLight position={[-5, 5, -3]} intensity={45} color="#7ec9ff"/>
+{styleMode !== "zen" && <>
 <mesh position={[0, -0.075, 0]}>
   <boxGeometry args={[8.22, 0.035, 8.22]} />
   <meshStandardMaterial color="#c89545" metalness={0.4} roughness={0.12} />
@@ -319,6 +445,7 @@ styleMode={styleMode}
           roughness={0.23}
         />
       </RoundedBox>
+</>}
 
  
       {/* Soft overhead illumination for gold and cream details */}
@@ -343,10 +470,15 @@ styleMode={styleMode}
 
       
       
-      {squares}
+      {styleMode === "zen" ? (
+        <group position={[0, 0, 1.17]} rotation={[-0.16, 0, 0]} scale={[0.95, 0.95, 0.8265]}>
+          <ZenFrame />
+          {squares}
+        </group>
+      ) : squares}
 <OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
 minDistance={5.5}
-maxDistance={15}
+maxDistance={styleMode === "zen" ? 26 : 15}
 minPolarAngle={0.35}
 maxPolarAngle={1.35}  
 />
@@ -428,6 +560,7 @@ return (
 
 
 <main style={{
+maxWidth: style === "zen" ? 998 : undefined,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
 color: "#edf3f8", padding: "18px",
 fontFamily: "Arial, sans-serif"
@@ -443,10 +576,11 @@ fontFamily: "Arial, sans-serif"
 
 <section style={{
     position: "relative",  
-    height: "min(72vh, 720px)",  
-    minHeight: 430,
+    height: style === "zen" ? "auto" : "min(72vh, 720px)",
+    aspectRatio: style === "zen" ? "1.38" : undefined,
+    minHeight: style === "zen" ? 0 : 430,
     padding: 0,
-    background: style === "zen" ? "url('/backgrounds/royal-zen-garden.svg') center center / cover no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
+    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
     borderRadius: 18,  
     overflow: "hidden",  
     border: "1px solid #9872bd"  
@@ -481,9 +615,10 @@ fontFamily: "Arial, sans-serif"
 </div>
     <ChessArenaStyleSelector />
  <Canvas onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : "royal-classic-room" }
-    style={{ background: "transparent", width: "100%", height: "100%" }} camera={{ position: [0, 9.5, 8.75], fov: 53 }}>  
+    style={{ ...(style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" ? "102%" : "100%", height: style === "zen" ? "103.23%" : "100%" }} key={style === "zen" ? "zen" : "standard"} camera={style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
+ {style === "zen" && <ZenGarden />}
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
  
  <Board game={game} selected={selected} play={play} styleMode={style} /></group>  
