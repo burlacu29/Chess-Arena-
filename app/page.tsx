@@ -14,7 +14,7 @@ import * as React from "react";
 
 
 
-import { useLoader } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 
 /* Fundalul vechi dezactivat */
 
@@ -50,7 +50,7 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
-function PremiumModel({ url, crystal = false }: { url: string; crystal?: boolean }) {
+function PremiumModel({ url, classic = false, crystal = false }: { url: string; classic?: boolean; crystal?: boolean }) {
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -59,7 +59,25 @@ function PremiumModel({ url, crystal = false }: { url: string; crystal?: boolean
         object.material = Array.isArray(object.material)
           ? object.material.map((m) => m.clone())
           : object.material.clone();
-        object.castShadow = true;
+        if (classic) {
+            object.material = new THREE.MeshPhysicalMaterial({
+              color: url.includes("light") ? "#b48046" : "#100b08", roughness: .21, clearcoat: .88, clearcoatRoughness:.14, metalness:.23
+            });
+            const pale = url.includes("light");
+            object.material.customProgramCacheKey = () => pale ? "beige" : "obsidian";
+            object.material.onBeforeCompile = (shader:any) => {
+              shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+                float facing = max(dot(normal,normalize(vViewPosition)),0.);
+                vec3 r = reflect(-normalize(vViewPosition),normal);
+                float softbox=pow(max(0.,dot(r,normalize(vec3(-.72,.38,.55)))),26.);
+                float strip=exp(-pow(abs(r.x-.66)*15.,2.))*smoothstep(-.4,.4,r.z);
+                outgoingLight += vec3(1.,.69,.36)*(.48*softbox+.21*strip);
+                ${pale ? "outgoingLight *= .045+.955*smoothstep(.08,.57,facing);" : ""}
+                #include <opaque_fragment>
+              `);
+            };
+          }
+          object.castShadow = true;
         object.receiveShadow = true;
       }
     });
@@ -89,7 +107,7 @@ function PremiumModel({ url, crystal = false }: { url: string; crystal?: boolean
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, crystal]);
+  }, [scene, classic, crystal]);
   return <primitive object={model} />;
 }
 
@@ -116,7 +134,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
         onClick();
       }}>
       <Suspense fallback={null}>
-        <PremiumModel url={url} crystal={futuristic} />
+        <PremiumModel url={url} classic={styleMode==="classic"} crystal={futuristic} />
       </Suspense>
     </group>
   );
@@ -156,7 +174,7 @@ function RoyalClassic3DMarble() {
 // ROYAL_CLASSIC_CAMERA_DEPTH_V1
 function RoyalClassicCameraDepth() {
   useRoomFrame(({ camera, gl }) => {
-    const room = gl.domElement.closest(".royal-classic-room");
+    const room = gl.domElement.closest<HTMLElement>(".royal-classic-room");
     if (!room) return;
 
     const angle = Math.atan2(camera.position.x, camera.position.z);
@@ -207,27 +225,61 @@ function ZenGarden() {
   );
 }
 
+function ClassicReflections() {
+  const invalidate = useThree(state => state.invalidate);
+  const sheen = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1024;
+    const c = canvas.getContext("2d")!;
+    function light(x:number,y:number,w:number,h:number,angle:number,a:number) {
+      c.save();
+      c.translate(x,y);
+      c.rotate(angle);
+      c.scale(w,h);
+      const gradient = c.createRadialGradient(0,0,0,0,0,1);
+      gradient.addColorStop(0, "rgba(255,209,139,"+a+")");
+      gradient.addColorStop(.45, "rgba(255,183,94,"+a*.46+")");
+      gradient.addColorStop(1,"rgba(255,166,75,0)");
+      c.fillStyle = gradient;
+      c.fillRect(-1,-1,2,2);
+      c.restore();
+    }
+    light(80,460,184,900,-.21,.05);
+    light(52,435,28,720,-.21,.12);
+    light(185,510,32,590,-.21,.085);
+    light(485,30,265,580,.13,.115);
+    light(860,410,96,840,.26,.085);
+    light(975,380,34,720,.26,.085);
+    const marble = new Image();
+    marble.onload = () => { c.globalAlpha=.225;c.drawImage(marble,355,470,940,440,0,0,1024,1024); tex.needsUpdate=true; invalidate(); };
+    marble.src="/backgrounds/1000004265.png";
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+  React.useEffect(() => () => sheen.dispose(), [sheen]);
+  return <>
+    <mesh position={[0,.083,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+      <planeGeometry args={[9.45,9.45]}/>
+      <meshBasicMaterial transparent map={sheen} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending}/>
+    </mesh>
+    <mesh position={[0,-.46,4.797]} raycast={()=>null}>
+      <planeGeometry args={[9.4,.94]}/>
+      <meshBasicMaterial transparent opacity={.92} map={sheen} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending}/>
+    </mesh>
+  </>;
+}
+
 function ZenFrame({ classic = false }: { classic?: boolean }) {
   // Keep the playing surface at the same height as the frame gets deeper.
   const depth = classic ? 1.06 : 0.65;
+  const invalidate = useThree(state => state.invalidate);
   const wood = useMemo(() => {
     if (!classic) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#100e0e";
-    ctx.fillRect(0, 0, 1024, 128);
-    for (let i = 0; i < 256; i++) {
-      ctx.strokeStyle = i % 3 ? "#08070642" : "#38262228";
-      ctx.beginPath();
-      for (let x = 0; x <= 1024; x += 4) {
-        const y = i / 2 + 4 * Math.sin(x / 68 + i / 30) + Math.sin(x / 21 + i);
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    const texture = new THREE.CanvasTexture(canvas);
+    const texture = new THREE.TextureLoader().load("/backgrounds/1000004265.png", () => invalidate());
+    texture.repeat.set(.56,.46);
+    texture.offset.set(.22,.015);
+    texture.anisotropy=8;
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   }, [classic]);
@@ -276,7 +328,7 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   return (
     <group>
       <RoundedBox args={[9.58,depth,9.58]} radius={classic ? 0.09 : 0.045} position={[0,0.067-depth/2,0]}>
-        <meshPhysicalMaterial map={wood} color={classic ? "#ffffff" : "#130e0c"} roughness={classic ? 0.54 : 0.32} clearcoat={classic ? 0.16 : 0.55} clearcoatRoughness={0.22}/>
+        <meshPhysicalMaterial map={wood} color={classic ? "#dfc9b0" : "#130e0c"} roughness={classic ? 0.21 : 0.32} clearcoat={classic ? 0.92 : 0.55} clearcoatRoughness={classic ? 0.13 : 0.22}/>
       </RoundedBox>
       {[4.07,4.65,4.753].map(r => (
         <group key={r}>
@@ -341,7 +393,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial toneMapped={styleMode !== "classic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC994" : "#221914") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial toneMapped={styleMode !== "classic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
 </mesh>
 {piece && (
 <Piece
@@ -375,7 +427,7 @@ styleMode={styleMode}
       />
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
-<pointLight position={[-5, 5, -3]} intensity={45} color="#7ec9ff"/>
+<pointLight position={[-5, 5, -3]} intensity={45} color={styleMode === "classic" ? "#ffc888" : "#7ec9ff"}/>
 {styleMode !== "zen" && styleMode !== "classic" && <>
 <mesh position={[0, -0.075, 0]}>
   <boxGeometry args={[8.22, 0.035, 8.22]} />
@@ -498,6 +550,7 @@ styleMode={styleMode}
       {styleMode === "zen" || styleMode === "classic" ? (
         <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0, 0, 1.17]} rotation={[styleMode === "classic" ? -0.19 : -0.16, 0, 0]} scale={[0.95, 0.95, 0.8265]}>
           <ZenFrame classic={styleMode === "classic"} />
+          {styleMode === "classic" && <ClassicReflections />}
           {squares}
         </group>
       ) : squares}
