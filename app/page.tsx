@@ -368,9 +368,10 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   );
 }
 
-function Board({ game, selected, play, styleMode = "classic" }: {
+function Board({ game, selected, play, styleMode = "classic", orientation = "w" }: {
 game: Chess; selected: Square | null;
 play: (square: Square) => void;
+ orientation?: "w" | "b";
 styleMode?: string;
 }) {
   const crystalWhite = futuristicCrystalMaterial(true);
@@ -383,8 +384,8 @@ for (let rank = 0; rank < 8; rank++) {
 for (let file = 0; file < 8; file++) {
         const square = `${"abcdefgh"[file]}${8-rank}` as Square;
         const piece = game.get(square);
-        const x = file - 3.5;
-const z = rank - 3.5;
+        const x = orientation === "b" ? 3.5 - file : file - 3.5;
+const z = orientation === "b" ? 3.5 - rank : rank - 3.5;
 const light = (rank + file) % 2 === 0;
 squares.push(
 <group key={square}>
@@ -588,6 +589,19 @@ function ChessArenaStyleSelector() {
 export default function Home() {
 const match = useMatch();
 const {game, selected, play, reset} = match;
+ type ColorChoice = "w" | "b" | "random";
+ const [perspective, setPerspective] = useState<{choice: ColorChoice; side: "w" | "b"; serial: number}>({choice:"w",side:"w",serial:match.serial});
+ function chooseColor(choice: ColorChoice) {
+   const side = choice === "random" ? (Math.random() < 0.5 ? "w" : "b") : choice;
+   setPerspective({choice,side,serial:match.serial});
+ }
+ React.useEffect(() => {
+   const side = Math.random() < 0.5 ? "w" : "b";
+   setPerspective(previous => previous.serial === match.serial ? previous : {
+     ...previous, serial:match.serial,
+     side: previous.choice === "random" && !match.watch ? side : previous.side
+   });
+ }, [match.serial, match.watch]);
 const [fee, setFee] = useState("20");
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
@@ -679,13 +693,28 @@ fontFamily: "Arial, sans-serif"
  {style === "zen" && <ZenGarden />}
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
  
- <Board game={game} selected={selected} play={play} styleMode={style} /></group>  
+ <Board game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side} /></group>  
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
  {/* RoyalClassicCameraDepth dezactivat temporar */}
 </Canvas>  
   </section>  
 
+  <section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+      <strong style={{font:"600 12px Arial,sans-serif",letterSpacing:1.2,textTransform:"uppercase",color:"#dcaf65"}}>{match.watch ? "Board perspective" : "Choose your color"}</strong>
+      <span role="status" style={{fontSize:13}}>{perspective.side==="w"?"White":"Black"} side facing you{perspective.choice==="random"?" · Random":""}</span>
+    </div>
+    <div role="group" aria-label="Color" style={{display:"grid",gridTemplateColumns:match.watch?"repeat(2,minmax(0,1fr))":"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
+      {([{id:"w",label:"White",symbol:"♔"},{id:"b",label:"Black",symbol:"♚"},{id:"random",label:"Random",symbol:"↔"}] as const).filter(option=>!match.watch||option.id!=="random").map(option=>
+        <button key={option.id} type="button" aria-pressed={perspective.choice===option.id} onClick={()=>chooseColor(option.id)}
+          style={{minHeight:50,minWidth:0,padding:"8px 4px",cursor:"pointer",borderRadius:9,border:"1px solid "+(perspective.choice===option.id?"#e7c585":"#705335"),background:perspective.choice===option.id?"#53391e":"#211a15",color:"#f5d69c",font:"inherit",display:"flex",alignItems:"center",justifyContent:"center",flexWrap:"wrap",gap:6}}>
+          <span aria-hidden="true" style={{fontSize:23,lineHeight:1}}>{option.symbol}</span>{option.label}
+        </button>
+      )}
+    </div>
+    <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
+  </section>
   <MatchMenu key={match.serial} m={match} />
 
   <section id="play-for-money" style={panel}>
