@@ -199,7 +199,7 @@ function RoyalClassicCameraDepth() {
 }
 
 function ZenGarden({angle}:{angle:number}) {
-  const map = usePanorama("/backgrounds/zen360.png");
+  const map = usePanorama("/backgrounds/terrace360.png");
   return <Panorama map={map} angle={angle} zen/>;
 }
 
@@ -208,22 +208,29 @@ function ZenTable() {
   const wood = useMemo(()=>{
     const texture=source.clone();
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.repeat.set(.43,.48);
-    texture.offset.set(.285,.11);
+    texture.repeat.set(1,1);
+    texture.offset.set(0,0);
     texture.needsUpdate=true;
     return texture;
   },[source]);
   React.useEffect(()=>()=>wood.dispose(),[wood]);
-  return <RoundedBox args={[11.65,.46,10.72]} radius={.15} position={[0,-.84,0]}>
-    <meshStandardMaterial map={wood} roughness={.44} envMapIntensity={.18}
+  return <group>
+    {[-5,5].flatMap(x=>[-4.5,4.5].map(z=>
+      <RoundedBox key={x+","+z} args={[.68,6,.68]} radius={.07} position={[x,-4,z]}>
+        <meshStandardMaterial map={wood} color="#643926" roughness={.5}/>
+      </RoundedBox>))}
+    <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
+    <meshStandardMaterial map={wood} color="#b4c6a9" roughness={.44} envMapIntensity={.18}
       onBeforeCompile={shader=>{
         shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
           #include <uv_vertex>
-          vMapUv = (mapTransform * vec3(position.x / 11.65 + .5,
-            .5 - position.z / 10.72 + (position.y - .23)*.1, 1.)).xy;
+          float t = (position.z / 11.65 + .5);
+          float d = t / (2.03 - 1.03*t);
+          vMapUv = vec2(.5 + position.x/11.65*(.45+.49*d), .625-.558*d);
+          if(position.y<.2) vMapUv.y=.052+.065*(position.y-.2);
         `);
       }}/>
-  </RoundedBox>;
+  </RoundedBox></group>;
 }
 
 function ClassicReflections() {

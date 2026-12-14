@@ -38,7 +38,7 @@ export function Panorama({map,angle,zen=false}:{map:THREE.Texture;angle:number;z
   const uniforms=useMemo(()=>({pan:{value:map},offset:{value:0},garden:{value:zen}}),[map,zen]);
   const material = useRef<THREE.ShaderMaterial>(null);
   useLayoutEffect(()=>{
-    if(material.current) material.current.uniforms.offset.value=(zen ? .42 : .46)-angle/(2*Math.PI);
+    if(material.current) material.current.uniforms.offset.value=(zen ? .53 : .46)-angle/(2*Math.PI);
   },[angle,zen]);
   return <mesh frustumCulled={false} renderOrder={-100} raycast={()=>{}}>
     <planeGeometry args={[2,2]}/>
@@ -55,7 +55,7 @@ export function Panorama({map,angle,zen=false}:{map:THREE.Texture;angle:number;z
         void main(){
           float x=uv0.x-.5;
           float u=offset+atan(x*2.7)/6.2831853;
-          float v=garden ? .18+.49*uv0.y : -.82+1.69*uv0.y;
+          float v=garden ? .24+.73*uv0.y : -.82+1.69*uv0.y;
           gl_FragColor=texture2D(pan,vec2(u,clamp(v,.001,.999)));
           #include <colorspace_fragment>
         }`}/>
