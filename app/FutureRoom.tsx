@@ -1,12 +1,12 @@
 "use client";
-import React, { useLayoutEffect, useMemo } from "react";
-import { useLoader, useThree } from "@react-three/fiber";
+import React, { useLayoutEffect } from "react";
+import { useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 
 const cyan = "#66eaff";
 const gold = "#ffda99";
-const sky = "/backgrounds/skyline.webp";
+import {Panorama, usePanorama} from "./Panorama";
 const tau = Math.PI * 2;
 
 function Orbit({angle}:{angle:number}) {
@@ -83,32 +83,10 @@ function Lounge({index}:{index:number}) {
   </group>;
 }
 
-function Skyline() {
-  const original = useLoader(THREE.TextureLoader,sky);
-  const scene = useThree(s=>s.scene);
-  const [city,env] = useMemo(()=>{
-    const map=original.clone();
-    map.colorSpace=THREE.SRGBColorSpace;
-    map.wrapS=THREE.MirroredRepeatWrapping;
-    map.repeat.set(-4,1);
-    map.offset.x=2.485;
-    map.needsUpdate=true;
-    const reflection=original.clone();
-    reflection.mapping=THREE.EquirectangularReflectionMapping;
-    reflection.colorSpace=THREE.SRGBColorSpace;
-    reflection.needsUpdate=true;
-    return [map,reflection];
-  },[original]);
-  useLayoutEffect(()=>{
-    const prev=scene.environment;
-    scene.environment=env;
-    return ()=>{scene.environment=prev;city.dispose();env.dispose();};
-  },[scene,city,env]);
+function Skyline({angle}:{angle:number}) {
+  const city = usePanorama("/backgrounds/city360.png");
   return <>
-    <mesh position={[0,-1.65,0]}>
-      <cylinderGeometry args={[23,23,9.3,160,1,true]}/>
-      <meshBasicMaterial side={THREE.BackSide} map={city} toneMapped={false}/>
-    </mesh>
+    <Panorama map={city} angle={angle}/>
     <mesh position={[0,-3.34,0]} rotation={[-Math.PI/2,0,0]}>
       <circleGeometry args={[18,128]}/><meshStandardMaterial color="#192233" metalness={.3} roughness={.66}/>
     </mesh>
@@ -142,7 +120,7 @@ function Skyline() {
             float v=clamp(.15+.45*(ray.y-.4),.01,.36);
             vec3 light=vec3(0.);
             for(int i=-4;i<=4;i++){
-              light+=texture2D(skyline,vec2(.485+u*4.,v+float(i)*.024)).rgb/9.;
+              light+=texture2D(skyline,vec2(.46+u,v+float(i)*.024)).rgb/9.;
             }
             float d=max(abs(pos.x),abs(pos.z))-4.76;
             float gloss=pow(max(0.,cos(u*25.13+.68)),22.);
@@ -166,7 +144,7 @@ export default function FutureRoom({angle,children}:{angle:number;children:React
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
-    <Skyline/>
+    <Skyline angle={angle}/>
     {children}
   </>;
 }

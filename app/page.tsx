@@ -1,5 +1,6 @@
 "use client";
 import "./royal-library.css";
+import {Panorama, usePanorama} from "./Panorama";
 import FutureRoom, { Contact } from "./FutureRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -51,7 +52,7 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
-function PremiumModel({ url, classic = false, crystal = false }: { url: string; classic?: boolean; crystal?: boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean }) {
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -88,18 +89,19 @@ function PremiumModel({ url, classic = false, crystal = false }: { url: string; 
     const scale = 0.85 / Math.max(size.x, size.z, 0.001);
     copy.position.set(-center.x, -bounds.min.y, -center.z);
     const holder = new THREE.Group();
-    if (crystal) {
+    if (crystal || zen) {
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshPhysicalMaterial({
-            color: url.includes("_dark") ? "#081b26" : "#e6f4ff",
-            metalness: .48,
-            roughness: .17,
+            color: zen ? (url.includes("_dark") ? "#24120d" : "#f2bc76") : url.includes("_dark") ? "#081b26" : "#e6f4ff",
+            metalness: .29, ior: 1.65, specularIntensity: 1,
+            roughness: .075,
             clearcoat: 1,
-            clearcoatRoughness: .09,
-            envMapIntensity: 1.6
+            clearcoatRoughness: .022,
+            envMapIntensity: zen ? .65 : 2.1
           });
           const dark=url.includes("_dark");
+          if (zen) return;
           obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
           obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>{
             shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -116,7 +118,7 @@ function PremiumModel({ url, classic = false, crystal = false }: { url: string; 
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal]);
+  }, [scene, classic, crystal, zen]);
   return <primitive object={model} />;
 }
 
@@ -144,7 +146,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
       }}>
       {futuristic && <Contact radius={.63}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} crystal={futuristic} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} />
       </Suspense>
     </group>
   );
@@ -196,43 +198,32 @@ function RoyalClassicCameraDepth() {
   return null;
 }
 
-function ZenGarden() {
-  const garden = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
-  garden.colorSpace = THREE.SRGBColorSpace;
-  const uniforms = useMemo(() => ({ garden: { value: garden } }), [garden]);
-  return (
-    <mesh frustumCulled={false} renderOrder={-100} raycast={() => {}}>
-      <planeGeometry args={[2, 2]} />
-      <shaderMaterial depthTest={false} depthWrite={false} uniforms={uniforms}
-        vertexShader={`
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = vec4(position.xy, 0., 1.);
-          }`}
-        fragmentShader={`
-          uniform sampler2D garden;
-          varying vec2 vUv;
-          void main() {
-            float y = ((1. - vUv.y) * 1.0323 - .03 + .1326) / 1.17;
-            // Match the tabletop edges to the board's vanishing point.
-            float t = (y - .368) / .574;
-            float sourceWidth = .472 + .501 * t;
-            float projectedWidth = .614 + .306 * t;
-            float x = vUv.x - .5;
-            float u = abs(x) * sourceWidth / projectedWidth;
-            // Keep the outside edges of the photograph within the texture.
-            float edge = max(0., abs(x) - projectedWidth * .5);
-            u -= edge * max(0., sourceWidth / projectedWidth -
-                  max(0., .998 - sourceWidth) / max(.001, 1. - projectedWidth));
-            float original = x * (.472 / .614);
-            float mapped = mix(original, sign(x) * u, smoothstep(.368, .45, y));
-            gl_FragColor = texture2D(garden, vec2(.5 + mapped, 1. - y));
-            #include <colorspace_fragment>
-          }`}
-      />
-    </mesh>
-  );
+function ZenGarden({angle}:{angle:number}) {
+  const map = usePanorama("/backgrounds/zen360.png");
+  return <Panorama map={map} angle={angle} zen/>;
+}
+
+function ZenTable() {
+  const source = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
+  const wood = useMemo(()=>{
+    const texture=source.clone();
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.repeat.set(.43,.48);
+    texture.offset.set(.285,.11);
+    texture.needsUpdate=true;
+    return texture;
+  },[source]);
+  React.useEffect(()=>()=>wood.dispose(),[wood]);
+  return <RoundedBox args={[11.65,.46,10.72]} radius={.15} position={[0,-.84,0]}>
+    <meshStandardMaterial map={wood} roughness={.44} envMapIntensity={.18}
+      onBeforeCompile={shader=>{
+        shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
+          #include <uv_vertex>
+          vMapUv = (mapTransform * vec3(position.x / 11.65 + .5,
+            .5 - position.z / 10.72 + (position.y - .23)*.1, 1.)).xy;
+        `);
+      }}/>
+  </RoundedBox>;
 }
 
 function ClassicReflections() {
@@ -378,8 +369,8 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   );
 }
 
-function Board({ game, selected, play, styleMode = "classic", orientation = "w" }: {
-game: Chess; selected: Square | null;
+function Board({ angle=0, game, selected, play, styleMode = "classic", orientation = "w" }: {
+angle?: number; game: Chess; selected: Square | null;
 play: (square: Square) => void;
  orientation?: "w" | "b";
 styleMode?: string;
@@ -462,9 +453,13 @@ styleMode={styleMode}
       
       {styleMode === "zen" || styleMode === "classic" ? (
         <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0, 0, 1.17]} rotation={[styleMode === "classic" ? -0.19 : -0.16, 0, 0]} scale={[0.95, 0.95, 0.8265]}>
+          {/* Fit diagonal views without changing piece-to-square proportions. */}
+          <group rotation={[0,-angle,0]} scale={1 / (1 + .38 * Math.abs(Math.sin(2*angle)))}>
+          {styleMode === "zen" && <ZenTable/>}
           <ZenFrame classic={styleMode === "classic"} />
           {styleMode === "classic" && <ClassicReflections />}
           {squares}
+          </group>
         </group>
       ) : squares}
 <OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
@@ -567,7 +562,7 @@ fontFamily: "Arial, sans-serif"
     aspectRatio: "1.38",
     minHeight: 0,
     padding: 0,
-    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
+    background: style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
     borderRadius: 18,  
     overflow: style === "zen" ? "hidden" : "visible",  
     border: style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"  
@@ -581,7 +576,7 @@ fontFamily: "Arial, sans-serif"
     <select
         id="chess-board-style"
         value={style}
-        onChange={(e) => setStyle(e.target.value)}
+        onChange={(e) => {setAngle(0);setStyle(e.target.value);}}
         style={{
           background: style === "futuristic" ? "#071521" : "#271a37",
           color: style === "futuristic" ? "#dbf6ff" : "#f4d99b",
@@ -600,11 +595,9 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-    {style === "zen" && <ChessArenaStyleSelector />}
-    {style === "futuristic" ? (
-      <div aria-label="Drag horizontally to rotate the room" style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",overflow:"hidden",borderRadius:17}}
+      <div aria-label="Drag horizontally to rotate the room" style={style==="classic"?{display:"contents"}:{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onPointerDown={e=>{
-          if (!e.isPrimary || e.button!==0) return;
+          if (style==="classic" || !e.isPrimary || e.button!==0) return;
           drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
         }}
         onPointerMove={e=>{
@@ -620,6 +613,7 @@ fontFamily: "Arial, sans-serif"
         onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
         onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
         onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
+      {style === "futuristic" ? (
         <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}>
             <FutureRoom angle={angle}>
@@ -627,22 +621,22 @@ fontFamily: "Arial, sans-serif"
             </FutureRoom>
           </Suspense>
         </Canvas>
-      </div>
     ) : (
- <Canvas dpr={style === "classic" ? 2 : [1, 2]} frameloop={style === "classic" ? "demand" : "always"} onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
+ <Canvas dpr={style === "classic" ? 2 : [1, 2]} frameloop="demand" onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
     style={{ ...(style === "classic" ? { position: "relative" as const, top: "-3%" } : style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" || style === "classic" ? "102%" : "100%", height: style === "classic" || style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
- {style === "zen" && <ZenGarden />}
+ {style === "zen" && <ZenGarden angle={angle} />}
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
  
- <Board game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side} /></group>  
+ <Board angle={style==="zen"?angle:0} game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side} /></group>
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
  {/* RoyalClassicCameraDepth dezactivat temporar */}
 </Canvas>)}
+      </div>
   </section>
-  {style==="futuristic" && <div role="group" aria-label="Rotate view" style={{display:"flex",justifyContent:"center",gap:6,marginTop:10}}>
+  {(style==="futuristic" || style==="zen") && <div role="group" aria-label="Rotate view" style={{display:"flex",justifyContent:"center",gap:6,marginTop:10}}>
     <button aria-label="Rotate left" onClick={()=>setAngle(a=>a-Math.PI/4)}>↶ 45°</button>
     <button onClick={()=>setAngle(0)}>Reset view</button>
     <button aria-label="Rotate right" onClick={()=>setAngle(a=>a+Math.PI/4)}>45° ↷</button>
