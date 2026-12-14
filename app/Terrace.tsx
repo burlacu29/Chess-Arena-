@@ -1,104 +1,186 @@
 "use client";
-import React,{useMemo} from "react";
+import React,{useMemo,useLayoutEffect,useRef} from "react";
 import * as T from "three";
 import {RoundedBox} from "@react-three/drei";
-import {useLoader} from "@react-three/fiber";
+import {useLoader,useThree} from "@react-three/fiber";
 import {Contact} from "./FutureRoom";
 
-function Lantern(){
+function Orbit({angle}:{angle:number}){
+ const {camera,size,invalidate}=useThree();
+ useLayoutEffect(()=>{
+   if(!(camera instanceof T.PerspectiveCamera))return;
+   const elevation=.51;
+   const radius=25*Math.cos(elevation);
+   camera.position.set(radius*Math.sin(angle),25*Math.sin(elevation),radius*Math.cos(angle));
+   camera.lookAt(0,0,0);
+   camera.fov=2*Math.atan(Math.max(.264,.342*size.height/size.width))*180/Math.PI;
+   camera.setViewOffset(size.width,size.height,0,-.021*size.height,size.width,size.height);
+   camera.updateProjectionMatrix();invalidate();
+ },[angle,camera,size,invalidate]);
+ return null;
+}
+
+function Lamp({post=0}:{post?:number}){
  return <group>
-  {[.15,1.8].map(y=><mesh key={y} position={[0,y,0]}><boxGeometry args={[1.3,.24,1.3]}/><meshStandardMaterial color="#53290d"/></mesh>)}
-  <mesh position={[0,1,0]}><boxGeometry args={[.91,1.41,.91]}/><meshBasicMaterial color="#ffe7a4" toneMapped={false}/></mesh>
-  {[-.5,.5].flatMap(x=>[-.5,.5].map(z=><mesh key={x+','+z} position={[x,1,z]}><boxGeometry args={[.12,1.55,.12]}/><meshStandardMaterial color="#642909"/></mesh>))}
-  <mesh position={[0,2.12,0]} rotation={[0,Math.PI/4,0]}><coneGeometry args={[1.28,.78,4]}/><meshStandardMaterial color="#301408"/></mesh>
-  <pointLight color="#ff9a32" position={[0,1,0]} intensity={9} distance={6}/>
-  <Contact radius={1.6}/>
+  {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color="#53220d"/></mesh>}
+  <Contact radius={1.5}/>
+  <group position={[0,post,0]}>
+   {[.12,.33,1.53,1.81].map((y,i)=><mesh key={y} position={[0,y,0]}>
+    <boxGeometry args={i===0||i===3?[1.32,.16,1.32]:[1.13,.075,1.13]}/><meshStandardMaterial color="#49200a"/></mesh>)}
+   <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color="#ffe7ab" toneMapped={false}/></mesh>
+   {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
+    {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color="#56220c"/></mesh>)}
+   </group>)}
+   <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/><meshStandardMaterial color="#55240f" metalness={.48}/></mesh>
+   <mesh position={[0,2.4,0]}><sphereGeometry args={[.115,12,10]}/><meshStandardMaterial color="#b5762b"/></mesh>
+   <pointLight position={[0,1,0]} color="#ff9e38" intensity={30} distance={7}/>
+   <sprite position={[0,1,0]} scale={[3.4,3.4,1]}>
+    <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending}
+     vertexShader={`varying vec2 v;void main(){v=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*3.4;p.z+=.84;gl_Position=projectionMatrix*p;}`}
+     fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(1.,.51,.08,.56*pow(max(0.,1.-length(v-.5)*2.),2.));}`}/>
+   </sprite>
+  </group>
  </group>
 }
 
-// Seeded clusters of leaves and sakura petals, batched into a single draw.
-function Planting(){
- const plants=useMemo(()=>{
-  let seed=812;
-  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-  const m=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0x8097aa,roughness:1,envMapIntensity:0,flatShading:true}),48000);
-  const o=new T.Object3D();
-  for(let i=0;i<240;i++){
-   const a=Math.floor(i/60)*Math.PI/2;
-   const side=i%2?1:-1;
-   const x=side*(6.4+rand()*3.4), z=-9.65+rand()*1.25;
-   const pink=i%5<2;
-   const h=(pink?2.45:1.55)+rand()*1.45;
-   for(let j=0;j<200;j++){
-    const t=rand()*6.283, v=rand();
-    const d=pink?.34*Math.sqrt(rand())*(1.-v*.8):rand()*1.18;
-    const y=pink?v*1.14:v*.85-.7*d*d;
-    const px=x+Math.sin(t)*d+v*.22*side, pz=z+Math.cos(t)*d;
-    o.position.set(px*Math.cos(a)-pz*Math.sin(a),h+y,px*Math.sin(a)+pz*Math.cos(a));
-    o.rotation.set(rand()-.5,t,rand()-.5);
-    const s=(.55+rand())*(pink?.057:.124);
-    o.scale.set(s*(pink?1:1.9),s*.39,s);
-    o.updateMatrix();
-    m.setMatrixAt(i*200+j,o.matrix);
-    m.setColorAt(i*200+j,new T.Color().setHSL(pink?.737+rand()*.052:.315+rand()*.085,pink?.71:.78,(pink?.56:.045)+rand()*(pink?.28:.15)+y*.058,T.SRGBColorSpace));
-   }
-  }
-  return m;
- },[]);
- return <primitive object={plants}/>;
+function Chair(){
+ const photo=useLoader(T.TextureLoader,"/backgrounds/sakura-reference.png");
+ const cloth=useMemo(()=>{
+   const t=photo.clone();t.colorSpace=T.SRGBColorSpace;
+   t.offset.set(.043,.478);t.repeat.set(.078,.127);t.needsUpdate=true;return t;
+ },[photo]);
+ React.useEffect(()=>()=>cloth.dispose(),[cloth]);
+ const timber=(x:number,y:number,z:number,w:number,h:number,d:number,key:string)=>
+  <RoundedBox key={key} position={[x,y,z]} args={[w,h,d]} radius={.052} smoothness={2}>
+   <meshPhysicalMaterial color="#7a3615" roughness={.38} clearcoat={.4}/>
+  </RoundedBox>;
+ return <group>
+  <Contact radius={2.75}/>
+  {timber(0,1,0,3.3,.28,2.94,"seat")}
+  {[-1,1].map(s=><group key={s}>
+   {timber(s*1.52,1,1.29,.21,2,.22,"front")}
+   {timber(s*1.52,1.91,-1.3,.23,3.82,.22,"back")}
+   {timber(s*1.52,2,0,.32,.17,3.19,"arm")}
+  </group>)}
+  {timber(0,3.67,-1.31,3.24,.39,.26,"rail")}
+  {Array.from({length:9},(_,i)=>timber((i-4)*.303,2.28,-1.28,.13,2.41,.13,"s"+i))}
+  <RoundedBox position={[0,1.3,.07]} args={[2.89,.38,2.62]} radius={.17}><meshStandardMaterial color="#deb886"/></RoundedBox>
+  <RoundedBox position={[0,2.35,-.76]} rotation={[-.22,0,-.075]} args={[2.42,1.88,.5]} radius={.245}>
+   <meshStandardMaterial map={cloth} roughness={.91}/>
+  </RoundedBox>
+ </group>
 }
 
 export default function Terrace({wood,angle}:{wood:T.Texture;angle:number}){
- const garden=useLoader(T.TextureLoader,"/backgrounds/niwaki.png");
+ const deck=useLoader(T.TextureLoader,"/backgrounds/cedar.png");
+ deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
+ const garden=useLoader(T.TextureLoader,"/backgrounds/sakura-orbit.png");
  garden.colorSpace=T.SRGBColorSpace;
- const uniforms=useMemo(()=>({garden:{value:garden},azimuth:{value:0}}),[garden]);
- const backdrop=React.useRef<T.ShaderMaterial>(null);
- React.useLayoutEffect(()=>{if(backdrop.current) backdrop.current.uniforms.azimuth.value=angle},[angle]);
- return <group position={[0,-4,0]}>
-  {/* Perspective-correct distant scenery behind the physical railing and flower beds. */}
+ const uniforms=useMemo(()=>({garden:{value:garden},angle:{value:0}}),[garden]);
+ const bg=useRef<T.ShaderMaterial>(null);
+ useLayoutEffect(()=>{if(bg.current)bg.current.uniforms.angle.value=angle},[angle]);
+ return <group position={[0,-3.2,0]}>
+  <Orbit angle={angle}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
-    <shaderMaterial ref={backdrop} depthWrite={false} uniforms={uniforms}
+    <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
      vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`}
-     fragmentShader={`
-      varying vec2 v;
-      uniform sampler2D garden;
-      uniform float azimuth;
-      void main(){
-       float u=.49+.64*(v.x-.5)-azimuth/6.2831853;
-       float y=clamp((v.y-.40)*1.57,.001,.999);
-       vec3 c=texture2D(garden,vec2(fract(u)*.93,y)).rgb;
-       float t=fract(u);
-       if(t<.07)c=mix(texture2D(garden,vec2(.93+t,y)).rgb,c,smoothstep(0.,.07,t));
+     fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform float angle;
+     void main(){
+       float t=fract(.533+.534*(v.x-.5)-angle/6.2831853);
+       float y=clamp((v.y-.55)*1.98,.001,.999);
+       vec3 c=texture2D(garden,vec2(t*.94,y)).rgb;
+       if(t<.06)c=mix(texture2D(garden,vec2(.94+t,y)).rgb,c,smoothstep(0.,.06,t));
        gl_FragColor=vec4(c,1.);
        #include <colorspace_fragment>
-      }`}/>
+     }`}/>
   </mesh>
-  {Array.from({length:24},(_,i)=><mesh key={i} position={[0,-.11,i-11.5]}>
-    <boxGeometry args={[24,.22,.968]}/>
-    <meshStandardMaterial map={wood} color={["#605e53","#725f4c","#564f49","#706558"][i%4]} roughness={.49} onBeforeCompile={shader=>{
-     shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
-       #include <uv_vertex>
-       vMapUv=vec2(.5+position.x*.015,.24+.09*sin(modelMatrix[3].z*2.)+.043*position.z);
-     `);
-    }}/>
-  </mesh>)}
-  <group position={[0,.015,0]} scale={[1,1,.97]}><Contact radius={8.9}/></group>
-  {[-4.92,4.92].flatMap(x=>[-4.92,4.92].map(z=>
-    <group key={x+','+z} position={[x,0,z]}>
-      <RoundedBox args={[.86,3,.86]} radius={.065} position={[0,1.5,0]}><meshStandardMaterial color="#301607"/></RoundedBox>
-      <mesh position={[0,.17,0]}><boxGeometry args={[.92,.34,.92]}/><meshStandardMaterial color="#27130d"/></mesh>
-      <group position={[0,.024,0]}><Contact radius={1.65}/></group>
-    </group>))}
-  {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
-    <mesh position={[0,2.59,-4.92]}><boxGeometry args={[9.9,.75,.42]}/><meshStandardMaterial color="#331307"/></mesh>
-    <group position={[-7.1,.01,-5.75]}><Lantern/></group>
-    <group position={[6.1,.01,-7.65]}><Lantern/></group>
-    <mesh position={[0,1,-9.9]}><boxGeometry args={[23,.19,.3]}/><meshStandardMaterial color="#673316"/></mesh>
-    <mesh position={[0,.42,-9.9]}><boxGeometry args={[23,.14,.23]}/><meshStandardMaterial color="#673413"/></mesh>
-    {Array.from({length:28},(_,i)=><mesh key={i} position={[(i-13.5)*.81,.69,-9.9]}><boxGeometry args={[.09,.55,.09]}/><meshStandardMaterial color="#8c512b"/></mesh>)}
-    {[-9.9,-5.7,0,5.7].map(x=><mesh key={x} position={[x,.64,-9.9]}><boxGeometry args={[.35,1.28,.35]}/><meshStandardMaterial color="#6a3616"/></mesh>)}
-  </group>)}
-  <Planting/>
+  <mesh rotation={[-Math.PI/2,0,0]}>
+   <circleGeometry args={[13,128]}/>
+   <shaderMaterial uniforms={{wood:{value:deck}}}
+    vertexShader={`varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+    fragmentShader={`varying vec2 p;uniform sampler2D wood;uniform mat4 modelMatrix;
+    void main(){
+     vec3 timber=texture2D(wood,p*vec2(.056,.085)+.5).rgb;
+     vec3 c=timber*vec3(.67,.85,1.);
+     vec3 world=(modelMatrix*vec4(p.x,0.,p.y,1.)).xyz;
+     vec2 dir=normalize(cameraPosition.xz-world.xz);
+     vec2 lights[4];
+     lights[0]=vec2(-7.35,-9.);lights[1]=vec2(6.9,-9.);
+     lights[2]=vec2(7.5,1.55);lights[3]=vec2(1.3,-10.65);
+     for(int i=0;i<4;i++){
+       vec2 q=p-lights[i];
+       float s=dot(q,dir);
+       float w=length(q-dir*s);
+       float spec=exp(-w*w*3.-abs(s-1.6)*.52);
+       c+=vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
+     }
+     c*=1.-smoothstep(11.,13.,length(p))*.89;
+     gl_FragColor=vec4(c,1.);
+     #include <colorspace_fragment>
+    }`}/>
+  </mesh>
+  <group position={[-7.72,.01,1.55]} rotation={[0,1.26,0]}><Chair/></group>
+  <group position={[9.45,.01,-8.25]} rotation={[0,-.72,0]}><Chair/></group>
+  <group position={[1.3,.01,-10.65]}><Lamp post={3.6}/></group>
+  <group position={[-7.35,.01,-9]}><Lamp/></group>
+  <group position={[6.9,.01,-9]}><Lamp/></group>
+  <group position={[7.5,.01,1.55]}><Lamp/></group>
+ </group>
+}
+// Seigaiha arcs cut into the timber, with a five-petal crest at the centre.
+function carvedPanel(){
+ const panel=new T.PlaneGeometry(10.24,1.42,640,88);
+ const points=panel.attributes.position;
+ const colors=[];
+ for(let i=0;i<points.count;i++){
+   const x=points.getX(i), y=points.getY(i);
+   const radius=Math.hypot(x,y);
+   let relief=0;
+   for(let row=0;row<4;row++){
+     const dy=y+.96-row*.44;
+     const dx=x-.66*row;
+     const d=Math.hypot(dx-1.32*Math.round(dx/1.32),dy);
+     if(dy>=0 && d<.72){
+       relief=.5+.5*Math.cos(2*Math.PI*d/.18);
+       break;
+     }
+   }
+   if(radius<.68){
+     const theta=Math.atan2(y,x);
+     const petal=.44+.095*Math.sin(5*theta);
+     relief=radius<petal ? Math.sqrt(1-(radius/petal)**2) : 0;
+     if(radius<.125) relief=.5+.5*Math.cos(radius*25);
+     if(radius>.55) relief=.5+.5*Math.cos(60*(radius-.62));
+   }
+   const grain=Math.sin(75*y+2*Math.sin(x*3+y*5))*.06;
+   points.setZ(i,.056*relief);
+   const c=new T.Color('#451b0e').lerp(new T.Color(radius<.68?'#dc9550':'#99512a'),relief);
+   colors.push(...c.multiplyScalar(1+grain).toArray());
+ }
+ panel.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ panel.computeVertexNormals();
+ return panel;
+}
+
+export function LowTableBase(){
+ const panel=useMemo(carvedPanel,[]);
+ return <group position={[0,-3.2,0]}>
+   <group position={[0,.012,0]}><Contact radius={10}/></group>
+   <RoundedBox args={[10.6,2.16,10.6]} radius={.085} position={[0,1.08,0]}>
+     <meshStandardMaterial color="#32140e" roughness={.44}/>
+   </RoundedBox>
+   {[[.13,10.98,.26],[.32,10.76,.12],[1.88,10.82,.12],[2.04,11.24,.21]].map(([y,w,h])=>
+     <RoundedBox key={y} args={[w,h,w]} position={[0,y,0]} radius={.045}>
+       <meshPhysicalMaterial color={h<.2?"#98562c":"#48200e"} clearcoat={.36} roughness={.34}/>
+     </RoundedBox>)}
+   {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
+     <mesh geometry={panel} position={[0,1.1,5.305]}>
+       <meshStandardMaterial vertexColors envMapIntensity={.18} roughness={.53}/>
+     </mesh>
+     {[-1,1].map(side=><mesh key={side} position={[side*5.18,1.1,5.32]}>
+       <boxGeometry args={[.09,1.46,.08]}/><meshStandardMaterial color="#8c4921"/>
+     </mesh>)}
+   </group>)}
  </group>
 }

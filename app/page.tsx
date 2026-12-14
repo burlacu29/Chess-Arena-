@@ -1,6 +1,6 @@
 "use client";
 import "./royal-library.css";
-import Terrace from "./Terrace";
+import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from "./FutureRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
@@ -55,6 +55,7 @@ const CHESS_MODELS: Record<string, string> = {
 
 function PremiumModel({ url, zen = false, classic = false, crystal = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean }) {
   const city=React.useContext(CityReflection);
+  const gardenMaps=React.useContext(ZenMaps);
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -95,7 +96,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshPhysicalMaterial({
-            color: zen ? (url.includes("_dark") ? "#24120d" : "#f2bc76") : url.includes("_dark") ? "#000000" : "#e6f4ff",
+            color: zen ? (url.includes("_dark") ? "#12141b" : "#eed8b6") : url.includes("_dark") ? "#000000" : "#e6f4ff",
             transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
             roughness: zen ? .075 : .006,
             clearcoat: 1,
@@ -103,7 +104,11 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
             envMapIntensity: zen ? .65 : 4.8
           });
           const dark=url.includes("_dark");
-          if (zen) return;
+          if (zen && gardenMaps) {
+            obj.material.customProgramCacheKey=()=>dark?"zen-piece-ink":"zen-piece-ivory";
+            obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>reflectGarden(shader,gardenMaps,true,!dark);
+            return;
+          }
           obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
           obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>{
             if (dark && city) return applyCityGlass(shader,city,true);
@@ -127,7 +132,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, city]);
+  }, [scene, classic, crystal, zen, city, gardenMaps]);
   return <primitive object={model} />;
 }
 
@@ -148,7 +153,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={futuristic ? .836 : styleMode === "classic" || styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
+      scale={futuristic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -207,9 +212,41 @@ function RoyalClassicCameraDepth() {
   return null;
 }
 
-function ZenGarden() { usePanorama("/backgrounds/terrace360.png"); return null; }
+const ZenMaps=React.createContext<THREE.Texture[] | null>(null);
+function ZenGarden({children}:{children:React.ReactNode}) {
+  usePanorama("/backgrounds/terrace360.png");
+  const maps=useLoader(THREE.TextureLoader,["/backgrounds/sakura-orbit.png","/backgrounds/royal-zen-sakura.png"]);
+  maps.forEach(map=>map.colorSpace=THREE.SRGBColorSpace);
+  return <ZenMaps.Provider value={maps}>{children}</ZenMaps.Provider>;
+}
 
-function ZenTable({angle}:{angle:number}) {
+function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THREE.Texture[],piece:boolean,light:boolean){
+  shader.uniforms.gardenView={value:maps[0]};
+  shader.uniforms.woodView={value:maps[1]};
+  shader.fragmentShader="uniform sampler2D gardenView, woodView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+    vec3 zenRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    float zenU=fract(.49+atan(zenRay.x,-zenRay.z)/6.2831853);
+    vec3 canopy=texture2D(gardenView,vec2(zenU,clamp(.42+.37*zenRay.y,.02,.98)),2.).rgb;
+    vec3 walnut=texture2D(woodView,vec2(.5+zenRay.x*.16,.28+.15*zenRay.z),2.).rgb;
+    float lilac=pow(max(0.,cos(zenU*12.566+.85)),12.);
+    float pine=pow(max(0.,cos(zenU*12.566-1.15)),10.);
+    vec3 tint=canopy*.42+vec3(.13,.048,.29)*lilac+vec3(.016,.16,.058)*pine;
+    vec3 reflectedZen=mix(walnut*.13,tint,smoothstep(-.75,.13,zenRay.y));
+    float glossZen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+    outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?"(.49+glossZen)":"(.34+.4*glossZen)"};
+    #include <opaque_fragment>
+  `);
+}
+
+function ZenSquare({light}:{light:boolean}){
+  const maps=React.useContext(ZenMaps)!;
+  return <meshPhysicalMaterial color={light?"#e3cfaf":"#17151c"} roughness={.24} metalness={.23}
+    clearcoat={.55} clearcoatRoughness={.14} envMapIntensity={.15}
+    customProgramCacheKey={()=>light?"zen-ivory":"zen-ink"}
+    onBeforeCompile={shader=>reflectGarden(shader,maps,false,light)}/>;
+}
+
+function ZenTable({children,angle}:{children:React.ReactNode;angle:number}) {
   const source = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
   const wood = useMemo(()=>{
     const texture=source.clone();
@@ -222,6 +259,9 @@ function ZenTable({angle}:{angle:number}) {
   React.useEffect(()=>()=>wood.dispose(),[wood]);
   return <group>
     <Terrace wood={wood} angle={angle}/>
+    {/* The camera orbits this stationary table. */}
+    <group>
+    <LowTableBase/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
     <meshStandardMaterial map={wood} color="#b4c6a9" roughness={.44} envMapIntensity={.18}
       onBeforeCompile={shader=>{
@@ -233,7 +273,10 @@ function ZenTable({angle}:{angle:number}) {
           if(position.y<.2) vMapUv.y=.052+.065*(position.y-.2);
         `);
       }}/>
-  </RoundedBox></group>;
+  </RoundedBox>
+    {children}
+    </group>
+  </group>;
 }
 
 function ClassicReflections() {
@@ -402,7 +445,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-{styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
+{styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
 </mesh>
 {piece && (
 <Piece
@@ -462,22 +505,23 @@ styleMode={styleMode}
       
       
       {styleMode === "zen" || styleMode === "classic" ? (
-        <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0, 0, 1.17]} rotation={[styleMode === "classic" ? -0.19 : -0.16, 0, 0]} scale={[0.95, 0.95, 0.8265]}>
-          {/* Fit diagonal views without changing piece-to-square proportions. */}
-          <group rotation={[0,-angle,0]} scale={1 / (1 + .38 * Math.abs(Math.sin(2*angle)))}>
-          {styleMode === "zen" && <ZenTable angle={angle}/>}
-          <ZenFrame classic={styleMode === "classic"} />
-          {styleMode === "classic" && <ClassicReflections />}
-          {squares}
-          </group>
+        <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0,0,0]} rotation={[styleMode === "classic" ? -0.19 : 0,0,0]} scale={styleMode==="classic"?[0.95,0.95,0.8265]:.79}>
+          {styleMode === "zen" ? <ZenTable angle={angle}>
+            <ZenFrame/>
+            {squares}
+          </ZenTable> : <>
+            <ZenFrame classic/>
+            <ClassicReflections/>
+            {squares}
+          </>}
         </group>
       ) : squares}
-<OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
+{styleMode!=="zen" && <OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
 minDistance={5.5}
-maxDistance={styleMode === "zen" || styleMode === "classic" ? 26 : 15}
+maxDistance={styleMode === "classic" ? 26 : 15}
 minPolarAngle={0.35}
 maxPolarAngle={1.35}  
-/>
+/>}
 </>
 );
 }
@@ -605,7 +649,7 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-      <div aria-label="Drag horizontally to rotate the room" style={style==="classic"?{display:"contents"}:{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+      <div aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={style==="classic"?{display:"contents"}:{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onPointerDown={e=>{
           if (style==="classic" || !e.isPrimary || e.button!==0) return;
           drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
@@ -636,10 +680,11 @@ fontFamily: "Arial, sans-serif"
     style={{ ...(style === "classic" ? { position: "relative" as const, top: "-3%" } : style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" || style === "classic" ? "102%" : "100%", height: style === "classic" || style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
- {style === "zen" && <ZenGarden/>}
- <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
- 
- <Board angle={style==="zen"?angle:0} game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side} /></group>
+ <group scale={1.12}>
+   {style==="zen" ? <ZenGarden>
+     <Board angle={angle} game={game} selected={selected} play={play} styleMode="zen" orientation={perspective.side}/>
+   </ZenGarden> : <Board game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side}/>}
+ </group>
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
  {/* RoyalClassicCameraDepth dezactivat temporar */}
