@@ -1,8 +1,9 @@
 "use client";
 import "./royal-library.css";
+import FutureRoom, { Contact } from "./FutureRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
-import { futuristicCrystalMaterial } from "./FuturisticCrystal";
+
 import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
 
 
@@ -91,16 +92,24 @@ function PremiumModel({ url, classic = false, crystal = false }: { url: string; 
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshPhysicalMaterial({
-            color: url.includes("_b") ? "#171b29" : "#eef5ff",
-            metalness: 0.12,
-            roughness: 0.015,
-            transmission: 0.38,
-            thickness: 2,
-            ior: 1.5,
+            color: url.includes("_dark") ? "#081b26" : "#e6f4ff",
+            metalness: .48,
+            roughness: .17,
             clearcoat: 1,
-            clearcoatRoughness: 0.005,
-            envMapIntensity: 3
+            clearcoatRoughness: .09,
+            envMapIntensity: 1.6
           });
+          const dark=url.includes("_dark");
+          obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
+          obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>{
+            shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+              vec3 reflection=reflect(-normalize(vViewPosition),normal);
+              float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+              float strip=pow(max(0.,1.-abs(reflection.x-.69)),24.);
+              outgoingLight=outgoingLight*(1.-rim*.83)+${dark?"vec3(.01,.65,.95)":"vec3(.52,.73,.92)"}*(rim*.32+strip*.38);
+              #include <opaque_fragment>
+            `);
+          };
         }
       });
     }
@@ -128,11 +137,12 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={styleMode === "classic" || styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
+      scale={futuristic ? .836 : styleMode === "classic" || styleMode === "zen" ? [0.836, 0.836, 0.836 / 0.87] : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
       }}>
+      {futuristic && <Contact radius={.63}/>}
       <Suspense fallback={null}>
         <PremiumModel url={url} classic={styleMode==="classic"} crystal={futuristic} />
       </Suspense>
@@ -374,10 +384,7 @@ play: (square: Square) => void;
  orientation?: "w" | "b";
 styleMode?: string;
 }) {
-  const crystalWhite = futuristicCrystalMaterial(true);
-  const crystalBlack = futuristicCrystalMaterial(false);
- crystalWhite.roughness = 0.06;
- crystalBlack.roughness = 0.06;
+
 
 const squares = [];
 for (let rank = 0; rank < 8; rank++) {
@@ -394,7 +401,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial toneMapped={styleMode !== "classic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : (file + rank) % 2 === 0 ? "#C18A52" : "#24110B"} />
+<meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />
 </mesh>
 {piece && (
 <Piece
@@ -410,10 +417,9 @@ styleMode={styleMode}
 );
 }
 }
+ if (styleMode === "futuristic") return <>{squares}</>;
  return (
 <>
-
-
       {/* royal-zen-light */}
       <ambientLight intensity={0.75} color="#ffe8c2" />
       <directionalLight
@@ -429,101 +435,7 @@ styleMode={styleMode}
 <ambientLight intensity={1.05}/>
 <directionalLight position={[4, 10, 5]} intensity={2.6}/>
 <pointLight position={[-5, 5, -3]} intensity={45} color={styleMode === "classic" ? "#ffc888" : "#7ec9ff"}/>
-{styleMode !== "zen" && styleMode !== "classic" && <>
-<mesh position={[0, -0.075, 0]}>
-  <boxGeometry args={[8.22, 0.035, 8.22]} />
-  <meshStandardMaterial color="#c89545" metalness={0.4} roughness={0.12} />
-</mesh>
-<RoundedBox args={[8.5, 0.4, 8.5]} radius={0.12} position={[0, -0.28, 0]}>
-<meshStandardMaterial color="#27170f" metalness={0.4} roughness={0.12}/>
-</RoundedBox>
 
-      {/* CHESS_ARENA_THICK_SIDE */}
-      <RoundedBox
-        args={[8.55, 0.78, 8.55]}
-        radius={0.08}
-        smoothness={5}
-        position={[0, -0.51, 0]}
-        castShadow
-        receiveShadow
-      >
-        <meshPhysicalMaterial
-          color="#160B09"
-          roughness={0.08}
-          metalness={0.22}
-          clearcoat={1}
- clearcoatRoughness={0.04}
-          emissive="#382018"
-          emissiveIntensity={0.08}
-        />
-      </RoundedBox>
-      {/* Wide walnut side rails with fine gold and chess-cream marbling */}
-      {[-1, 1].map((side) => (
-        <group key={`walnut-side-${side}`}>
-          <mesh position={[side * 4.46, 0.09, 0]} receiveShadow castShadow>
-            <boxGeometry args={[0.82, 0.17, 8.48]} />
-            <meshPhysicalMaterial color="#25140D" roughness={0.2} metalness={0.16} clearcoat={0.9} clearcoatRoughness={0.1} />
-          </mesh>
-          {[-0.32, -0.23, 0.23, 0.32].map((offset, i) => (
-            <mesh key={`side-fine-line-${i}`} position={[side * (4.46 + offset), 0.182, 0]}>
-              <boxGeometry args={[0.009, 0.006, 8.3]} />
-              <meshStandardMaterial color={i % 2 === 0 ? "#D5A35A" : "#E9D5AE"} metalness={0.58} roughness={0.31} />
-            </mesh>
-          ))}
-          {[-0.17, -0.09, 0.025, 0.12, 0.19].map((offset, vein) => (
-            <group key={`side-vein-${vein}`}>
-              {Array.from({ length: 28 }, (_, i) => {
-                const z1 = -4.0 + i * (8 / 28);
-                const z2 = z1 + 8 / 28;
-                const wave = (step: number) => 0.024 * Math.sin(step * 0.79 + vein * 1.8) + 0.011 * Math.sin(step * 1.73 + vein);
-                const x1 = side * (4.46 + offset + wave(i));
-                const x2 = side * (4.46 + offset + wave(i + 1));
-                const dx = x2 - x1;
-                const dz = z2 - z1;
-                return (
-                  <mesh key={i} position={[(x1 + x2) / 2, 0.184, (z1 + z2) / 2]} rotation={[0, Math.atan2(dx, dz), 0]}>
-                    <boxGeometry args={[vein % 2 === 0 ? 0.006 : 0.009, 0.004, Math.hypot(dx, dz) + 0.003]} />
-                    <meshStandardMaterial color={vein % 2 === 0 ? "#D3A35D" : "#E5D3B3"} metalness={vein % 2 === 0 ? 0.7 : 0.25} roughness={0.32} />
-                  </mesh>
-                );
-              })}
-            </group>
-          ))}
-        </group>
-      ))}
-      {/* CHESS_ARENA_BOTTOM_EDGE */}
-      {[
-        [0, -0.895, 4.277, 8.25, 0.018, 0.012],
-        [0, -0.895, -4.277, 8.25, 0.018, 0.012],
-        [4.277, -0.895, 0, 0.012, 0.018, 8.25],
-        [-4.277, -0.895, 0, 0.012, 0.018, 8.25],
-      ].map(([x, y, z, w, h, d], i) => (
-        <mesh key={"bottom-gold-" + i} position={[x, y, z]}>
-          <boxGeometry args={[w, h, d]} />
-          <meshStandardMaterial
-            color="#C59A62"
-            emissive="#A06B36"
-            emissiveIntensity={0.32}
-            metalness={0.6}
-            roughness={0.1}
-          />
-        </mesh>
-      ))}
-
-
-      <RoundedBox
-        args={[8.62, 0.055, 8.62]}
-        radius={0.025}
-        smoothness={4}
-        position={[0, -0.13, 0]}
-      >
-        <meshStandardMaterial
-          color="#B77B37"
-          metalness={0.7}
-          roughness={0.23}
-        />
-      </RoundedBox>
-</>}
 
  
       {/* Soft overhead illumination for gold and cream details */}
@@ -587,11 +499,14 @@ function ChessArenaStyleSelector() {
 }
 
 export default function Home() {
+const [angle, setAngle] = useState(0);
+const drag = React.useRef<{id:number;x:number;angle:number;moved:boolean}|null>(null);
 const match = useMatch();
 const {game, selected, play, reset} = match;
  type ColorChoice = "w" | "b" | "random";
  const [perspective, setPerspective] = useState<{choice: ColorChoice; side: "w" | "b"; serial: number}>({choice:"w",side:"w",serial:match.serial});
  function chooseColor(choice: ColorChoice) {
+   setAngle(0);
    const side = choice === "random" ? (Math.random() < 0.5 ? "w" : "b") : choice;
    setPerspective({choice,side,serial:match.serial});
  }
@@ -624,7 +539,7 @@ return (
 
 
 <main style={{
-maxWidth: style === "zen" || style === "classic" ? 998 : undefined,
+maxWidth: 998,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
 color: "#edf3f8", padding: "18px",
 fontFamily: "Arial, sans-serif"
@@ -646,16 +561,16 @@ fontFamily: "Arial, sans-serif"
     .classic-stage button, .classic-stage select { padding: 6px !important; font-size: 12px !important; }
   }
 `}</style>
-<section className={style === "classic" ? "classic-stage" : undefined} style={{
+<section className={style === "zen" ? undefined : "classic-stage"} style={{
     position: "relative",  
-    height: style === "zen" || style === "classic" ? "auto" : "min(72vh, 720px)",
-    aspectRatio: style === "zen" || style === "classic" ? "1.38" : undefined,
-    minHeight: style === "zen" || style === "classic" ? 0 : 430,
+    height: "auto",
+    aspectRatio: "1.38",
+    minHeight: 0,
     padding: 0,
-    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "url('/backgrounds/1000004265.png') center center / cover no-repeat",
+    background: style === "zen" ? "url('/backgrounds/royal-zen-sakura.png') 46% 78% / 123% 117% no-repeat" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
     borderRadius: 18,  
-    overflow: style === "classic" ? "visible" : "hidden",  
-    border: style === "classic" ? "1px solid #916335" : "1px solid #9872bd"  
+    overflow: style === "zen" ? "hidden" : "visible",  
+    border: style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"  
   }}>  
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
@@ -668,8 +583,8 @@ fontFamily: "Arial, sans-serif"
         value={style}
         onChange={(e) => setStyle(e.target.value)}
         style={{
-          background: "#271a37",
-          color: "#f4d99b",
+          background: style === "futuristic" ? "#071521" : "#271a37",
+          color: style === "futuristic" ? "#dbf6ff" : "#f4d99b",
           border: "1px solid #9872bd",
           borderRadius: 8,
           padding: "9px 14px"
@@ -685,7 +600,35 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-    {style !== "classic" && <ChessArenaStyleSelector />}
+    {style === "zen" && <ChessArenaStyleSelector />}
+    {style === "futuristic" ? (
+      <div aria-label="Drag horizontally to rotate the room" style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",overflow:"hidden",borderRadius:17}}
+        onPointerDown={e=>{
+          if (!e.isPrimary || e.button!==0) return;
+          drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
+        }}
+        onPointerMove={e=>{
+          const d=drag.current;
+          if (!d || d.id!==e.pointerId || !(e.buttons&1)) return;
+          const dx=e.clientX-d.x;
+          if (!d.moved && Math.abs(dx)<5) return;
+          d.moved=true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
+        }}
+        onPointerCancel={()=>{drag.current=null;}}
+        onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
+        onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
+        onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
+        <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+          <Suspense fallback={null}>
+            <FutureRoom angle={angle}>
+              <Board game={game} selected={selected} play={play} styleMode="futuristic" orientation={perspective.side}/>
+            </FutureRoom>
+          </Suspense>
+        </Canvas>
+      </div>
+    ) : (
  <Canvas dpr={style === "classic" ? 2 : [1, 2]} frameloop={style === "classic" ? "demand" : "always"} onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
     style={{ ...(style === "classic" ? { position: "relative" as const, top: "-3%" } : style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" || style === "classic" ? "102%" : "100%", height: style === "classic" || style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
@@ -697,8 +640,13 @@ fontFamily: "Arial, sans-serif"
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
  {/* RoyalClassicCameraDepth dezactivat temporar */}
-</Canvas>  
-  </section>  
+</Canvas>)}
+  </section>
+  {style==="futuristic" && <div role="group" aria-label="Rotate view" style={{display:"flex",justifyContent:"center",gap:6,marginTop:10}}>
+    <button aria-label="Rotate left" onClick={()=>setAngle(a=>a-Math.PI/4)}>↶ 45°</button>
+    <button onClick={()=>setAngle(0)}>Reset view</button>
+    <button aria-label="Rotate right" onClick={()=>setAngle(a=>a+Math.PI/4)}>45° ↷</button>
+  </div>}  
 
   <section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
