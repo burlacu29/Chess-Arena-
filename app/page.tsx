@@ -1,7 +1,8 @@
 "use client";
 import "./royal-library.css";
-import {Panorama, usePanorama} from "./Panorama";
-import FutureRoom, { Contact } from "./FutureRoom";
+import Terrace from "./Terrace";
+import {usePanorama} from "./Panorama";
+import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from "./FutureRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 
@@ -53,6 +54,7 @@ const CHESS_MODELS: Record<string, string> = {
 };
 
 function PremiumModel({ url, zen = false, classic = false, crystal = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean }) {
+  const city=React.useContext(CityReflection);
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -93,22 +95,29 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshPhysicalMaterial({
-            color: zen ? (url.includes("_dark") ? "#24120d" : "#f2bc76") : url.includes("_dark") ? "#081b26" : "#e6f4ff",
-            metalness: .29, ior: 1.65, specularIntensity: 1,
-            roughness: .075,
+            color: zen ? (url.includes("_dark") ? "#24120d" : "#f2bc76") : url.includes("_dark") ? "#000000" : "#e6f4ff",
+            transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
+            roughness: zen ? .075 : .006,
             clearcoat: 1,
-            clearcoatRoughness: .022,
-            envMapIntensity: zen ? .65 : 2.1
+            clearcoatRoughness: zen ? .022 : .008,
+            envMapIntensity: zen ? .65 : 4.8
           });
           const dark=url.includes("_dark");
           if (zen) return;
           obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
           obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>{
+            if (dark && city) return applyCityGlass(shader,city,true);
             shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
               vec3 reflection=reflect(-normalize(vViewPosition),normal);
               float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-              float strip=pow(max(0.,1.-abs(reflection.x-.69)),24.);
-              outgoingLight=outgoingLight*(1.-rim*.83)+${dark?"vec3(.01,.65,.95)":"vec3(.52,.73,.92)"}*(rim*.32+strip*.38);
+              float panel=abs(reflection.x+.18*reflection.y);
+              float strip=exp(-pow(abs(panel-.61)*26.,2.));
+              float sparkle=exp(-pow(abs(reflection.y-.74)*25.,2.));
+              float black=smoothstep(.03,.13,abs(reflection.y+.2));
+              outgoingLight*=mix(.12,1.,black)*(1.-rim*.66);
+              outgoingLight*=${dark?"0.012":"1."};
+              outgoingLight+=vec3(.82,.93,1.)*(5.2*strip+sparkle*2.7)
+                +${dark?"vec3(.052,.057,.068)":"vec3(.52,.73,.92)"}*rim*1.35;
               #include <opaque_fragment>
             `);
           };
@@ -118,7 +127,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen]);
+  }, [scene, classic, crystal, zen, city]);
   return <primitive object={model} />;
 }
 
@@ -198,12 +207,9 @@ function RoyalClassicCameraDepth() {
   return null;
 }
 
-function ZenGarden({angle}:{angle:number}) {
-  const map = usePanorama("/backgrounds/terrace360.png");
-  return <Panorama map={map} angle={angle} zen/>;
-}
+function ZenGarden() { usePanorama("/backgrounds/terrace360.png"); return null; }
 
-function ZenTable() {
+function ZenTable({angle}:{angle:number}) {
   const source = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
   const wood = useMemo(()=>{
     const texture=source.clone();
@@ -215,10 +221,7 @@ function ZenTable() {
   },[source]);
   React.useEffect(()=>()=>wood.dispose(),[wood]);
   return <group>
-    {[-5,5].flatMap(x=>[-4.5,4.5].map(z=>
-      <RoundedBox key={x+","+z} args={[.68,6,.68]} radius={.07} position={[x,-4,z]}>
-        <meshStandardMaterial map={wood} color="#643926" roughness={.5}/>
-      </RoundedBox>))}
+    <Terrace wood={wood} angle={angle}/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
     <meshStandardMaterial map={wood} color="#b4c6a9" roughness={.44} envMapIntensity={.18}
       onBeforeCompile={shader=>{
@@ -399,7 +402,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-<meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />
+{styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
 </mesh>
 {piece && (
 <Piece
@@ -462,7 +465,7 @@ styleMode={styleMode}
         <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0, 0, 1.17]} rotation={[styleMode === "classic" ? -0.19 : -0.16, 0, 0]} scale={[0.95, 0.95, 0.8265]}>
           {/* Fit diagonal views without changing piece-to-square proportions. */}
           <group rotation={[0,-angle,0]} scale={1 / (1 + .38 * Math.abs(Math.sin(2*angle)))}>
-          {styleMode === "zen" && <ZenTable/>}
+          {styleMode === "zen" && <ZenTable angle={angle}/>}
           <ZenFrame classic={styleMode === "classic"} />
           {styleMode === "classic" && <ClassicReflections />}
           {squares}
@@ -633,7 +636,7 @@ fontFamily: "Arial, sans-serif"
     style={{ ...(style === "classic" ? { position: "relative" as const, top: "-3%" } : style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" || style === "classic" ? "102%" : "100%", height: style === "classic" || style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
- {style === "zen" && <ZenGarden angle={angle} />}
+ {style === "zen" && <ZenGarden/>}
  <group scale={1.12}>{/* Decorul 3D vechi este dezactivat */}
  
  <Board angle={style==="zen"?angle:0} game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side} /></group>
