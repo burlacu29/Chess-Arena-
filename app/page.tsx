@@ -258,13 +258,19 @@ function ZenTable({children,angle}:{children:React.ReactNode;angle:number}) {
   },[source]);
   React.useEffect(()=>()=>wood.dispose(),[wood]);
   return <group>
-    <Terrace wood={wood} angle={angle}/>
+    <Terrace angle={angle}/>
     {/* The camera orbits this stationary table. */}
     <group>
     <LowTableBase/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
-    <meshStandardMaterial map={wood} color="#b4c6a9" roughness={.44} envMapIntensity={.18}
+    <meshPhysicalMaterial map={wood} color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}
       onBeforeCompile={shader=>{
+        // Keep the original slab grain and highlights, tint only its luminance.
+        shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
+          vec3 slab=texture2D(map,vMapUv).rgb;
+          float grain=dot(slab,vec3(.34,.52,.14));
+          diffuseColor.rgb*=.41+2.35*grain;
+        `);
         shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
           #include <uv_vertex>
           float t = (position.z / 11.65 + .5);

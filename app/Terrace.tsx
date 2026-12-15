@@ -10,10 +10,12 @@ function Orbit({angle}:{angle:number}){
  useLayoutEffect(()=>{
    if(!(camera instanceof T.PerspectiveCamera))return;
    const elevation=.51;
-   const radius=25*Math.cos(elevation);
-   camera.position.set(radius*Math.sin(angle),25*Math.sin(elevation),radius*Math.cos(angle));
+   // A longer lens reduces perspective changes while keeping the board framing.
+   const distance=54;
+   const radius=distance*Math.cos(elevation);
+   camera.position.set(radius*Math.sin(angle),distance*Math.sin(elevation),radius*Math.cos(angle));
    camera.lookAt(0,0,0);
-   camera.fov=2*Math.atan(Math.max(.264,.342*size.height/size.width))*180/Math.PI;
+   camera.fov=2*Math.atan(Math.max(6.6,8.55*size.height/size.width)/distance)*180/Math.PI;
    camera.setViewOffset(size.width,size.height,0,-.021*size.height,size.width,size.height);
    camera.updateProjectionMatrix();invalidate();
  },[angle,camera,size,invalidate]);
@@ -71,26 +73,45 @@ function Chair(){
  </group>
 }
 
-export default function Terrace({wood,angle}:{wood:T.Texture;angle:number}){
+export default function Terrace({angle}:{angle:number}){
+ const {size}=useThree();
  const deck=useLoader(T.TextureLoader,"/backgrounds/cedar.png");
  deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
  const garden=useLoader(T.TextureLoader,"/backgrounds/sakura-orbit.png");
  garden.colorSpace=T.SRGBColorSpace;
- const uniforms=useMemo(()=>({garden:{value:garden},angle:{value:0}}),[garden]);
+ const uniforms=useMemo(()=>({garden:{value:garden},angle:{value:0},aspect:{value:1}}),[garden]);
  const bg=useRef<T.ShaderMaterial>(null);
- useLayoutEffect(()=>{if(bg.current)bg.current.uniforms.angle.value=angle},[angle]);
+ useLayoutEffect(()=>{if(bg.current){
+   bg.current.uniforms.angle.value=angle;
+   bg.current.uniforms.aspect.value=size.width/size.height;
+ }},[angle,size.width,size.height]);
  return <group position={[0,-3.2,0]}>
   <Orbit angle={angle}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
      vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`}
-     fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform float angle;
+     fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform float angle,aspect;
      void main(){
-       float t=fract(.533+.534*(v.x-.5)-angle/6.2831853);
-       float y=clamp((v.y-.55)*1.98,.001,.999);
-       vec3 c=texture2D(garden,vec2(t*.94,y)).rgb;
-       if(t<.06)c=mix(texture2D(garden,vec2(.94+t,y)).rgb,c,smoothstep(0.,.06,t));
+       // Match the 3:1 source aspect, allowing for the seam overlap.
+       float zoom=min(1.45,2.35/aspect);
+       // Project horizontal rays onto a cylindrical panorama. Filter across the wrap
+       // using continuous coordinates so the mip level never jumps at 360 degrees.
+       float x=aspect*(v.x-.5);
+       float longitude=atan(.65*x)/.65;
+       float t=fract(.533+longitude*zoom/(3.*.94)-angle/6.2831853);
+       float y=clamp(.99+(v.y-1.)*zoom,.001,.999);
+       // Cover the curved trunk with shrubs from the same panorama, keeping the blossoms.
+       float u=.94*t;
+       vec2 du=vec2(dFdx(longitude)*zoom/3.,0.);
+       vec2 dv=vec2(0.,dFdy(y));
+       vec3 c=textureGrad(garden,vec2(u,y),du,dv).rgb;
+       float mask=smoothstep(.115,.166,u)*(1.-smoothstep(.405,.50,u));
+       float edge=.795+.025*sin(75.*u)+.018*sin(131.*u);
+       mask*=1.-smoothstep(edge-.025,edge+.045,y);
+       vec3 shrubs=texture2D(garden,vec2(.49+.85*(u-.115),.08+.73*y)).rgb;
+       c=mix(c,shrubs,mask);
+       if(t<.06)c=mix(textureGrad(garden,vec2(.94+.94*t,y),du,dv).rgb,c,smoothstep(0.,.06,t));
        gl_FragColor=vec4(c,1.);
        #include <colorspace_fragment>
      }`}/>
@@ -120,8 +141,8 @@ export default function Terrace({wood,angle}:{wood:T.Texture;angle:number}){
      #include <colorspace_fragment>
     }`}/>
   </mesh>
-  <group position={[-7.72,.01,1.55]} rotation={[0,1.26,0]}><Chair/></group>
-  <group position={[9.45,.01,-8.25]} rotation={[0,-.72,0]}><Chair/></group>
+  <group scale={1.28} position={[-8.75,.01,2.1]} rotation={[0,1.26,0]}><Chair/></group>
+  <group scale={1.28} position={[8.3,.01,-5.7]} rotation={[0,-.72,0]}><Chair/></group>
   <group position={[1.3,.01,-10.65]}><Lamp post={3.6}/></group>
   <group position={[-7.35,.01,-9]}><Lamp/></group>
   <group position={[6.9,.01,-9]}><Lamp/></group>
@@ -155,7 +176,7 @@ function carvedPanel(){
    }
    const grain=Math.sin(75*y+2*Math.sin(x*3+y*5))*.06;
    points.setZ(i,.056*relief);
-   const c=new T.Color('#451b0e').lerp(new T.Color(radius<.68?'#dc9550':'#99512a'),relief);
+   const c=new T.Color().setScalar(.36+.92*relief);
    colors.push(...c.multiplyScalar(1+grain).toArray());
  }
  panel.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -168,18 +189,18 @@ export function LowTableBase(){
  return <group position={[0,-3.2,0]}>
    <group position={[0,.012,0]}><Contact radius={10}/></group>
    <RoundedBox args={[10.6,2.16,10.6]} radius={.085} position={[0,1.08,0]}>
-     <meshStandardMaterial color="#32140e" roughness={.44}/>
+     <meshPhysicalMaterial color="#482815" clearcoat={.25} roughness={.4}/>
    </RoundedBox>
    {[[.13,10.98,.26],[.32,10.76,.12],[1.88,10.82,.12],[2.04,11.24,.21]].map(([y,w,h])=>
      <RoundedBox key={y} args={[w,h,w]} position={[0,y,0]} radius={.045}>
-       <meshPhysicalMaterial color={h<.2?"#98562c":"#48200e"} clearcoat={.36} roughness={.34}/>
+       <meshPhysicalMaterial color="#482815" clearcoat={.25} roughness={.4}/>
      </RoundedBox>)}
    {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
      <mesh geometry={panel} position={[0,1.1,5.305]}>
-       <meshStandardMaterial vertexColors envMapIntensity={.18} roughness={.53}/>
+       <meshStandardMaterial color="#54301b" vertexColors envMapIntensity={.14} roughness={.47}/>
      </mesh>
      {[-1,1].map(side=><mesh key={side} position={[side*5.18,1.1,5.32]}>
-       <boxGeometry args={[.09,1.46,.08]}/><meshStandardMaterial color="#8c4921"/>
+       <boxGeometry args={[.09,1.46,.08]}/><meshPhysicalMaterial color="#482815" clearcoat={.25} roughness={.4}/>
      </mesh>)}
    </group>)}
  </group>
