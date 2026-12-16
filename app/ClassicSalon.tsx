@@ -1,13 +1,13 @@
 "use client";
-import {useMemo,useRef} from "react";
-import {useFrame} from "@react-three/fiber";
+import {useEffect,useMemo,useRef} from "react";
+import {useFrame,useThree} from "@react-three/fiber";
 import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 
-const radius=13, half=radius*Math.tan(Math.PI/8);
-const wood="#482217",ink="#1d1010",brass="#c88a42",silk="#ffc366";
+const radius=14.25, half=radius*Math.tan(Math.PI/8);
+const wood="#784127",ink="#1d1010",brass="#c88a42",silk="#ffc366";
 
 function bay(id:number){
  const parts:T.BufferGeometry[]=[];
@@ -32,12 +32,12 @@ function bay(id:number){
  function ball(x:number,y:number,z:number,r:number,c=brass){
    place(new T.SphereGeometry(r,14,10),x,y,z,c);
  }
- const hide="#894322", piping="#462112",iron="#241a15";
+ const hide="#81261e", piping="#462112",iron="#241a15";
  function soft(x:number,y:number,z:number,w:number,h:number,d:number,r:number,c:string){
    place(new RoundedBoxGeometry(w,h,d,3,r),x,y,z,c);
  }
  // Rough plaster between hewn oak posts, with a dado of inset planks.
- box(0,.35,-.12,half*2+.02,7,.24,"#73543b");
+ box(0,.35,-.12,half*2+.04,7,.24,"#543628");
  for(let i=-8;i<=8;i++)box(i*.623,-2.16,.068,.607,1.77,.13,wood);
  for(const y of [-2.86,-1.28]){
    box(0,y,.145,10.64,.18,.27);
@@ -49,42 +49,49 @@ function bay(id:number){
  }
  function clubChair(x:number){
    const first=parts.length;
-   // Carved feet, rolled arms and a curved, buttoned leather back.
+   const seam="#4c2418";
+   // Continuous upholstered shell. The rolled edge and the inner cushion
+   // overlap the shell, so the back stays closed from every direction.
+   function welt(w:number,h:number,r:number,y:number,z:number){
+     const path=new T.Shape();
+     const a=w/2,b=h/2;
+     path.moveTo(-a+r,-b);
+     path.lineTo(a-r,-b);path.absarc(a-r,-b+r,r,-Math.PI/2,0,false);
+     path.lineTo(a,b-r);path.absarc(a-r,b-r,r,0,Math.PI/2,false);
+     path.lineTo(-a+r,b);path.absarc(-a+r,b-r,r,Math.PI/2,Math.PI,false);
+     path.lineTo(-a,-b+r);path.absarc(-a+r,-b+r,r,Math.PI,1.5*Math.PI,false);
+     const points=path.getPoints(8).map(v=>new T.Vector3(v.x,v.y,0));
+     points.pop();
+     place(new T.TubeGeometry(new T.CatmullRomCurve3(points,true),112,.021,6,true),0,y,z,seam);
+   }
    for(const s of [-1,1]){
-     for(const z of [.63,2.1])column(x+s*1.25,-2.66,z,.145,.69,wood,.098);
-     soft(x+s*1.417,-1.15,1.46,.53,1.68,1.95,.258,hide);
-     const roll=new T.CylinderGeometry(.331,.331,1.97,36).rotateX(Math.PI/2);
-     place(roll,x+s*1.42,-.42,1.51,hide);
-     place(new T.TorusGeometry(.298,.024,7,36),x+s*1.42,-.42,2.498,piping);
-     for(let j=0;j<14;j++){
-       const a=j*Math.PI/7;
-       ball(x+s*1.42+.261*Math.sin(a),-.42+.261*Math.cos(a),2.505,.023);
+     for(const z of [-1.04,1.04]){
+       column(s*1.35,-2.74,z,.144,.52,wood,.098);
+       column(s*1.35,-2.93,z,.116,.048);
      }
    }
-   soft(x,-2.12,1.51,3.31,.53,2.02,.16,piping);
-   soft(x,-1.62,1.61,2.43,.56,1.81,.24,hide);
-   soft(x,-1.65,1.61,2.45,.039,1.83,.019,piping);
-   soft(x,-.29,.657,3.46,3.35,.733,.365,piping);
-   const cushion=new RoundedBoxGeometry(3.32,3.18,.71,30,.35);
-   const pos=cushion.attributes.position;
-   for(let j=0;j<pos.count;j++){
-     const u=pos.getX(j),v=pos.getY(j);
-     let z=pos.getZ(j)+.116*u*u;
-     if(pos.getZ(j)>0){
-       const a=Math.sin(Math.PI*(u/.648+v/.53));
-       const b=Math.sin(Math.PI*(u/.648-v/.53));
-       z+=.129*Math.pow(Math.abs(a*b),.42);
-     }
-     pos.setZ(j,z);
+   soft(0,-2.25,0,3.38,.58,2.77,.19,hide);
+   soft(0,-2.43,0,3.34,.09,2.77,.044,seam);
+   soft(0,-.69,-1.05,3.43,3.56,.69,.34,hide);
+   // Reclined cushion with a gently convex face for the leather highlights.
+   const back=new RoundedBoxGeometry(3.19,2.51,.64,6,.31);
+   back.rotateX(-.098);
+   place(back,0,-.24,-.81,hide);
+
+   soft(0,-1.65,.37,2.32,.68,2.28,.29,hide);
+   welt(2.05,.44,.2,-1.65,1.476);
+   for(const s of [-1,1]){
+     soft(s*1.41,-1.46,.06,.65,1.91,2.71,.31,hide);
+     soft(s*1.4,-.54,-.71,.61,2.59,.98,.30,hide);
+     soft(s*1.41,-.57,.14,.77,.71,2.77,.35,hide);
+     for(let j=0;j<9;j++)
+       ball(s*1.41,-.98-j*.142,1.423,.025);
+     place(new T.TorusGeometry(.24,.019,8,36),s*1.41,-.57,1.517,seam);
    }
-   cushion.computeVertexNormals();
-   place(cushion,x,-.29,.72,hide);
-   for(let row=-3;row<=4;row++)for(let j=-2;j<=2;j++){
-     const dx=(j+(row%2)*.5)*.648;
-     if(Math.abs(dx)<1.32)ball(x+dx,-.29+row*.265,1.095+.116*dx*dx,.044,piping);
+   const yaw=id===5?.21:-.21;
+   for(const g of parts.slice(first)){
+     g.translate(0,3,0).scale(1,1.06,1.30).rotateY(yaw).translate(x,-3,1.75);
    }
-   // Keep the seat and rolled arms clear of the circular slab.
-   for(const g of parts.slice(first))g.scale(1,1,.86);
  }
  function lantern(){
    box(0,.69,.19,.19,1.76,.36,iron);
@@ -104,38 +111,71 @@ function bay(id:number){
    ball(0,-.536,1.01,.079);
  }
  function hearth(){
-   box(0,-1,.29,5.75,3.9,.55,iron);
-   box(0,-1.65,.59,3.52,2.66,.08,"#100908");
-   for(const s of [-1,1])for(let i=0;i<6;i++)
-     soft(s*2.35,-2.68+i*.62,.65,1.18,.605,.83,.063,"#705442");
-   for(let i=-2;i<=2;i++)soft(i*.707,.477,.68,.682,.84,.76,.045,"#836149");
-   box(0,1.024,.72,6.48,.29,1.48);
-   box(0,.842,.72,6.34,.08,1.39,piping);
-   for(let j=-3;j<=3;j++){
-     const y=-2.56+(j+3)*.295;
-     place(new T.CylinderGeometry(.161,.166,2.59,14).rotateZ(Math.PI/2+.065*Math.sin(j)),0,y,.82,wood);
+   // Symmetric stone jambs on the same centreline as the flue and grate.
+   box(0,.42,.31,8.1,6.8,.6,"#342721");
+   box(0,.32,.68,5.52,3.58,.16,"#100805");
+   for(const sign of [-1,1]){
+     for(let j=0;j<8;j++){
+       const y=-2.61+j*.784;
+       soft(sign*3.41,y,.94,1.34,.755,1.12,.064,j%2?"#695042":"#523e33");
+     }
+     box(sign*3.38,1.84,1.33,.78,.48,.78,wood);
    }
-   for(let j=-4;j<=4;j++)column(j*.365,-1.81,1.27,.039,1.99,iron);
-   box(0,-.83,1.27,3.32,.084,.085,iron);
+   for(let j=-2;j<=2;j++)soft(j*1.087,1.95,1.02,1.064,.63,.95,.046,"#685142");
+   soft(0,2.41,1.24,8.93,.36,1.98,.054,wood);
+   box(0,2.16,1.22,8.66,.14,1.68,piping);
+   for(let i=-1;i<=1;i++)soft(i*1.83,-2.27,1.03,1.8,1.54,1.76,.055,"#4d392f");
+   box(0,-1.36,1.36,8.7,.42,2.06,"#514039");
+   for(let j=-2;j<=2;j++){
+     place(new T.CylinderGeometry(.173,.21,2.28,16).rotateZ(Math.PI/2+j*.144),j*.55,-.86+.04*j*j,1.45+.12*j,wood);
+   }
+   for(let j=-6;j<=6;j++){
+     column(j*.391,-.787,2,.033,.82,iron);
+     ball(j*.391,-.366,2,.055,iron);
+   }
+   box(0,-.68,2,4.88,.063,.085,iron);
  }
- if(id===4){
-   clubChair(-3.13);clubChair(3.13);lantern();
- }else if(id===6){
-   hearth();
- }else if(id===1||id===3||id===7){
-   // Heavy umber fabric, gathered against the oak jambs.
-   const cloth=new T.PlaneGeometry(9.86,6.68,260,36);
-   const p=cloth.attributes.position;
-   for(let j=0;j<p.count;j++){
-     const u=p.getX(j),v=p.getY(j);
-     p.setZ(j,.51+.156*Math.cos(9*u+.72*Math.sin(u*2.22)+v*.115));
+ // A continuous wainscot, fluted timbers and mitred corner posts.
+ for(const sign of [-1,1]){
+   box(sign*5.53,.15,.13,.77,6.4,.3,wood);
+   box(sign*5.32,.15,.27,.067,6.4,.125,piping);
+ }
+ // Oak lining to the sides of the chimney and behind the chairs.
+ if(id===5||id===6||id===7){
+   for(let i=-9;i<=9;i++){
+     if(id===6&&Math.abs(i)<7)continue;
+     soft(i*.58,.56,.091,.572,4.14,.167,.022,wood);
    }
-   cloth.computeVertexNormals();
-   place(cloth,0,.26,0,"#49261b");
+   for(const y of [-1.22,2.53])box(0,y,.19,10.88,.113,.19,piping);
+ }
+ if(id===6)hearth();
+ else if(id===4){
+   lantern();
+   for(const sign of [-1,1]){
+     for(let k=0;k<7;k++)box(sign*(1.91+k*.45),.72,.095,.438,4.42,.18,wood);
+     for(const y of [-.94,1.89])box(sign*3.26,y,.224,3.09,.168,.17,piping);
+     for(const x of [1.65,4.86])box(sign*x,.7,.24,.21,4.4,.265,wood);
+     place(new T.BoxGeometry(.167,4.08,.14).rotateZ(-sign*.797),sign*3.26,.49,.247,wood);
+     for(const y of [-.94,1.89])for(const x of [1.91,4.6])ball(sign*x,y,.319,.048,iron);
+   }
+ }else if(id===7||id===5){
+   // Recess the lining behind the deep chairs. Return panels close the corners.
+   for(const g of parts)g.translate(0,0,-.87);
+   for(const side of [-1,1])box(side*(half-.05),.3,-.4,.15,6.8,1.02,wood);
+   clubChair(id===5?-3.03:3.03);
+   const sign=id===5?1:-1;
+   const curtain=new T.PlaneGeometry(4.6,6.6,140,18);
+   const verts=curtain.attributes.position;
+   for(let i=0;i<verts.count;i++){
+     const x=verts.getX(i);
+     verts.setZ(i,.44+.124*Math.cos(x*9+.45*Math.sin(3*x)+verts.getY(i)*.12));
+   }
+   curtain.computeVertexNormals();
+   place(curtain,sign*2.7,.27,0,"#42241d");
  }else{
-   for(const s of [-1,1]){
-     box(3.7*s,.5,.18,.27,7,.33);
-     place(new T.BoxGeometry(.24,3.9,.29).rotateZ(-s*.81),s*2.29,1.81,.21,wood);
+   for(const sign of [-1,1]){
+     box(3.7*sign,.5,.18,.27,7,.33);
+     place(new T.BoxGeometry(.24,3.9,.29).rotateZ(-sign*.81),sign*2.29,1.81,.21,wood);
    }
  }
  return mergeGeometries(parts);
@@ -154,7 +194,7 @@ void main(){
 const fragment=`
 varying vec3 p,n,albedo,eye;
 varying float kind;
-uniform float section;
+uniform float section,seconds;
 float hash(vec2 q){
  vec3 a=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));
  a+=dot(a,a.yzx+33.33);
@@ -173,34 +213,85 @@ void main(){
  float direct=max(0.,dot(N,L));
  float pool=lit*6.8/(.65+dist*dist);
  float spill=section==3.?exp((p.x-5.4)*.43):section==5.?exp((-p.x-5.4)*.43):0.;
- float ambient=.14+.25*direct+.51*spill;
+ float ambient=.22+.34*direct+.43*spill;
+ float pulse=.86+.09*sin(5.3*seconds)+.06*sin(9.7*seconds)+.045*sin(16.1*seconds);
+ float fromFire=section==6.?1.:section==5.?exp(-.19*(p.x+5.9)):section==7.?exp(.19*(p.x-5.9)):0.;
+ float drift=.07*sin(4.1*seconds)+.04*sin(7.3*seconds);
+ float shadowMask=1.;
+ if(section==7.||section==5.){
+   float side=section==5.?-1.:1.;
+   vec2 q=vec2(p.x-side*(3.03+drift),p.y+.54);
+   float seat=1.-smoothstep(.88,1.19,length(q/vec2(2.2,2.08)));
+   shadowMask*=1.-.82*seat*(1.-smoothstep(.25,.85,p.z));
+ }
+ if(section==4.)shadowMask*=.48+.52*smoothstep(.02,.29,abs(abs(p.x)-1.95));
+ if(section==6.)shadowMask*=1.-.73*smoothstep(1.77,2.15,p.y);
+ ambient+=fromFire*pulse*(.66+.48*direct);
+ ambient+=.14*pulse*(.28+direct);
  vec2 uv=p.xy+p.z*vec2(.31,.67);
  float grit=noise(uv*104.);
  float patina=noise(uv*3.)*.45+noise(uv*12.)*.32+noise(uv*38.)*.23;
  float textureFactor=.49+.94*patina+.18*(grit-.5);
- if(kind==3.)textureFactor=.35+noise(vec2(uv.x*59.,uv.y*2.)+patina*4.)*.88;
+ float fibres=uv.x*51.+noise(uv*vec2(4.,.67))*5.+sin(uv.y*2.)*.55;
+ if(kind==3.)textureFactor=.62+.28*noise(vec2(fibres,p.y*.91))+.15*sin(fibres*2.)+.07*grit;
  float top=smoothstep(-2.8,.5,p.y);
  vec3 c=albedo*(ambient+pool*(.16+.84*direct))*vec3(1.,.76,.51)*textureFactor*(.38+.62*top);
  float spec=max(dot(N,normalize(L+V)),0.);
+ vec3 reflected=reflect(-V,N);
+ float ribbon=exp(-pow(abs(reflected.x-.47)*12.,2.))*smoothstep(-.4,.85,reflected.z);
+ float sky=pow(max(0.,dot(reflected,normalize(vec3(-.48,.65,.59)))),18.);
+ float sheen=pow(max(0.,1.-abs(dot(N,V))),3.);
+ float hearthSide=section==5.?-1.:1.;
+ vec3 fireDir=normalize(vec3(hearthSide*.9,.14,.42));
+ float fireSpec=pow(max(0.,dot(reflected,fireDir)),14.);
+ float flicker=pulse*(.84+.16*sin(seconds*5.+uv.x*3.+uv.y*1.6));
+ c+=vec3(1.,.73,.46)*(.11*pow(spec,14.)+.17*sky+.07*ribbon+.16*sheen)*textureFactor;
+ if(kind==3.)c+=vec3(.39,.19,.085)*(.12*textureFactor+.46*pow(spec,32.)+.3*ribbon+.27*fireSpec*fromFire);
+ c+=vec3(1.,.34,.08)*flicker*(.10+fromFire)*(.06+.36*fireSpec+.13*sheen);
  if(kind==4.){
-   float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
-   c=albedo*(.46+.47*direct+pool*direct)*(.73+.4*patina+.18*grit);
-   c+=vec3(1.,.57,.28)*(.26*pow(spec,29.)+.069*pow(spec,6.)+.14*rim)*(.43+grit);
-   c*=.53+.47*top;
+   float pore=.73+.27*grit;
+   // Chair-space occlusion where the arms and seat meet the back.
+   float u=(p.x-3.03*hearthSide)*.978+hearthSide*.208*(p.z-1.75);
+   float across=abs(u);
+   float back=p.z+hearthSide*.208*u;
+   float crease=smoothstep(.02,.25,abs(p.y+1.23));
+   float corners=smoothstep(.65,1.12,across)*(1.-smoothstep(1.13,1.47,across));
+   float occlusion=(1.-.73*corners*(1.-smoothstep(-.64,.42,p.y)))*(.4+.6*crease);
+   float facingFire=clamp(.48+.42*hearthSide*u+.32*dot(N,fireDir),.0,1.);
+   float hot=pow(max(0.,dot(reflected,normalize(fireDir+vec3(0.,drift,.0)))),5.);
+   c=albedo*(.21+.30*direct+.58*facingFire*flicker)*(.62+.52*patina+.16*grit);
+   c+=vec3(1.,.72,.52)*pore*(.77*sky+.85*ribbon+1.28*pow(spec,64.)+.48*sheen);
+   c+=vec3(1.,.33,.075)*flicker*(1.12*fireSpec+.39*hot+.13*facingFire*facingFire);
+   c*=occlusion*(.35+.65*top)*(.66+.34*smoothstep(.45,1.25,back));
  }
  if(kind==1.)c+=vec3(.68,.35,.12)*(.24+pow(spec,16.));
  if(kind==2.)c=vec3(1.7,.83,.26)*(.76+.26*N.z)+vec3(1.,.73,.45)*exp(-6.*dist*dist);
  c+=vec3(.72,.27,.046)*exp(-2.6*dist*dist)*lit;
- if(section==6.&&abs(p.x)<1.75&&p.y<.03&&p.z<1.17){
-   float glow=exp(-p.x*p.x*.67-(p.y+1.25)*(p.y+1.25)*1.8);
-   c+=vec3(1.,.24,.031)*glow*(.25+.75*noise(uv*7.));
+ c*=shadowMask;
+ if(section==6.){
+   vec2 f=vec2(p.x,p.y+.98);
+   float warmth=exp(-.15*f.x*f.x-.42*f.y*f.y);
+   c+=vec3(.58,.124,.013)*warmth*pulse*shadowMask;
+   // Advect several octaves of noise up the recessed fireback.
+   if(abs(p.x)<2.72&&p.y<1.63&&p.y> -1.16&&p.z>.74&&p.z<.79){
+     vec2 st=vec2(f.x*1.83,f.y*1.12-seconds*1.85);
+     float plume=noise(st)+.53*noise(st*2.17+3.)+.26*noise(st*4.6);
+     float u=f.x+.22*sin(3.3*f.y+seconds*2.1)+.34*(plume-.89);
+     float height=1.79-.23*u*u+.48*sin(5.4*u+plume)+.28*sin(11.*u+seconds);
+     float heat=smoothstep(-.29,.86,height-f.y+1.42*(plume-.91));
+     heat*=1.-smoothstep(1.74,2.58,f.y);
+     c=vec3(.029,.008,.002)+vec3(.37,.053,.002)*warmth*pulse;
+     c+=vec3(2.7,.35,.006)*heat*heat+vec3(1.4,1.,.21)*pow(heat,7.);
+   }
+   if(kind==3.&&p.y<-.22&&abs(p.x)<2.57)c+=vec3(1.,.122,.005)*pow(noise(uv*12.),4.)*pulse;
  }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`;
 function Alcove({index}:{index:number}){
  const geometry=useMemo(()=>bay(index),[index]);
- const uniforms=useMemo(()=>({section:{value:index}}),[index]);
+ const uniforms=useMemo(()=>({section:{value:index},seconds:{value:0}}),[index]);
+ useFrame(({clock})=>{uniforms.seconds.value=clock.elapsedTime;});
  return <group rotation={[0,index*Math.PI/4,0]}>
    <mesh geometry={geometry} position={[0,0,-radius]}>
     <shaderMaterial vertexColors uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment}/>
@@ -208,6 +299,12 @@ function Alcove({index}:{index:number}){
  </group>;
 }
 export default function ClassicSalon(){
+ const invalidate=useThree(state=>state.invalidate);
+ useEffect(()=>{
+   const timer=setInterval(invalidateFrame,80);
+   function invalidateFrame(){if(!document.hidden)invalidate();}
+   return ()=>clearInterval(timer);
+ },[invalidate]);
  const room=useRef<T.Group>(null);
  const eye=useMemo(()=>new T.Vector3(),[]);
  useFrame(({camera})=>{
@@ -218,5 +315,33 @@ export default function ClassicSalon(){
      section.visible=-eye.x*Math.sin(a)-eye.z*Math.cos(a)<radius;
    });
  });
- return <group ref={room}>{Array.from({length:8},(_,i)=><Alcove key={i} index={i}/>)}</group>;
+ return <>
+ <mesh rotation={[-Math.PI/2,0,0]} position={[0,-3,0]}>
+   <planeGeometry args={[34,34]}/>
+   <shaderMaterial vertexShader={`varying vec2 coord;varying vec3 world;
+    void main(){world=(modelViewMatrix*vec4(position,1.)).xyz*mat3(modelViewMatrix);coord=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+    fragmentShader={`varying vec2 coord;varying vec3 world;
+    void main(){
+      vec2 p=coord;
+      vec2 view=normalize(vec2(-world.x,world.y));
+      float row=floor(p.x*1.22);
+      float plank=fract(p.x*1.22);
+      float end=fract(p.y*.178+fract(row*.618));
+      float seed=fract(row*.7123);
+      float fibre=plank*47.+1.72*sin(p.y*1.1+row)+.81*sin(p.y*2.7+plank*12.);
+      float grain=.8+.093*sin(fibre)+.064*cos(fibre*2.47)+.14*seed;
+      float joint=smoothstep(.001,.017,min(plank,1.-plank))*smoothstep(.0,.003,min(end,1.-end));
+      float light=exp(-.073*(p.x-12.)*(p.x-12.)-.047*p.y*p.y);
+      float shadow=smoothstep(.85,2.38,length(vec2(p.x-10.87,abs(p.y)-6.61)));
+      float streak=p.y+(p.x-13.)*view.y/(.1+abs(view.x))+.19*sin(fibre);
+      float fire=exp(-.34*streak*streak)*smoothstep(4.,12.,p.x);
+      vec3 c=(vec3(.071,.032,.016)+vec3(.19,.084,.032)*light)*grain;
+      c+=vec3(1.,.4,.095)*fire*(.59+.36*grain+.26*sin(fibre*.66));
+      c+=vec3(.135,.077,.038)*light*pow(abs(view.x),4.)*(.46+.33*sin(fibre*.25));
+      c*=(.28+.72*joint)*(.025+.975*shadow);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`}/>
+ </mesh>
+ <group ref={room}>{Array.from({length:8},(_,i)=><Alcove key={i} index={i}/>)}</group></>;
 }

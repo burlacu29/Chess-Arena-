@@ -25,8 +25,8 @@ export default function BoardCamera({angle,scale=1,terrace=false}:{angle:number;
     camera.position.set(r*Math.cos(elevation)*Math.sin(angle),.08*scale+r*Math.sin(elevation),r*Math.cos(elevation)*Math.cos(angle));
     camera.lookAt(0,.08*scale,0);
     camera.fov=360/Math.PI*Math.atan(.5/lens);
-    // Leave clearance for the thick Classic frame at diagonal views.
-    const offset=terrace?-.012:.055-.044*Math.sin(2*angle)**2;
+    // Keep the centre fixed at the diagonal-safe framing throughout the orbit.
+    const offset=terrace?-.012:.011;
     camera.setViewOffset(size.width,size.height,0,-offset*size.height,size.width,size.height);
     invalidate();
   },[angle,scale,terrace,camera,size,invalidate]);

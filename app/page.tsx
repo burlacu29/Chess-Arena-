@@ -67,7 +67,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
           : object.material.clone();
         if (classic) {
             object.material = new THREE.MeshPhysicalMaterial({
-              color: url.includes("light") ? "#b48046" : "#100b08", roughness: .21, clearcoat: .88, clearcoatRoughness:.14, metalness:.23
+              color: url.includes("light") ? "#b48046" : "#100b08", roughness: .035, clearcoat: 1, clearcoatRoughness:.018, metalness:.23
             });
             const pale = url.includes("light");
             object.material.customProgramCacheKey = () => pale ? "beige" : "obsidian";
@@ -77,7 +77,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
                 vec3 r = reflect(-normalize(vViewPosition),normal);
                 float softbox=pow(max(0.,dot(r,normalize(vec3(-.72,.38,.55)))),26.);
                 float strip=exp(-pow(abs(r.x-.66)*15.,2.))*smoothstep(-.4,.4,r.z);
-                outgoingLight += vec3(1.,.69,.36)*(.48*softbox+.21*strip);
+                outgoingLight += vec3(1.,.69,.36)*(1.02*softbox+.46*strip);
                 ${pale ? "outgoingLight *= .045+.955*smoothstep(.08,.57,facing);" : ""}
                 #include <opaque_fragment>
               `);
@@ -324,6 +324,26 @@ function ClassicReflections() {
       <planeGeometry args={[9.45,9.45]}/>
       <meshBasicMaterial transparent map={sheen} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending}/>
     </mesh>
+    <mesh position={[0,.084,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+      <planeGeometry args={[9.44,9.44]}/>
+      <shaderMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending}
+        vertexShader={`varying vec3 point;
+          void main(){point=(modelMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);}`}
+        fragmentShader={`varying vec3 point;
+          void main(){
+            vec3 ray=reflect(normalize(point-cameraPosition),vec3(0.,1.,0.));
+            vec2 q=point.xz+ray.xz*7.5/ray.y;
+            float gleam=0.;
+            for(int i=0;i<4;i++){
+              vec2 d=q-vec2(i<2?-10.:10.,mod(float(i),2.)<.5?-10.:10.);
+              gleam+=exp(-dot(d,d)*.32)+.4*exp(-d.x*d.x*4.-d.y*d.y*.048);
+            }
+            vec2 hot=q-vec2(11.,0.);
+            gleam+=.52*exp(-hot.y*hot.y*.22-hot.x*hot.x*.055);
+            gl_FragColor=vec4(1.,.77,.51,.32*gleam);
+          }`}/>
+    </mesh>
     <mesh position={[0,-.46,4.797]} raycast={()=>null}>
       <planeGeometry args={[9.4,.94]}/>
       <meshBasicMaterial transparent opacity={.92} map={sheen} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending}/>
@@ -389,7 +409,7 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   return (
     <group>
       <RoundedBox args={[9.58,depth,9.58]} radius={classic ? 0.09 : 0.045} position={[0,0.067-depth/2,0]}>
-        <meshPhysicalMaterial map={wood} color={classic ? "#dfc9b0" : "#130e0c"} roughness={classic ? 0.21 : 0.32} clearcoat={classic ? 0.92 : 0.55} clearcoatRoughness={classic ? 0.13 : 0.22}/>
+        <meshPhysicalMaterial map={wood} color={classic ? "#dfc9b0" : "#130e0c"} roughness={classic ? 0.035 : 0.32} clearcoat={classic ? 1 : 0.55} clearcoatRoughness={classic ? 0.014 : 0.22}/>
       </RoundedBox>
       {[4.07,4.65,4.753].map(r => (
         <group key={r}>
