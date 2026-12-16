@@ -10,19 +10,7 @@ const gold = "#ffda99";
 import {Panorama, usePanorama} from "./Panorama";
 const tau = Math.PI * 2;
 
-function Orbit({angle}:{angle:number}) {
-  const {camera,size,invalidate} = useThree();
-  useLayoutEffect(()=>{
-    if (!(camera instanceof THREE.PerspectiveCamera)) return;
-    const elevation = Math.PI * 30 / 180;
-    const radius = 23.4 * Math.cos(elevation);
-    camera.position.set(radius*Math.sin(angle),23.4*Math.sin(elevation),radius*Math.cos(angle));
-    camera.lookAt(0,0,0);
-    camera.setViewOffset(size.width,size.height,0,-.05*size.height,size.width,size.height);
-    invalidate();
-  },[angle,camera,size,invalidate]);
-  return null;
-}
+import BoardCamera from "./BoardCamera";
 
 function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;width?:number}) {
   return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]}>
@@ -245,7 +233,7 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
 export default function FutureRoom({angle,children}:{angle:number;children:React.ReactNode}) {
   const city=usePanorama("/backgrounds/city360.png");
   return <>
-    <Orbit angle={angle}/>
+    <BoardCamera angle={angle}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>

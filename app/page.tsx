@@ -6,7 +6,7 @@ import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 
-import RoyalClassicRoom3D from "./RoyalClassicRoom3D";
+import ClassicStudy from "./ClassicStudy";
 
 
 import RoyalArchitecture3D from "./RoyalArchitecture3D";
@@ -30,7 +30,8 @@ import { royalZen } from "./styles/royalZen";
 import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Text, RoundedBox } from "@react-three/drei";
+import BoardCamera from "./BoardCamera";
+import { Text, RoundedBox } from "@react-three/drei";
 import { useFrame as useRoomFrame } from "@react-three/fiber";
 
 type Square = import("chess.js").Square;
@@ -246,7 +247,7 @@ function ZenSquare({light}:{light:boolean}){
     onBeforeCompile={shader=>reflectGarden(shader,maps,false,light)}/>;
 }
 
-function ZenTable({children,angle}:{children:React.ReactNode;angle:number}) {
+function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;wide:boolean}) {
   const source = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
   const wood = useMemo(()=>{
     const texture=source.clone();
@@ -258,7 +259,7 @@ function ZenTable({children,angle}:{children:React.ReactNode;angle:number}) {
   },[source]);
   React.useEffect(()=>()=>wood.dispose(),[wood]);
   return <group>
-    <Terrace angle={angle}/>
+    <Terrace angle={angle} wide={wide}/>
     {/* The camera orbits this stationary table. */}
     <group>
     <LowTableBase/>
@@ -428,8 +429,8 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   );
 }
 
-function Board({ angle=0, game, selected, play, styleMode = "classic", orientation = "w" }: {
-angle?: number; game: Chess; selected: Square | null;
+function Board({ angle=0, wide=false, game, selected, play, styleMode = "classic", orientation = "w" }: {
+wide?: boolean; angle?: number; game: Chess; selected: Square | null;
 play: (square: Square) => void;
  orientation?: "w" | "b";
 styleMode?: string;
@@ -511,23 +512,19 @@ styleMode={styleMode}
       
       
       {styleMode === "zen" || styleMode === "classic" ? (
-        <group position={styleMode === "classic" ? [0, -0.53, 1.30] : [0,0,0]} rotation={[styleMode === "classic" ? -0.19 : 0,0,0]} scale={styleMode==="classic"?[0.95,0.95,0.8265]:.79}>
-          {styleMode === "zen" ? <ZenTable angle={angle}>
+        <group scale={styleMode==="classic"?.95:.79}>
+          {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
             <ZenFrame/>
             {squares}
           </ZenTable> : <>
+            <ClassicStudy/>
             <ZenFrame classic/>
             <ClassicReflections/>
             {squares}
           </>}
         </group>
       ) : squares}
-{styleMode!=="zen" && <OrbitControls enableRotate={false} enablePan={false} enableZoom={false} minAzimuthAngle={0} maxAzimuthAngle={0}
-minDistance={5.5}
-maxDistance={styleMode === "classic" ? 26 : 15}
-minPolarAngle={0.35}
-maxPolarAngle={1.35}  
-/>}
+{styleMode==="classic" && <BoardCamera angle={angle + Math.PI / 2} scale={1.12*.95}/>}
 </>
 );
 }
@@ -555,6 +552,7 @@ function ChessArenaStyleSelector() {
 
 export default function Home() {
 const [angle, setAngle] = useState(0);
+const [wideZen,setWideZen]=useState(false);
 const drag = React.useRef<{id:number;x:number;angle:number;moved:boolean}|null>(null);
 const match = useMatch();
 const {game, selected, play, reset} = match;
@@ -616,7 +614,7 @@ fontFamily: "Arial, sans-serif"
     .classic-stage button, .classic-stage select { padding: 6px !important; font-size: 12px !important; }
   }
 `}</style>
-<section className={style === "zen" ? undefined : "classic-stage"} style={{
+<section className="classic-stage" style={{
     position: "relative",  
     height: "auto",
     aspectRatio: "1.38",
@@ -636,7 +634,7 @@ fontFamily: "Arial, sans-serif"
     <select
         id="chess-board-style"
         value={style}
-        onChange={(e) => {setAngle(0);setStyle(e.target.value);}}
+        onChange={(e) => {setAngle(0);setWideZen(false);setStyle(e.target.value);}}
         style={{
           background: style === "futuristic" ? "#071521" : "#271a37",
           color: style === "futuristic" ? "#dbf6ff" : "#f4d99b",
@@ -655,9 +653,9 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-      <div aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={style==="classic"?{display:"contents"}:{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+      <div aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onPointerDown={e=>{
-          if (style==="classic" || !e.isPrimary || e.button!==0) return;
+          if (!e.isPrimary || e.button!==0) return;
           drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
         }}
         onPointerMove={e=>{
@@ -683,13 +681,13 @@ fontFamily: "Arial, sans-serif"
         </Canvas>
     ) : (
  <Canvas dpr={style === "classic" ? 2 : [1, 2]} frameloop="demand" onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
-    style={{ ...(style === "classic" ? { position: "relative" as const, top: "-3%" } : style === "zen" ? { position: "absolute" as const, left: 0, top: "-3%" } : {}), background: "transparent", width: style === "zen" || style === "classic" ? "102%" : "100%", height: style === "classic" || style === "zen" ? "103.23%" : "100%" }} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
+    style={{background:"transparent",width:"100%",height:"100%"}} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
  <group scale={1.12}>
    {style==="zen" ? <ZenGarden>
-     <Board angle={angle} game={game} selected={selected} play={play} styleMode="zen" orientation={perspective.side}/>
-   </ZenGarden> : <Board game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side}/>}
+     <Board wide={wideZen} angle={angle} game={game} selected={selected} play={play} styleMode="zen" orientation={perspective.side}/>
+   </ZenGarden> : <Board angle={angle} game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side}/>}
  </group>
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
@@ -697,11 +695,12 @@ fontFamily: "Arial, sans-serif"
 </Canvas>)}
       </div>
   </section>
-  {(style==="futuristic" || style==="zen") && <div role="group" aria-label="Rotate view" style={{display:"flex",justifyContent:"center",gap:6,marginTop:10}}>
+  <div role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
+    {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
     <button aria-label="Rotate left" onClick={()=>setAngle(a=>a-Math.PI/4)}>↶ 45°</button>
     <button onClick={()=>setAngle(0)}>Reset view</button>
     <button aria-label="Rotate right" onClick={()=>setAngle(a=>a+Math.PI/4)}>45° ↷</button>
-  </div>}  
+  </div>
 
   <section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>

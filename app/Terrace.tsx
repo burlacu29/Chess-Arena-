@@ -5,22 +5,7 @@ import {RoundedBox} from "@react-three/drei";
 import {useLoader,useThree} from "@react-three/fiber";
 import {Contact} from "./FutureRoom";
 
-function Orbit({angle}:{angle:number}){
- const {camera,size,invalidate}=useThree();
- useLayoutEffect(()=>{
-   if(!(camera instanceof T.PerspectiveCamera))return;
-   const elevation=.51;
-   // A longer lens reduces perspective changes while keeping the board framing.
-   const distance=54;
-   const radius=distance*Math.cos(elevation);
-   camera.position.set(radius*Math.sin(angle),distance*Math.sin(elevation),radius*Math.cos(angle));
-   camera.lookAt(0,0,0);
-   camera.fov=2*Math.atan(Math.max(6.6,8.55*size.height/size.width)/distance)*180/Math.PI;
-   camera.setViewOffset(size.width,size.height,0,-.021*size.height,size.width,size.height);
-   camera.updateProjectionMatrix();invalidate();
- },[angle,camera,size,invalidate]);
- return null;
-}
+import BoardCamera from "./BoardCamera";
 
 function Lamp({post=0}:{post?:number}){
  return <group>
@@ -54,7 +39,7 @@ function Chair(){
  React.useEffect(()=>()=>cloth.dispose(),[cloth]);
  const timber=(x:number,y:number,z:number,w:number,h:number,d:number,key:string)=>
   <RoundedBox key={key} position={[x,y,z]} args={[w,h,d]} radius={.052} smoothness={2}>
-   <meshPhysicalMaterial color="#7a3615" roughness={.38} clearcoat={.4}/>
+   <meshPhysicalMaterial color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}/>
   </RoundedBox>;
  return <group>
   <Contact radius={2.75}/>
@@ -73,7 +58,7 @@ function Chair(){
  </group>
 }
 
-export default function Terrace({angle}:{angle:number}){
+export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
  const {size}=useThree();
  const deck=useLoader(T.TextureLoader,"/backgrounds/cedar.png");
  deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
@@ -86,7 +71,7 @@ export default function Terrace({angle}:{angle:number}){
    bg.current.uniforms.aspect.value=size.width/size.height;
  }},[angle,size.width,size.height]);
  return <group position={[0,-3.2,0]}>
-  <Orbit angle={angle}/>
+  <BoardCamera terrace={wide} angle={angle} scale={1.12*.79}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
@@ -94,7 +79,7 @@ export default function Terrace({angle}:{angle:number}){
      fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform float angle,aspect;
      void main(){
        // Match the 3:1 source aspect, allowing for the seam overlap.
-       float zoom=min(1.45,2.35/aspect);
+       float zoom=min(.98,2.35/aspect);
        // Project horizontal rays onto a cylindrical panorama. Filter across the wrap
        // using continuous coordinates so the mip level never jumps at 360 degrees.
        float x=aspect*(v.x-.5);
@@ -117,7 +102,7 @@ export default function Terrace({angle}:{angle:number}){
      }`}/>
   </mesh>
   <mesh rotation={[-Math.PI/2,0,0]}>
-   <circleGeometry args={[13,128]}/>
+   <circleGeometry args={[17.3,160]}/>
    <shaderMaterial uniforms={{wood:{value:deck}}}
     vertexShader={`varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
     fragmentShader={`varying vec2 p;uniform sampler2D wood;uniform mat4 modelMatrix;
@@ -128,7 +113,7 @@ export default function Terrace({angle}:{angle:number}){
      vec2 dir=normalize(cameraPosition.xz-world.xz);
      vec2 lights[4];
      lights[0]=vec2(-7.35,-9.);lights[1]=vec2(6.9,-9.);
-     lights[2]=vec2(7.5,1.55);lights[3]=vec2(1.3,-10.65);
+     lights[2]=vec2(7.5,3.8);lights[3]=vec2(1.3,-10.65);
      for(int i=0;i<4;i++){
        vec2 q=p-lights[i];
        float s=dot(q,dir);
@@ -136,17 +121,17 @@ export default function Terrace({angle}:{angle:number}){
        float spec=exp(-w*w*3.-abs(s-1.6)*.52);
        c+=vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
      }
-     c*=1.-smoothstep(11.,13.,length(p))*.89;
+     c*=1.-smoothstep(14.,17.3,length(p))*.89;
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
     }`}/>
   </mesh>
   <group scale={1.28} position={[-8.75,.01,2.1]} rotation={[0,1.26,0]}><Chair/></group>
-  <group scale={1.28} position={[8.3,.01,-5.7]} rotation={[0,-.72,0]}><Chair/></group>
-  <group position={[1.3,.01,-10.65]}><Lamp post={3.6}/></group>
+  <group scale={1.28} position={[8.75,.01,-2.1]} rotation={[0,-1.26,0]}><Chair/></group>
+  <group position={[1.3,.01,-10.65]}><Lamp post={2.5}/></group>
   <group position={[-7.35,.01,-9]}><Lamp/></group>
   <group position={[6.9,.01,-9]}><Lamp/></group>
-  <group position={[7.5,.01,1.55]}><Lamp/></group>
+  <group position={[7.5,.01,3.8]}><Lamp/></group>
  </group>
 }
 // Seigaiha arcs cut into the timber, with a five-petal crest at the centre.
