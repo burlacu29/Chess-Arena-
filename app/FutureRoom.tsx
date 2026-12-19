@@ -12,9 +12,23 @@ const tau = Math.PI * 2;
 
 import BoardCamera from "./BoardCamera";
 
-function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;width?:number}) {
+// Keep the near rim visually open without changing the table or board geometry.
+const tableRimFade = "smoothstep(-.76,-.55,vTableClip.y/vTableClip.w)";
+
+function LightRing({r,y,color=cyan,width=.018,openFront=false}:{r:number;y:number;color?:string;width?:number;openFront?:boolean}) {
   return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]}>
-    <torusGeometry args={[r,width,6,144]}/><meshBasicMaterial color={color} toneMapped={false}/>
+    <torusGeometry args={[r,width,6,144]}/>
+    <meshBasicMaterial color={color} toneMapped={false} transparent={openFront} depthWrite={!openFront}
+      customProgramCacheKey={()=>openFront?"open-front-rim":"standard-rim"}
+      onBeforeCompile={shader=>{
+        if(!openFront)return;
+        shader.vertexShader="varying vec4 vTableClip;\n"+shader.vertexShader.replace(
+          "#include <project_vertex>","#include <project_vertex>\nvTableClip=gl_Position;"
+        );
+        shader.fragmentShader="varying vec4 vTableClip;\n"+shader.fragmentShader.replace(
+          "#include <opaque_fragment>",`diffuseColor.a *= ${tableRimFade};\n#include <opaque_fragment>`
+        );
+      }}/>
   </mesh>;
 }
 
@@ -127,13 +141,6 @@ export function Contact({radius=0.5}:{radius?:number}) {
 
 function Lounge({index}:{index:number}) {
   return <group rotation={[0,index*tau/4 + [0,.24,-.18,.12][index],0]}>
-    <group position={[9.7,-3.3,-11.2]} rotation={[0,-.48,0]}>
-      <Contact radius={2.6}/><mesh position={[0,.26,0]}><cylinderGeometry args={[1.3,1.08,.52,36]}/><meshStandardMaterial color="#263244" metalness={.8}/></mesh>
-      <RoundedBox args={[3.4,.85,2.4]} position={[0,.74,0]} radius={.4}><meshStandardMaterial color="#28364d"/></RoundedBox>
-      <RoundedBox args={[3.55,2.15,.84]} position={[0,1.4,-.92]} rotation={[-.26,0,0]} radius={.4}><meshStandardMaterial color="#34496a"/></RoundedBox>
-      {[-1,1].map(n=><RoundedBox key={n} args={[.54,1.2,2.3]} position={[1.52*n,1.05,0]} radius={.25}><meshStandardMaterial color="#25354b"/></RoundedBox>)}
-      <RoundedBox args={[1.35,1.12,.42]} position={[.46,1.57,-.32]} rotation={[-.26,0,-.25]} radius={.2}><meshStandardMaterial color={["#17789d","#2b6079","#987456","#455585"][index]}/></RoundedBox>
-    </group>
     <group position={[-9.5,-3.3,-11.6]}>
       <Contact radius={1.6}/><mesh position={[0,.83,0]}><cylinderGeometry args={[.27,.66,1.66,32]}/><meshStandardMaterial color="#25374b" metalness={.65}/></mesh>
       <mesh position={[0,1.7,0]}><cylinderGeometry args={[1.63,1.57,.14,48]}/><meshStandardMaterial color="#617b97" metalness={.7}/></mesh>
@@ -172,10 +179,6 @@ function GlassSpire({angle}:{angle:number}){
 function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
   return <>
     <Panorama map={city} angle={angle}/>
-    <mesh position={[0,-3.34,0]} rotation={[-Math.PI/2,0,0]}>
-      <circleGeometry args={[18,128]}/><meshStandardMaterial color="#192233" metalness={.3} roughness={.66}/>
-    </mesh>
-    <LightRing r={17.8} y={-3.23} width={.055}/>
     <LightRing r={17.82} y={4} color={gold} width={.058}/>
     <LightRing r={17.77} y={3.86} color="#354961" width={.09}/>
     {Array.from({length:24},(_,i)=><group key={i} rotation={[0,(i+.5)*tau/24,0]}>
@@ -183,48 +186,54 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
       {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold}/></mesh>}
     </group>)}
     {Array.from({length:4},(_,i)=><Lounge key={i} index={i}/>)}
-    <mesh position={[0,-1.035,0]}>
-      <cylinderGeometry args={[9.65,9.52,.69,144]}/>
-      <meshPhysicalMaterial color="#162c44" roughness={.2} metalness={.6} clearcoat={.95} clearcoatRoughness={.14}/>
-    </mesh>
-    <mesh position={[0,-.68,0]} rotation={[-Math.PI/2,0,0]}>
-      <circleGeometry args={[9.64,144]}/>
-      <shaderMaterial uniforms={{skyline:{value:city}}}
-        vertexShader={`
-          varying vec3 pos;
-          void main(){
-            pos=(modelMatrix*vec4(position,1.)).xyz;
-            gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
-          }`}
-        fragmentShader={`
-          varying vec3 pos;
-          uniform sampler2D skyline;
-          void main(){
-            vec3 ray=reflect(normalize(pos-cameraPosition),vec3(0.,1.,0.));
-            float u=atan(ray.x,-ray.z)/6.2831853;
-            // Sample the inverted skyline sharply across the navy glass.
-            float v=clamp(.41+1.12*(ray.y-.345),.34,.94);
-            vec3 cityLight=texture2D(skyline,vec2(.46+u,v)).rgb;
-            float d=max(abs(pos.x),abs(pos.z))-4.76;
-            float rim=length(pos.xz)/9.64;
-            float beam=pow(abs(cos(u*25.13+.47)),64.);
-            float line=pow(abs(cos(u*25.13+.38)),700.);
-            // Suppress sky midtones while preserving the sharp, bright city lights.
-            float luminance=dot(cityLight,vec3(.2126,.7152,.0722));
-            float highlights=smoothstep(.04,.44,luminance);
-            vec3 c=vec3(.0005,.002,.009)+vec3(.0002,.002,.008)*pow(rim,3.);
-            c+=cityLight*mix(vec3(.032,.065,.096),vec3(.54,.79,.96),highlights);
-            c+=vec3(.001,.008,.023)*beam+vec3(.013,.05,.106)*line;
-            c+=vec3(.008,.1,.39)*exp(-abs(rim-.967)*150.);
-            float falloff=smoothstep(.15,2.7,d);
-            vec3 glass=c*mix(.045,.59,falloff);
-            glass+=vec3(.001,.043,.115)*exp(-abs(d-.08)*6.);
-            gl_FragColor=vec4(glass,1.);
-            #include <colorspace_fragment>
-          }`}/>
-    </mesh>
-    <LightRing r={9.57} y={-.67} width={.034}/>
-    <LightRing r={9.48} y={-.675} color="#546c8a"/>
+    <group position={[0,0,1.06]} scale={[.99,1,.801]}>
+      <mesh position={[0,-.925,0]}>
+        <cylinderGeometry args={[9.65,9.52,.47,144]}/>
+        <meshPhysicalMaterial color="#162c44" roughness={.2} metalness={.6} clearcoat={.95} clearcoatRoughness={.14}/>
+      </mesh>
+      <mesh position={[0,-.68,0]} rotation={[-Math.PI/2,0,0]}>
+        <circleGeometry args={[9.64,144]}/>
+        <shaderMaterial uniforms={{skyline:{value:city}}}
+          vertexShader={`
+            varying vec3 pos;
+            varying vec4 vTableClip;
+            void main(){
+              pos=(modelMatrix*vec4(position,1.)).xyz;
+              gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+              vTableClip=gl_Position;
+            }`}
+          fragmentShader={`
+            varying vec3 pos;
+            varying vec4 vTableClip;
+            uniform sampler2D skyline;
+            void main(){
+              vec3 ray=reflect(normalize(pos-cameraPosition),vec3(0.,1.,0.));
+              float u=atan(ray.x,-ray.z)/6.2831853;
+              // Sample the inverted skyline sharply across the navy glass.
+              float v=clamp(.41+1.12*(ray.y-.345),.34,.94);
+              vec3 cityLight=texture2D(skyline,vec2(.46+u,v)).rgb;
+              float d=max(abs(pos.x),abs(pos.z))-4.76;
+              float rim=length((pos.xz-vec2(0.,1.06))/vec2(.99,.801))/9.64;
+              float beam=pow(abs(cos(u*25.13+.47)),64.);
+              float line=pow(abs(cos(u*25.13+.38)),700.);
+              // Suppress sky midtones while preserving the sharp, bright city lights.
+              float luminance=dot(cityLight,vec3(.2126,.7152,.0722));
+              float highlights=smoothstep(.04,.44,luminance);
+              vec3 c=vec3(.0005,.002,.009)+vec3(.0002,.002,.008)*pow(rim,3.);
+              c+=cityLight*mix(vec3(.032,.065,.096),vec3(.54,.79,.96),highlights);
+              c+=vec3(.001,.008,.023)*beam+vec3(.013,.05,.106)*line;
+              c+=vec3(.008,.1,.39)*exp(-abs(rim-.967)*150.)*${tableRimFade};
+              float falloff=smoothstep(.15,2.7,d);
+              vec3 glass=c*mix(.045,.59,falloff);
+              glass+=vec3(.001,.043,.115)*exp(-abs(d-.08)*6.);
+              gl_FragColor=vec4(glass,1.);
+              #include <colorspace_fragment>
+            }`}/>
+      </mesh>
+      <LightRing r={9.57} y={-.67} width={.034} openFront/>
+      <LightRing r={9.48} y={-.675} color="#546c8a" openFront/>
+
+    </group>
 
     <Frame/><Mirror/>
   </>;
