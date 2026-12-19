@@ -6,7 +6,7 @@ import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 
-import ClassicStudy from "./ClassicStudy";
+import ClassicStudy, {classicHearth} from "./ClassicStudy";
 
 
 import RoyalArchitecture3D from "./RoyalArchitecture3D";
@@ -313,7 +313,7 @@ function ClassicReflections() {
     light(975,380,34,720,.26,.085);
     const marble = new Image();
     marble.onload = () => { c.globalAlpha=.225;c.drawImage(marble,355,470,940,440,0,0,1024,1024); tex.needsUpdate=true; invalidate(); };
-    marble.src="/backgrounds/1000004265.png";
+    marble.src=classicHearth;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -532,19 +532,19 @@ styleMode={styleMode}
       
       
       {styleMode === "zen" || styleMode === "classic" ? (
-        <group scale={styleMode==="classic"?.95:.79}>
+        <group scale={styleMode==="classic"?1/1.12:.79}>
           {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
             <ZenFrame/>
             {squares}
           </ZenTable> : <>
-            <ClassicStudy/>
+            <ClassicStudy angle={angle}/>
             <ZenFrame classic/>
             <ClassicReflections/>
             {squares}
           </>}
         </group>
       ) : squares}
-{styleMode==="classic" && <BoardCamera angle={angle + Math.PI / 2} scale={1.12*.95}/>}
+{styleMode==="classic" && <BoardCamera angle={angle}/>}
 </>
 );
 }
