@@ -654,7 +654,7 @@ fontFamily: "Arial, sans-serif"
     <select
         id="chess-board-style"
         value={style}
-        onChange={(e) => {setAngle(0);setWideZen(false);setStyle(e.target.value);}}
+        onChange={(e) => {setWideZen(false);setStyle(e.target.value);}}
         style={{
           background: style === "futuristic" ? "#071521" : "#271a37",
           color: style === "futuristic" ? "#dbf6ff" : "#f4d99b",
