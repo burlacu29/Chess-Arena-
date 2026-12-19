@@ -3,6 +3,7 @@ import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from "./FutureRoom";
+import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 
@@ -54,8 +55,9 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
-function PremiumModel({ url, zen = false, classic = false, crystal = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean }) {
   const city=React.useContext(CityReflection);
+  const planet=React.useContext(CosmicReflection);
   const gardenMaps=React.useContext(ZenMaps);
   const { scene } = useGLTF(url);
   const model = useMemo(() => {
@@ -93,9 +95,13 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
     const scale = 0.85 / Math.max(size.x, size.z, 0.001);
     copy.position.set(-center.x, -bounds.min.y, -center.z);
     const holder = new THREE.Group();
-    if (crystal || zen) {
+    if (crystal || zen || cosmic) {
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
+          if(cosmic && planet){
+            obj.material=cosmicPieceMaterial(url.includes("_dark"),planet);
+            return;
+          }
           obj.material = new THREE.MeshPhysicalMaterial({
             color: zen ? (url.includes("_dark") ? "#12141b" : "#eed8b6") : url.includes("_dark") ? "#000000" : "#e6f4ff",
             transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
@@ -133,7 +139,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false }: { 
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, city, gardenMaps]);
+  }, [scene, classic, crystal, zen, cosmic, planet, city, gardenMaps]);
   return <primitive object={model} />;
 }
 
@@ -146,6 +152,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
  styleMode?: string;
 }) {
   const futuristic = styleMode === "futuristic";
+  const cosmic = styleMode === "cosmic";
   const base = CHESS_MODELS[type];
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
   const filename = String(number).padStart(2, "0") + base.slice(2);
@@ -154,14 +161,14 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={futuristic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
+      scale={futuristic || cosmic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
       }}>
-      {futuristic && <Contact radius={.63}/>}
+      {(futuristic || cosmic) && <Contact radius={.63}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} />
       </Suspense>
     </group>
   );
@@ -472,7 +479,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-{styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
+{styleMode==="cosmic" && selected!==square ? <CosmicSquare light={light}/> : styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
 </mesh>
 {piece && (
 <Piece
@@ -488,7 +495,7 @@ styleMode={styleMode}
 );
 }
 }
- if (styleMode === "futuristic") return <>{squares}</>;
+ if (styleMode === "futuristic" || styleMode === "cosmic") return <>{squares}</>;
  return (
 <>
       {/* royal-zen-light */}
@@ -665,7 +672,7 @@ fontFamily: "Arial, sans-serif"
       >
         <option value="classic">Royal Classic</option>
         <option value="futuristic">Royal Futuristic</option>
-        <option value="cosmic" disabled>Royal Cosmic — Coming Soon</option>
+        <option value="cosmic">Royal Cosmic</option>
         <option value="zen">Royal Zen</option>
       </select>
   </div>
@@ -691,7 +698,15 @@ fontFamily: "Arial, sans-serif"
         onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
         onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
         onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
-      {style === "futuristic" ? (
+      {style === "cosmic" ? (
+        <Canvas key="royal-cosmic" dpr={[1,1.5]} frameloop="demand" onCreated={({gl})=>{gl.transmissionResolutionScale=.65;}} camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+          <Suspense fallback={null}>
+            <CosmicRoom angle={angle}>
+              <Board game={game} selected={selected} play={play} styleMode="cosmic" orientation={perspective.side}/>
+            </CosmicRoom>
+          </Suspense>
+        </Canvas>
+      ) : style === "futuristic" ? (
         <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}>
             <FutureRoom angle={angle}>
