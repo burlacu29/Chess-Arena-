@@ -5,16 +5,18 @@ import {RoundedBox} from "@react-three/drei";
 import * as T from "three";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import BoardCamera from "./BoardCamera";
+import {RoundTableBody} from "./RoundTableBody";
+import {roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 import {usePanorama} from "./Panorama";
 
 const horizon="/backgrounds/royal-cosmic-orbit.png";
 // Blue Marble: Reto Stöckli, NASA/GSFC (https://svs.gsfc.nasa.gov/2915/).
 const earthMap="/backgrounds/royal-cosmic-earth-blue-marble.png";
 const bronze="#d6aa78";
-const tableTop=-.686;
+const tableTop=roundTableTop;
 const obsidian="#010204";
-const tableCenter=-.45;
-const tableRadii=[9.02,6.45] as const;
+const tableCenter=0;
+const tableRadii=[roundTableSurfaceRadius,roundTableSurfaceRadius] as const;
 const globeX=-6.75, globeZ=-.15, globeScale=1.32*1.20, globeElevation=.825, globeRadius=.61;
 const globeOrientation=[0,-.83,-.18] as const;
 export const cosmicPieceReflectionLayer=7;
@@ -45,7 +47,7 @@ function polishedTrim(color:string,planet:T.Texture,strength:number,crystalEdge=
        outgoingLight=outgoingLight*.61+cosmicStrength*(orb*(.31+.46*f)+glints(R)*(.68+.55*f));
        ${crystalEdge?`
          float ang=atan(rimPoint.x,rimPoint.z);
-         float v=clamp((rimPoint.y+1.23)/.55,0.,1.);
+         float v=clamp((rimPoint.y+1.463)/.456,0.,1.);
          float cold=band(sin(ang+.56+.22*v),.16,.11)+.53*band(sin(ang+.56+.36*v),-.56,.14);
          float heat=band(sin(ang-.39-.26*v),.20,.10)+.67*band(sin(ang-.27-.14*v),.75,.15);
          float edge=band(v,.16,.11)+band(v,.88,.13);
@@ -194,7 +196,7 @@ const surfaceFragment=`
      float glossFade=farFalloff*(.39+.61*smoothstep(.04,.75,abs(glass.x)));
      platform+=ringTint*(.38*knife+.21*doubleLine)*glossFade;
      vec3 direction=sign(r+vec3(1e-5))*max(abs(r),vec3(1e-5));
-     vec3 face0=(vec3(-4.79,-.664,-4.79)-world)/direction;
+     vec3 face0=(vec3(-4.79,-.997,-4.79)-world)/direction;
      vec3 face1=(vec3( 4.79, .062, 4.79)-world)/direction;
      vec3 lows=min(face0,face1), highs=max(face0,face1);
      float enter=max(max(lows.x,lows.y),lows.z);
@@ -343,25 +345,21 @@ function CrystalTable({planet}:{planet:T.Texture}){
    ).transpose()},
  }),[planet,map]);
  return <>
-  <group position={[0,0,tableCenter]} scale={[1,1,tableRadii[1]/tableRadii[0]]}>
-   <mesh raycast={()=>{}}>
-    <latheGeometry args={[[new T.Vector2(0,-1.23),new T.Vector2(8.81,-1.23),new T.Vector2(8.97,-1.20),new T.Vector2(9.025,-1.13),new T.Vector2(9.035,-.81),new T.Vector2(9.01,-.74),new T.Vector2(8.93,tableTop-.005),new T.Vector2(0,tableTop-.005)],192]}/>
-    <primitive object={glassRim} attach="material"/>
-   </mesh>
-   {[[-.701,8.98,.026],[-.762,9.025,.014],[-1.192,8.985,.022]].map(([y,r,w])=>
+  <RoundTableBody
+   slab={<primitive object={glassRim} attach="material"/>}
+   support={<primitive object={foot} attach="material"/>}
+   foot={<meshPhysicalMaterial color="#182a40" roughness={.25} metalness={.56} clearcoat={.8}/>}
+   surface={<shaderMaterial uniforms={uniforms} vertexShader={surfaceVertex} fragmentShader={surfaceFragment}/>}
+  >
+   {[[-1.010,7.56,.024],[-1.074,7.626,.013],[-1.435,7.571,.020]].map(([y,r,w])=>
     <mesh key={y} position={[0,y,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
       <torusGeometry args={[r,w,9,192]}/>
       <primitive object={brightRim} attach="material"/>
     </mesh>)}
-   <mesh position={[0,tableTop,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
-    <circleGeometry args={[8.965,192]}/>
-    <shaderMaterial uniforms={uniforms} vertexShader={surfaceVertex} fragmentShader={surfaceFragment}/>
-   </mesh>
-  </group>
-  <mesh position={[0,-7.52,tableCenter]} raycast={()=>{}}>
-   <latheGeometry args={[[new T.Vector2(3.19,0),new T.Vector2(2.84,.49),new T.Vector2(2.18,1.17),new T.Vector2(1.74,2.38),new T.Vector2(1.59,3.54),new T.Vector2(1.79,4.87),new T.Vector2(2.42,6.31)],128]}/>
-   <primitive object={foot} attach="material"/>
-  </mesh>
+  </RoundTableBody>
+  <RoundedBox args={[9.45,.335,9.45]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+    <meshPhysicalMaterial color="#080f1c" roughness={.20} metalness={.52} clearcoat={.87}/>
+  </RoundedBox>
  </>;
 }
 
@@ -405,7 +403,7 @@ function EarthGlobe(){
 export default function CosmicRoom({angle,children}:{angle:number;children:React.ReactNode}){
  const planet=usePanorama(horizon);
  return <CosmicReflection.Provider value={planet}>
-  <BoardCamera angle={angle}/>
+  <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>
   <hemisphereLight args={["#d2e8ff","#3d5675",1.33]}/>
   <directionalLight position={[-6,8,4]} color="#c6e4ff" intensity={2.1}/>
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>

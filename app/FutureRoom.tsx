@@ -11,24 +11,13 @@ import {Panorama, usePanorama} from "./Panorama";
 const tau = Math.PI * 2;
 
 import BoardCamera from "./BoardCamera";
+import {RoundTableBody} from "./RoundTableBody";
+import {roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 
-// Keep the near rim visually open without changing the table or board geometry.
-const tableRimFade = "smoothstep(-.76,-.55,vTableClip.y/vTableClip.w)";
-
-function LightRing({r,y,color=cyan,width=.018,openFront=false}:{r:number;y:number;color?:string;width?:number;openFront?:boolean}) {
-  return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]}>
+function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;width?:number}) {
+  return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
     <torusGeometry args={[r,width,6,144]}/>
-    <meshBasicMaterial color={color} toneMapped={false} transparent={openFront} depthWrite={!openFront}
-      customProgramCacheKey={()=>openFront?"open-front-rim":"standard-rim"}
-      onBeforeCompile={shader=>{
-        if(!openFront)return;
-        shader.vertexShader="varying vec4 vTableClip;\n"+shader.vertexShader.replace(
-          "#include <project_vertex>","#include <project_vertex>\nvTableClip=gl_Position;"
-        );
-        shader.fragmentShader="varying vec4 vTableClip;\n"+shader.fragmentShader.replace(
-          "#include <opaque_fragment>",`diffuseColor.a *= ${tableRimFade};\n#include <opaque_fragment>`
-        );
-      }}/>
+    <meshBasicMaterial color={color} toneMapped={false}/>
   </mesh>;
 }
 
@@ -157,7 +146,7 @@ function Lounge({index}:{index:number}) {
 // A miniature skyline in smoked glass, clear of the board at every angle.
 function GlassSpire({angle}:{angle:number}){
   return <group rotation={[0,angle,0]}>
-    <group position={[-7.17,-.68,-2.5]} rotation={[0,-.18,0]}>
+    <group position={[-7.17,roundTableTop,-2.5]} rotation={[0,-.18,0]}>
       <RoundedBox args={[1.97,.16,1.02]} radius={.07} position={[0,.08,0]}>
         <meshPhysicalMaterial color="#03091b" metalness={.75} roughness={.06} clearcoat={1}/>
       </RoundedBox>
@@ -186,26 +175,22 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
       {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold}/></mesh>}
     </group>)}
     {Array.from({length:4},(_,i)=><Lounge key={i} index={i}/>)}
-    <group position={[0,0,1.06]} scale={[.99,1,.801]}>
-      <mesh position={[0,-.925,0]}>
-        <cylinderGeometry args={[9.65,9.52,.47,144]}/>
-        <meshPhysicalMaterial color="#162c44" roughness={.2} metalness={.6} clearcoat={.95} clearcoatRoughness={.14}/>
-      </mesh>
-      <mesh position={[0,-.68,0]} rotation={[-Math.PI/2,0,0]}>
-        <circleGeometry args={[9.64,144]}/>
-        <shaderMaterial uniforms={{skyline:{value:city}}}
+    <RoundTableBody
+      slab={<meshPhysicalMaterial color="#162c44" roughness={.2} metalness={.6} clearcoat={.95} clearcoatRoughness={.14}/>}
+      support={<meshPhysicalMaterial color="#162c44" roughness={.25} metalness={.54} clearcoat={.83}/>}
+      foot={<meshPhysicalMaterial color="#142237" roughness={.22} metalness={.56} clearcoat={.82}/>}
+      surface={
+        <shaderMaterial uniforms={{skyline:{value:city},tableRadius:{value:roundTableSurfaceRadius}}}
           vertexShader={`
             varying vec3 pos;
-            varying vec4 vTableClip;
             void main(){
               pos=(modelMatrix*vec4(position,1.)).xyz;
               gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
-              vTableClip=gl_Position;
             }`}
           fragmentShader={`
             varying vec3 pos;
-            varying vec4 vTableClip;
             uniform sampler2D skyline;
+            uniform float tableRadius;
             void main(){
               vec3 ray=reflect(normalize(pos-cameraPosition),vec3(0.,1.,0.));
               float u=atan(ray.x,-ray.z)/6.2831853;
@@ -213,7 +198,7 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
               float v=clamp(.41+1.12*(ray.y-.345),.34,.94);
               vec3 cityLight=texture2D(skyline,vec2(.46+u,v)).rgb;
               float d=max(abs(pos.x),abs(pos.z))-4.76;
-              float rim=length((pos.xz-vec2(0.,1.06))/vec2(.99,.801))/9.64;
+              float rim=length(pos.xz)/tableRadius;
               float beam=pow(abs(cos(u*25.13+.47)),64.);
               float line=pow(abs(cos(u*25.13+.38)),700.);
               // Suppress sky midtones while preserving the sharp, bright city lights.
@@ -222,18 +207,22 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
               vec3 c=vec3(.0005,.002,.009)+vec3(.0002,.002,.008)*pow(rim,3.);
               c+=cityLight*mix(vec3(.032,.065,.096),vec3(.54,.79,.96),highlights);
               c+=vec3(.001,.008,.023)*beam+vec3(.013,.05,.106)*line;
-              c+=vec3(.008,.1,.39)*exp(-abs(rim-.967)*150.)*${tableRimFade};
+              c+=vec3(.008,.1,.39)*exp(-abs(rim-.967)*150.);
               float falloff=smoothstep(.15,2.7,d);
               vec3 glass=c*mix(.045,.59,falloff);
               glass+=vec3(.001,.043,.115)*exp(-abs(d-.08)*6.);
               gl_FragColor=vec4(glass,1.);
               #include <colorspace_fragment>
             }`}/>
-      </mesh>
-      <LightRing r={9.57} y={-.67} width={.034} openFront/>
-      <LightRing r={9.48} y={-.675} color="#546c8a" openFront/>
-
-    </group>
+      }>
+      <LightRing r={7.61} y={roundTableTop+.010} width={.026}/>
+      <LightRing r={7.54} y={roundTableTop+.005} color="#546c8a"/>
+    </RoundTableBody>
+    {/* Adapts the thinner board profile to the common tabletop without
+        moving or scaling the playing surface. */}
+    <RoundedBox args={[9.45,.335,9.45]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+      <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
+    </RoundedBox>
 
     <Frame/><Mirror/>
   </>;
@@ -242,7 +231,7 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
 export default function FutureRoom({angle,children}:{angle:number;children:React.ReactNode}) {
   const city=usePanorama("/backgrounds/city360.png");
   return <>
-    <BoardCamera angle={angle}/>
+    <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>

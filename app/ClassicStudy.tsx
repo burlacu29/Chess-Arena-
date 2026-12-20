@@ -2,10 +2,9 @@
 import {useLayoutEffect,useMemo,useRef} from "react";
 import {useLoader,useThree} from "@react-three/fiber";
 import * as T from "three";
-
+import {RoundTableBody} from "./RoundTableBody";
 export const classicHearth="/backgrounds/royal-classic-oak-hearth.png";
 const surround="/backgrounds/royal-classic-oak-surround.png";
-const tablePosition=1.06, tableX=.99, tableZ=.801;
 
 function OakRoom({angle}:{angle:number}){
  const [hearth,room]=useLoader(T.TextureLoader,[classicHearth,surround]);
@@ -31,14 +30,22 @@ function OakRoom({angle}:{angle:number}){
     uniform float yaw;
     varying vec2 uv0;
     void main(){
-      float a=atan(sin(yaw),cos(yaw));
-      float side=smoothstep(.18,.72,abs(a));
-      float panelY=uv0.y-.13*sin(3.14159265*uv0.y);
-      vec2 frontUV=vec2(.535+(uv0.x-.5)/.93+.25*a,panelY);
-      vec2 roomUV=vec2(.5+(-a+atan((uv0.x-.5)*1.48))/6.2831853,.095+.81*uv0.y);
+      // Each pixel follows a fixed direction in the room. The hearth slides
+      // out of view instead of the whole frame switching between two photos.
+      float unwrapped=atan((uv0.x-.5)*1.48)-yaw;
+      float bearing=atan(sin(unwrapped),cos(unwrapped));
+      float y=uv0.y;
+      float panelY=y-.13*sin(3.14159265*y);
+      float frontX=.50+tan(clamp(bearing,-.78,.78))/1.72;
+      vec2 frontUV=vec2(frontX,panelY);
+      // Match the wall/floor join in the two sources before blending.
+      float roomY=y<.63?mix(.065,.30,y/.63):mix(.30,.925,(y-.63)/.37);
+      vec2 roomUV=vec2(.5+bearing/6.2831853,roomY);
       vec3 h=texture2D(hearth,clamp(frontUV,.001,.999)).rgb;
       vec3 r=texture2D(room,roomUV).rgb;
-      gl_FragColor=vec4(mix(h,r,side),1.);
+      float feather=smoothstep(.005,.11,frontX)*(1.-smoothstep(.89,.995,frontX));
+      float hearthCoverage=feather*(1.-smoothstep(.52,.75,abs(bearing)));
+      gl_FragColor=vec4(mix(r,h,hearthCoverage),1.);
       #include <colorspace_fragment>
     }
    `}/>
@@ -51,15 +58,11 @@ export default function ClassicStudy({angle}:{angle:number}){
  stone.anisotropy=8;
  return <>
   <OakRoom angle={angle}/>
-  {/* Same top outline, depth scale and slab thickness as Royal Futuristic.
-      The top sits under the deeper Classic board frame, not inside it. */}
-  <group position={[0,0,tablePosition]} scale={[tableX,1,tableZ]}>
-   <mesh position={[0,-1.239,0]}>
-    <cylinderGeometry args={[9.65,9.52,.47,144]}/>
-    <meshPhysicalMaterial color="#312016" roughness={.3} metalness={.25} clearcoat={.75}/>
-   </mesh>
-   <mesh position={[0,-1,0]} rotation={[-Math.PI/2,0,0]}>
-    <circleGeometry args={[9.64,144]}/>
+  <RoundTableBody
+   slab={<meshPhysicalMaterial map={stone} color="#674936" roughness={.22} metalness={.21} clearcoat={.91}/>}
+   support={<meshPhysicalMaterial map={stone} color="#44332b" roughness={.36} metalness={.10} clearcoat={.44}/>}
+   foot={<meshPhysicalMaterial map={stone} color="#3c2c22" roughness={.29} metalness={.14}/>}
+   surface={
     <shaderMaterial uniforms={{marble:{value:stone}}}
      vertexShader={`
       varying vec2 p;varying vec3 world;
@@ -80,13 +83,27 @@ export default function ClassicStudy({angle}:{angle:number}){
         c+=vec3(.98,.36,.065)*warmReflection(vec2(.2,-8.4),.15)*.27;
         float boardContact=1.-smoothstep(.0,.54,max(abs(world.x),abs(world.z))-4.76);
         c*=.93-.54*boardContact;
-        float rim=smoothstep(8.7,9.64,length(p));
+        float rim=smoothstep(6.7,7.58,length(p));
         c+=vec3(.028,.012,.004)*rim*rim;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }
      `}/>
+   }>
+   <mesh position={[0,-3.22,0]} rotation={[-Math.PI/2,0,0]} renderOrder={-2} raycast={()=>{}}>
+    <planeGeometry args={[15.4,15.4]}/>
+    <shaderMaterial transparent depthWrite={false}
+     vertexShader={`
+      varying vec2 shadowUv;
+      void main(){shadowUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+     `}
+     fragmentShader={`
+      varying vec2 shadowUv;
+      void main(){
+       float edge=max(length(shadowUv-.5)-.30,0.);
+       gl_FragColor=vec4(.062,.029,.012,.39*(1.-smoothstep(.006,.17,edge)));
+      }`}/>
    </mesh>
-  </group>
+  </RoundTableBody>
  </>;
 }

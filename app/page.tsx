@@ -32,6 +32,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import BoardCamera from "./BoardCamera";
+import {roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
 import { useFrame as useRoomFrame } from "@react-three/fiber";
 
@@ -552,7 +553,7 @@ styleMode={styleMode}
           </>}
         </group>
       ) : squares}
-{styleMode==="classic" && <BoardCamera angle={angle}/>}
+{styleMode==="classic" && <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>}
 </>
 );
 }
@@ -645,7 +646,7 @@ fontFamily: "Arial, sans-serif"
 <section className="classic-stage" style={{
     position: "relative",  
     height: "auto",
-    aspectRatio: "1.38",
+    aspectRatio: style === "zen" ? "1.38" : "1.26",
     minHeight: 0,
     padding: 0,
     background: style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
