@@ -9,6 +9,7 @@ const cyan = "#66eaff";
 const gold = "#ffda99";
 import {Panorama, usePanorama} from "./Panorama";
 const tau = Math.PI * 2;
+export const futuristicBoardScale = 1.1;
 
 import BoardCamera from "./BoardCamera";
 import {RoundTableBody} from "./RoundTableBody";
@@ -144,11 +145,19 @@ function Lounge({index}:{index:number}) {
 }
 
 // A miniature skyline in smoked glass, clear of the board at every angle.
-function GlassSpire({angle}:{angle:number}){
-  return <group rotation={[0,angle,0]}>
-    <group position={[-7.17,roundTableTop,-2.5]} rotation={[0,-.18,0]}>
+function GlassSpire({city}:{city:THREE.Texture}){
+  // Match the Cosmic globe's 1.93248-unit diameter to the sculpture's width.
+  const scale = 1.93248 / 1.97;
+  function smokedGlass(shader:THREE.WebGLProgramParametersWithUniforms){
+    applyCityGlass(shader,city,false);
+    shader.fragmentShader=shader.fragmentShader.replace(
+      "windows*vec3(.072,.18,.39)*gloss",
+      "windows*mix(vec3(.032,.065,.096),vec3(.54,.79,.96),gloss)*.59"
+    );
+  }
+  return <group position={[-7.17,roundTableTop,-2.5]} rotation={[0,-.18,0]} scale={scale}>
       <RoundedBox args={[1.97,.16,1.02]} radius={.07} position={[0,.08,0]}>
-        <meshPhysicalMaterial color="#03091b" metalness={.75} roughness={.06} clearcoat={1}/>
+        <meshPhysicalMaterial color="#03091b" metalness={.75} roughness={.012} clearcoat={1} onBeforeCompile={smokedGlass}/>
       </RoundedBox>
       <RoundedBox args={[1.88,.022,.96]} radius={.01} position={[0,.14,0]}>
         <meshBasicMaterial color="#5facdc"/>
@@ -156,12 +165,11 @@ function GlassSpire({angle}:{angle:number}){
       {[.51,.94,1.52,1.22,.81,.45].map((h,i)=>
         <group key={i} position={[(i-2.5)*.291,.16,0]} rotation={[0,0,-.15]}>
           <RoundedBox args={[.226,h,.53]} radius={.018} position={[0,h/2,0]}>
-            <meshPhysicalMaterial color="#03122e" clearcoat={1} roughness={.03} metalness={.68}/>
+            <meshPhysicalMaterial color="#03122e" clearcoat={1} roughness={.012} metalness={.68} onBeforeCompile={smokedGlass}/>
           </RoundedBox>
           <mesh position={[-.102,h/2,.27]}><boxGeometry args={[.017,h,.012]}/><meshBasicMaterial color="#519ed4"/></mesh>
           <mesh position={[0,h,.0]}><boxGeometry args={[.225,.014,.53]}/><meshBasicMaterial color="#95dcff"/></mesh>
         </group>)}
-    </group>
   </group>;
 }
 
@@ -208,7 +216,7 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
               // Sample the inverted skyline sharply across the navy glass.
               float v=clamp(.41+1.12*(ray.y-.345),.34,.94);
               vec3 cityLight=texture2D(skyline,vec2(.46+u,v)).rgb;
-              float d=max(abs(pos.x),abs(pos.z))-4.76;
+              float d=max(abs(pos.x),abs(pos.z))-4.76*1.1;
               float rim=length(pos.xz)/tableRadius;
               float beam=pow(abs(cos(u*25.13+.47)),64.);
               float line=pow(abs(cos(u*25.13+.38)),700.);
@@ -231,23 +239,24 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
     </RoundTableBody>
     {/* Adapts the thinner board profile to the common tabletop without
         moving or scaling the playing surface. */}
-    <RoundedBox args={[9.45,.335,9.45]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+    <RoundedBox args={[9.45*futuristicBoardScale,.335,9.45*futuristicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
       <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
     </RoundedBox>
 
-    <Frame/><Mirror/>
+    <group scale={[futuristicBoardScale,1,futuristicBoardScale]}><Frame/><Mirror/></group>
   </>;
 }
 
 export default function FutureRoom({angle,children}:{angle:number;children:React.ReactNode}) {
+  const orbit=THREE.MathUtils.euclideanModulo(angle,tau);
   const city=usePanorama("/backgrounds/city360.png");
   return <>
-    <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>
+    <BoardCamera angle={orbit} showTableRim frameDrop={roundTableFrameDrop}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
-    <Skyline angle={angle} city={city}/><GlassSpire angle={angle}/>
-    <CityReflection.Provider value={city}>{children}</CityReflection.Provider>
+    <Skyline angle={orbit} city={city}/><GlassSpire city={city}/>
+    <CityReflection.Provider value={city}><group scale={[futuristicBoardScale,1,futuristicBoardScale]}>{children}</group></CityReflection.Provider>
   </>;
 }

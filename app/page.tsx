@@ -2,7 +2,7 @@
 import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
-import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from "./FutureRoom";
+import FutureRoom, { Contact, GlassFinish, futuristicBoardScale } from "./FutureRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -57,7 +57,6 @@ const CHESS_MODELS: Record<string, string> = {
 };
 
 function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean }) {
-  const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
   const gardenMaps=React.useContext(ZenMaps);
   const { scene } = useGLTF(url);
@@ -104,6 +103,15 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             obj.layers.enable(cosmicPieceReflectionLayer);
             return;
           }
+          if (crystal) {
+            const dark=url.includes("_dark");
+            obj.material=new THREE.MeshPhysicalMaterial({
+              color:dark?"#071019":"#c4d9ea",
+              roughness:.37, metalness:dark?.32:.12,
+              clearcoat:.37, clearcoatRoughness:.33, envMapIntensity:dark?.65:.42
+            });
+            return;
+          }
           obj.material = new THREE.MeshPhysicalMaterial({
             color: zen ? (url.includes("_dark") ? "#12141b" : "#eed8b6") : url.includes("_dark") ? "#000000" : "#e6f4ff",
             transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
@@ -120,7 +128,6 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           }
           obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
           obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>{
-            if (dark && city) return applyCityGlass(shader,city,true);
             shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
               vec3 reflection=reflect(-normalize(vViewPosition),normal);
               float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
@@ -141,7 +148,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, planet, city, gardenMaps]);
+  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps]);
   return <primitive object={model} />;
 }
 
@@ -163,7 +170,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={futuristic || cosmic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
+      scale={futuristic ? [.836,.836*futuristicBoardScale,.836] : cosmic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
