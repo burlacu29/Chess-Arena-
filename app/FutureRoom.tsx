@@ -175,8 +175,8 @@ function GlassEarth({city}:{city:THREE.Texture}){
     <mesh ref={enableReflection} position={[0,.825,0]} rotation={[0,-.83,-.18]}>
       <sphereGeometry args={[.61,64,48]}/>
       <meshPhysicalMaterial map={earth} color="#98caff" emissiveMap={earth} emissive="#6fa9ed"
-        emissiveIntensity={.18} roughness={.06} metalness={.24} clearcoat={1}
-        clearcoatRoughness={.018} envMapIntensity={1.35}
+        emissiveIntensity={.18} roughness={.027} metalness={.24} clearcoat={1}
+        clearcoatRoughness={.009} envMapIntensity={1.65}
         onBeforeCompile={shader=>{
           shader.uniforms.globeCity={value:city};
           shader.fragmentShader="uniform sampler2D globeCity;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -184,7 +184,9 @@ function GlassEarth({city}:{city:THREE.Texture}){
             vec3 cityLight=texture2D(globeCity,vec2(.46+atan(ray.x,-ray.z)/6.2831853,
               clamp(.41+1.12*(ray.y-.345),.34,.94))).rgb;
             float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-            outgoingLight=mix(outgoingLight*.69,cityLight,.16+.55*fresnel);
+            float cityLuma=dot(cityLight,vec3(.2126,.7152,.0722));
+            vec3 reflectedCity=cityLight*mix(.19,1.34,smoothstep(.04,.44,cityLuma));
+            outgoingLight=mix(outgoingLight*.83,reflectedCity,.32+.58*fresnel);
             #include <opaque_fragment>
           `);
         }}/>
@@ -195,7 +197,7 @@ function GlassEarth({city}:{city:THREE.Texture}){
 function GlobeMirror(){
   const mirror=React.useMemo(()=>{
     const plane=new Reflector(new THREE.CircleGeometry(roundTableSurfaceRadius,96),{
-      textureWidth:512,textureHeight:512,clipBias:.001,color:0xffffff,multisample:0
+      textureWidth:1024,textureHeight:1024,clipBias:.001,color:0xffffff,multisample:2
     });
     const material=plane.material as THREE.ShaderMaterial;
     const render=plane.onBeforeRender;
@@ -269,7 +271,13 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
               float u=atan(ray.x,-ray.z)/6.2831853;
               // Sample the inverted skyline sharply across the navy glass.
               float v=clamp(.41+1.12*(ray.y-.345),.34,.94);
-              vec3 cityLight=texture2D(skyline,vec2(.46+u,v)).rgb;
+              // Differentiate the reflection direction to avoid a mip jump at the panorama seam.
+              vec2 direction=vec2(-ray.z,ray.x);
+              vec2 tangent=vec2(-direction.y,direction.x);
+              float angularScale=1./(6.2831853*max(dot(direction,direction),1e-5));
+              vec2 dx=vec2(dot(tangent,dFdx(direction))*angularScale,dFdx(v));
+              vec2 dy=vec2(dot(tangent,dFdy(direction))*angularScale,dFdy(v));
+              vec3 cityLight=textureGrad(skyline,vec2(.46+u,v),dx*1.25,dy*1.25).rgb;
               float d=max(abs(pos.x),abs(pos.z))-4.76*1.1;
               float rim=length(pos.xz)/tableRadius;
               float beam=pow(abs(cos(u*25.13+.47)),64.);

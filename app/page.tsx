@@ -56,7 +56,7 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
-function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; nonPawn?:boolean }) {
   const planet=React.useContext(CosmicReflection);
   const gardenMaps=React.useContext(ZenMaps);
   const { scene } = useGLTF(url);
@@ -108,8 +108,20 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             obj.material=new THREE.MeshPhysicalMaterial({
               color:dark?"#071019":"#c4d9ea",
               roughness:.16, metalness:dark?.37:.16,
-              clearcoat:.92, clearcoatRoughness:.09, envMapIntensity:dark?1.12:.9
+              clearcoat:.92, clearcoatRoughness:.09, envMapIntensity:dark?1.12:.9,
+              emissive: nonPawn ? (dark ? "#23577f" : "#c2ddff") : "#000000",
+              emissiveIntensity: nonPawn ? (dark ? .23 : .12) : 0
             });
+            if (nonPawn) {
+              obj.material.onBeforeCompile = shader => {
+                shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+                  float edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);
+                  outgoingLight += ${dark ? "vec3(.025,.11,.24)" : "vec3(.10,.17,.26)"} * edge;
+                  #include <opaque_fragment>
+                `);
+              };
+              obj.material.customProgramCacheKey = () => dark ? "futuristic-rim-dark" : "futuristic-rim-light";
+            }
             return;
           }
           obj.material = new THREE.MeshPhysicalMaterial({
@@ -148,7 +160,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps]);
+  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps, nonPawn]);
   return <primitive object={model} />;
 }
 
@@ -177,7 +189,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
       }}>
       {(futuristic || cosmic) && <Contact radius={.63}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} nonPawn={futuristic && type !== "p"} />
       </Suspense>
     </group>
   );
