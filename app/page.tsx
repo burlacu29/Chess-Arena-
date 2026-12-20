@@ -107,9 +107,12 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           if (crystal) {
             const dark=url.includes("_dark");
             obj.material=new THREE.MeshPhysicalMaterial({
-              color:dark?"#071019":"#c4d9ea",
-              roughness:.16, metalness:dark?.37:.16,
-              clearcoat:.92, clearcoatRoughness:.09, envMapIntensity:dark?1.12:.9,
+              color: dark ? (nonPawn ? "#04080f" : "#071019") : "#c4d9ea",
+              roughness: nonPawn ? .095 : .16,
+              metalness: nonPawn ? (dark ? .48 : .29) : (dark ? .37 : .16),
+              clearcoat: nonPawn ? 1 : .92,
+              clearcoatRoughness: nonPawn ? .04 : .09,
+              envMapIntensity: dark ? 1.12 : .9,
             });
             if (nonPawn && city) {
               obj.material.onBeforeCompile = shader => {
@@ -120,11 +123,21 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   vec2 cityUV = vec2(.46+atan(ray.x,-ray.z)/6.2831853,
                     clamp(.41+1.12*(ray.y-.345),.34,.94));
                   vec3 cityLight = texture2D(pieceCityMap, cityUV).rgb;
-                  float windows = smoothstep(.08,.72,dot(cityLight,vec3(.2126,.7152,.0722)));
-                  float rim = pow(1.-clamp(dot(normal,eye),0.,1.),1.8);
-                  float side = smoothstep(.04,.82,abs(ray.x));
-                  outgoingLight += ${dark ? "vec3(.014,.12,.58)" : "vec3(.085,.20,.39)"}
-                    * side * (.18+.82*windows) * (.36+.64*rim);
+                  // Broader blue streaks on the curves, modulated by the actual city lights.
+                  float windows = smoothstep(.045,.56,dot(cityLight,vec3(.2126,.7152,.0722)));
+                  float lateral = smoothstep(.16,.85,abs(ray.x));
+                  float heightOffset = ray.y-.28;
+                  float skylineBand = exp(-12.*heightOffset*heightOffset);
+                  float edge = pow(1.-clamp(dot(normal,eye),0.,1.),2.);
+                  float reflection = lateral * skylineBand * (.34+.66*windows);
+                  ${dark ? `
+                    outgoingLight *= .69;
+                    outgoingLight += vec3(.012,.115,.80) * reflection;
+                    outgoingLight += vec3(.019,.15,.37) * edge * lateral * windows * .40;
+                  ` : `
+                    outgoingLight *= mix(vec3(.74,.82,.94),vec3(1.),windows);
+                    outgoingLight += vec3(.16,.36,.67) * reflection;
+                  `}
                   #include <opaque_fragment>
                 `);
               };
