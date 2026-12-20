@@ -1,6 +1,6 @@
 "use client";
 import React, { useLayoutEffect } from "react";
-import { useLoader, useThree } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import * as THREE from "three";
@@ -157,13 +157,74 @@ function Lounge({index,city}:{index:number;city:THREE.Texture}) {
 
 const globeReflectionLayer = 8;
 
-function GlassEarth({city}:{city:THREE.Texture}){
+const boardProbeLayer = 9;
+const globeX = -7.17;
+const globeZ = -2.5;
+const globeScale = 1.32 * 1.20;
+const globeCenterHeight = .825;
+
+function useGlobeBoardReflection(
+  board:React.RefObject<THREE.Group|null>,
+  frame:React.RefObject<THREE.Group|null>
+) {
+  const probe = React.useMemo(()=>{
+    const target = new THREE.WebGLCubeRenderTarget(256);
+    const camera = new THREE.CubeCamera(.1,22,target);
+    camera.layers.set(boardProbeLayer);
+    camera.position.set(globeX,roundTableTop+globeCenterHeight*globeScale,globeZ);
+    return {target,camera,ready:{value:0},signature:""};
+  },[]);
+  React.useEffect(()=>()=>probe.target.dispose(),[probe]);
+
+  useFrame(({gl,scene})=>{
+    if(!board.current || !frame.current)return;
+    const surfaces:THREE.Object3D[]=[];
+    for(const root of [board.current,frame.current]){
+      root.updateWorldMatrix(true,true);
+      root.traverseVisible(object=>{
+        if(object instanceof THREE.Mesh)surfaces.push(object);
+      });
+    }
+    // Refresh on moves, viewpoint color changes and when the piece models finish loading.
+    // Rotating the view simply samples this same world-space reflection from a new angle.
+    const signature=surfaces.map(object=>{
+      const mesh=object as THREE.Mesh;
+      const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+      return [mesh.uuid,...materials.map(material=>material.uuid),...mesh.matrixWorld.elements].join(",");
+    }).join("|");
+    if(signature===probe.signature)return;
+
+    const included = [...surfaces];
+    scene.traverseVisible(object=>{if(object instanceof THREE.Light)included.push(object);});
+    const masks=included.map(object=>object.layers.mask);
+    const background=scene.background;
+    const color=gl.getClearColor(new THREE.Color());
+    const alpha=gl.getClearAlpha();
+    included.forEach(object=>object.layers.enable(boardProbeLayer));
+    try {
+      // Only capture board geometry and its lighting. The panorama is sampled
+      // separately in the globe shader, and the planar mirrors stay out of this pass.
+      scene.background=null;
+      gl.setClearColor(0,0);
+      probe.camera.update(gl,scene);
+      probe.signature=signature;
+      probe.ready.value=1;
+    } finally {
+      scene.background=background;
+      gl.setClearColor(color,alpha);
+      included.forEach((object,index)=>{object.layers.mask=masks[index];});
+    }
+  });
+  return probe;
+}
+
+function GlassEarth({city,boardProbe}:{city:THREE.Texture;boardProbe:ReturnType<typeof useGlobeBoardReflection>}){
   const earth=useLoader(THREE.TextureLoader,"/backgrounds/royal-cosmic-earth-blue-marble.png");
   earth.colorSpace=THREE.SRGBColorSpace;
   function enableReflection(mesh:THREE.Mesh|null){
     mesh?.layers.enable(globeReflectionLayer);
   }
-  return <group position={[-7.17,roundTableTop,-2.5]} scale={1.32*1.20}>
+  return <group position={[globeX,roundTableTop,globeZ]} scale={globeScale}>
     <mesh ref={enableReflection} position={[0,.057,0]}>
       <cylinderGeometry args={[.45,.53,.114,48]}/>
       <meshPhysicalMaterial color="#10253a" roughness={.04} metalness={.65} clearcoat={1}/>
@@ -172,21 +233,26 @@ function GlassEarth({city}:{city:THREE.Texture}){
       <cylinderGeometry args={[.095,.19,.15,36]}/>
       <meshPhysicalMaterial color="#386080" roughness={.045} metalness={.65} clearcoat={1}/>
     </mesh>
-    <mesh ref={enableReflection} position={[0,.825,0]} rotation={[0,-.83,-.18]}>
+    <mesh ref={enableReflection} position={[0,globeCenterHeight,0]} rotation={[0,-.83,-.18]}>
       <sphereGeometry args={[.61,64,48]}/>
       <meshPhysicalMaterial map={earth} color="#98caff" emissiveMap={earth} emissive="#6fa9ed"
         emissiveIntensity={.18} roughness={.027} metalness={.24} clearcoat={1}
         clearcoatRoughness={.009} envMapIntensity={1.65}
         onBeforeCompile={shader=>{
           shader.uniforms.globeCity={value:city};
-          shader.fragmentShader="uniform sampler2D globeCity;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+          shader.uniforms.globeBoard={value:boardProbe.target.texture};
+          shader.uniforms.globeBoardReady=boardProbe.ready;
+          shader.fragmentShader="uniform sampler2D globeCity; uniform samplerCube globeBoard; uniform float globeBoardReady;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
             vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
             vec3 cityLight=texture2D(globeCity,vec2(.46+atan(ray.x,-ray.z)/6.2831853,
               clamp(.41+1.12*(ray.y-.345),.34,.94))).rgb;
             float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
             float cityLuma=dot(cityLight,vec3(.2126,.7152,.0722));
             vec3 reflectedCity=cityLight*mix(.19,1.34,smoothstep(.04,.44,cityLuma));
-            outgoingLight=mix(outgoingLight*.83,reflectedCity,.32+.58*fresnel);
+            vec4 reflectedBoard=textureCube(globeBoard,ray);
+            vec3 reflectedScene=mix(reflectedCity,reflectedBoard.rgb/max(.001,reflectedBoard.a),
+              reflectedBoard.a*globeBoardReady);
+            outgoingLight=mix(outgoingLight*.83,reflectedScene,.36+.58*fresnel);
             #include <opaque_fragment>
           `);
         }}/>
@@ -240,7 +306,7 @@ function clipWindowPost(shader:THREE.WebGLProgramParametersWithUniforms){
    "if(.5+.5*windowClip.y/windowClip.w<windowSill) discard;\n#include <opaque_fragment>"
  );
 }
-function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
+function Skyline({angle,city,frame}:{angle:number;city:THREE.Texture;frame:React.RefObject<THREE.Group|null>}) {
   return <>
     <Panorama map={city} angle={angle} lowerFade glassSill={windowSill}/>
     <LightRing r={17.82} y={4} color={gold} width={.058}/>
@@ -305,20 +371,26 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
       <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
     </RoundedBox>
 
-    <group scale={[standardBoardScale,1,standardBoardScale]}><Frame/><Mirror/></group>
+    <group scale={[standardBoardScale,1,standardBoardScale]}>
+      <group ref={frame}><Frame/></group>
+      <Mirror/>
+    </group>
   </>;
 }
 
 export default function FutureRoom({angle,children}:{angle:number;children:React.ReactNode}) {
   const orbit=THREE.MathUtils.euclideanModulo(angle,tau);
   const city=usePanorama("/backgrounds/city360.png");
+  const board=React.useRef<THREE.Group>(null);
+  const frame=React.useRef<THREE.Group>(null);
+  const boardProbe=useGlobeBoardReflection(board,frame);
   return <>
     <BoardCamera angle={orbit} showTableRim frameDrop={roundTableFrameDrop}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
-    <Skyline angle={orbit} city={city}/><GlassEarth city={city}/><GlobeMirror/>
-    <CityReflection.Provider value={city}><group scale={[standardBoardScale,1,standardBoardScale]}>{children}</group></CityReflection.Provider>
+    <Skyline angle={orbit} city={city} frame={frame}/><GlassEarth city={city} boardProbe={boardProbe}/><GlobeMirror/>
+    <CityReflection.Provider value={city}><group ref={board} scale={[standardBoardScale,1,standardBoardScale]}>{children}</group></CityReflection.Provider>
   </>;
 }

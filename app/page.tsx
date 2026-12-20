@@ -56,6 +56,8 @@ const CHESS_MODELS: Record<string, string> = {
   p: "11_pawn",
 };
 
+const pieceBaseY = .09;
+
 function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; nonPawn?:boolean }) {
   const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
@@ -109,7 +111,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             obj.material=new THREE.MeshPhysicalMaterial({
               color: dark ? (nonPawn ? "#04080f" : "#071019") : "#c4d9ea",
               roughness: nonPawn ? .095 : .16,
-              metalness: nonPawn ? (dark ? .48 : .29) : (dark ? .37 : .16),
+              metalness: nonPawn ? (dark ? .48 : .45) : (dark ? .37 : .16),
               clearcoat: nonPawn ? 1 : .92,
               clearcoatRoughness: nonPawn ? .04 : .09,
               envMapIntensity: dark ? 1.12 : .9,
@@ -117,7 +119,15 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             if (nonPawn && city) {
               obj.material.onBeforeCompile = shader => {
                 shader.uniforms.pieceCityMap = {value:city};
-                shader.fragmentShader = "uniform sampler2D pieceCityMap;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+                shader.uniforms.pieceTopRange = {
+                  value: new THREE.Vector2(pieceBaseY, size.y * scale * .836 * standardBoardScale)
+                };
+                shader.vertexShader = "varying float pieceWorldY;\n" + shader.vertexShader.replace(
+                  "#include <project_vertex>",
+                  "#include <project_vertex>\npieceWorldY=(modelMatrix*vec4(transformed,1.)).y;"
+                );
+                shader.fragmentShader = "uniform sampler2D pieceCityMap; uniform vec2 pieceTopRange; varying float pieceWorldY;\n"
+                  + shader.fragmentShader.replace("#include <opaque_fragment>", `
                   vec3 eye = normalize(vViewPosition);
                   vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
                   vec2 cityUV = vec2(.46+atan(ray.x,-ray.z)/6.2831853,
@@ -130,18 +140,46 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   float skylineBand = exp(-12.*heightOffset*heightOffset);
                   float edge = pow(1.-clamp(dot(normal,eye),0.,1.),2.);
                   float reflection = lateral * skylineBand * (.34+.66*windows);
+                  // Keep highlights on crowns, rook battlements, bishop caps and knight heads.
+                  // The city sample stays at window height even when the surface reflects upward.
+                  float heightOnPiece = (pieceWorldY-pieceTopRange.x)/max(.001,pieceTopRange.y);
+                  float upper = smoothstep(.49,.81,heightOnPiece);
+                  vec3 upperCity = texture2D(pieceCityMap,vec2(cityUV.x,.49+.13*clamp(ray.y,0.,1.))).rgb;
+                  float upperWindows = smoothstep(.035,.55,dot(upperCity,vec3(.2126,.7152,.0722)));
+                  float upperSide = smoothstep(-.22,.84,abs(ray.x)+.31*ray.y);
+                  float topReflection = upper * upperSide * (.31+.69*upperWindows);
                   ${dark ? `
                     outgoingLight *= .69;
-                    outgoingLight += vec3(.012,.115,.80) * reflection;
-                    outgoingLight += vec3(.019,.15,.37) * edge * lateral * windows * .40;
+                    outgoingLight += vec3(.006,.045,.30) * reflection;
+                    outgoingLight += vec3(.006,.045,.30) * topReflection * .28;
+                    outgoingLight *= mix(1.,.72,upper);
+                    outgoingLight += vec3(.012,.064,.20) * edge * lateral * windows * .40;
                   ` : `
-                    outgoingLight *= mix(vec3(.74,.82,.94),vec3(1.),windows);
+                    vec3 silverShade = mix(vec3(.34,.48,.68),vec3(.79,.90,1.),topReflection);
+                    outgoingLight *= mix(vec3(.74,.82,.94),silverShade,upper);
                     outgoingLight += vec3(.16,.36,.67) * reflection;
+                    outgoingLight += vec3(.16,.36,.67) * topReflection * .24;
                   `}
+                  // Keep the white catchlight on the head, with a side glint for the knight profile.
+                  vec3 frontReflection = reflect(-eye,normal);
+                  float crown = smoothstep(${url.includes("_knight") ? ".63,.84" : ".74,.94"},heightOnPiece);
+                  float faceGlint = pow(max(0.,dot(frontReflection,normalize(vec3(-.25,.56,.79)))),32.);
+                  float sideGlint = pow(max(0.,dot(frontReflection,normalize(vec3(.63,.39,.67)))),28.);
+                  float topGlint = pow(max(0.,dot(frontReflection,normalize(vec3(.03,.94,.33)))),36.);
+                  float edgeGlint = pow(1.-clamp(dot(normal,eye),0.,1.),9.);
+                  float crownWhite = crown * (1.45*faceGlint+.96*sideGlint+.65*topGlint+.32*edgeGlint);
+                  float baseBand = 1.-smoothstep(.20,.38,heightOnPiece);
+                  float baseWhite = baseBand * (1.85*faceGlint+.72*edgeGlint);
+                  // A white backlight catches the silhouette while preserving the face color.
+                  float grazing = 1.-clamp(dot(normal,eye),0.,1.);
+                  float backlitEdge = smoothstep(.60,.97,grazing);
+                  float upperNormal = smoothstep(-.40,.56,normal.y);
+                  float contourWhite = backlitEdge * (.48+.42*upperNormal+.25*crown);
+                  outgoingLight += vec3(1.,.992,.98) * (crownWhite+baseWhite+contourWhite);
                   #include <opaque_fragment>
                 `);
               };
-              obj.material.customProgramCacheKey = () => dark ? "futuristic-city-cobalt" : "futuristic-city-silver";
+              obj.material.customProgramCacheKey = () => (dark ? "futuristic-city-cobalt" : "futuristic-city-silver") + (url.includes("_knight") ? "-knight" : "");
             }
             return;
           }
@@ -195,6 +233,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 }) {
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
+  const knightYaw = futuristic && type === "n" ? (color === "w" ? Math.PI/2 : -Math.PI/2) : 0;
   const base = CHESS_MODELS[type];
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
   const filename = String(number).padStart(2, "0") + base.slice(2);
@@ -202,7 +241,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
     (color === "w" ? "light" : "dark") + ".glb";
 
   return (
-    <group position={[x, 0.09, z]}
+    <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
       scale={futuristic || cosmic ? [.836,.836*standardBoardScale,.836] : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
