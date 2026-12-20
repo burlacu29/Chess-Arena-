@@ -2,6 +2,7 @@
 import {useLayoutEffect,useMemo,useRef} from "react";
 import {useLoader,useThree} from "@react-three/fiber";
 import * as T from "three";
+import ClassicArmchairs from "./ClassicArmchairs";
 import {RoundTableBody} from "./RoundTableBody";
 export const classicHearth="/backgrounds/royal-classic-oak-hearth.png";
 const surround="/backgrounds/royal-classic-oak-surround.png";
@@ -45,7 +46,11 @@ function OakRoom({angle}:{angle:number}){
       vec3 r=texture2D(room,roomUV).rgb;
       float feather=smoothstep(.005,.11,frontX)*(1.-smoothstep(.89,.995,frontX));
       float hearthCoverage=feather*(1.-smoothstep(.52,.75,abs(bearing)));
-      gl_FragColor=vec4(mix(r,h,hearthCoverage),1.);
+      // The lower side panels contain photographed chairs. Use the
+      // empty surround there and render the armchairs as world geometry.
+      float fireplace=1.-smoothstep(.15,.23,abs(frontX-.50));
+      float aboveChairs=smoothstep(.70,.77,panelY);
+      gl_FragColor=vec4(mix(r,h,hearthCoverage*max(fireplace,aboveChairs)),1.);
       #include <colorspace_fragment>
     }
    `}/>
@@ -58,6 +63,7 @@ export default function ClassicStudy({angle}:{angle:number}){
  stone.anisotropy=8;
  return <>
   <OakRoom angle={angle}/>
+  <ClassicArmchairs/>
   <RoundTableBody
    slab={<meshPhysicalMaterial map={stone} color="#674936" roughness={.22} metalness={.21} clearcoat={.91}/>}
    support={<meshPhysicalMaterial map={stone} color="#44332b" roughness={.36} metalness={.10} clearcoat={.44}/>}
