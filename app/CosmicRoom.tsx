@@ -6,7 +6,7 @@ import * as T from "three";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import BoardCamera from "./BoardCamera";
 import {RoundTableBody} from "./RoundTableBody";
-import {roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
+import {standardBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 import {usePanorama} from "./Panorama";
 
 const horizon="/backgrounds/royal-cosmic-orbit.png";
@@ -146,7 +146,7 @@ const surfaceFragment=`
    vec3 reflected=texture2D(planet,vec2(.5+atan(r.x,-r.z)/6.2831853,clamp(.30+.54*r.y,.002,.998))).rgb;
    float f=pow(1.-max(0.,dot(N,V)),2.);
    float asTile=1.-step(1.5,surface);
-   float darkEdge=1.-smoothstep(4.79,5.24,max(abs(world.x),abs(world.z)));
+   float darkEdge=1.-smoothstep(5.269,5.764,max(abs(world.x),abs(world.z)));
    vec3 base=tint*(.48+.38*f);
    vec2 glass=(world.xz-vec2(0.,zCenter))/tableR;
    vec2 ringUV=mat2(.895,-.446,.446,.895)*(glass-vec2(.14,-.50));
@@ -196,8 +196,8 @@ const surfaceFragment=`
      float glossFade=farFalloff*(.39+.61*smoothstep(.04,.75,abs(glass.x)));
      platform+=ringTint*(.38*knife+.21*doubleLine)*glossFade;
      vec3 direction=sign(r+vec3(1e-5))*max(abs(r),vec3(1e-5));
-     vec3 face0=(vec3(-4.79,-.997,-4.79)-world)/direction;
-     vec3 face1=(vec3( 4.79, .062, 4.79)-world)/direction;
+     vec3 face0=(vec3(-5.269,-.997,-5.269)-world)/direction;
+     vec3 face1=(vec3( 5.269, .062, 5.269)-world)/direction;
      vec3 lows=min(face0,face1), highs=max(face0,face1);
      float enter=max(max(lows.x,lows.y),lows.z);
      float leave=min(min(highs.x,highs.y),highs.z);
@@ -357,7 +357,7 @@ function CrystalTable({planet}:{planet:T.Texture}){
       <primitive object={brightRim} attach="material"/>
     </mesh>)}
   </RoundTableBody>
-  <RoundedBox args={[9.45,.335,9.45]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+  <RoundedBox args={[9.45*standardBoardScale,.335,9.45*standardBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
     <meshPhysicalMaterial color="#080f1c" roughness={.20} metalness={.52} clearcoat={.87}/>
   </RoundedBox>
  </>;
@@ -409,9 +409,7 @@ export default function CosmicRoom({angle,children}:{angle:number;children:React
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>
   <CosmicBackdrop angle={angle} planet={planet}/>
   <CrystalTable planet={planet}/>
-  <CosmicFrame planet={planet}/>
   <EarthGlobe/>
-  <CosmicPieceMirror/>
-  {children}
+  <group scale={[standardBoardScale,1,standardBoardScale]}><CosmicFrame planet={planet}/><CosmicPieceMirror/>{children}</group>
  </CosmicReflection.Provider>;
 }

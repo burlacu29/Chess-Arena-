@@ -2,7 +2,7 @@
 import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
-import FutureRoom, { Contact, GlassFinish, futuristicBoardScale } from "./FutureRoom";
+import FutureRoom, { Contact, GlassFinish } from "./FutureRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -32,7 +32,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import BoardCamera from "./BoardCamera";
-import {roundTableFrameDrop} from "./RoundTable";
+import {standardBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
 import { useFrame as useRoomFrame } from "@react-three/fiber";
 
@@ -107,8 +107,8 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             const dark=url.includes("_dark");
             obj.material=new THREE.MeshPhysicalMaterial({
               color:dark?"#071019":"#c4d9ea",
-              roughness:.37, metalness:dark?.32:.12,
-              clearcoat:.37, clearcoatRoughness:.33, envMapIntensity:dark?.65:.42
+              roughness:.16, metalness:dark?.37:.16,
+              clearcoat:.92, clearcoatRoughness:.09, envMapIntensity:dark?1.12:.9
             });
             return;
           }
@@ -170,7 +170,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, 0.09, z]}
-      scale={futuristic ? [.836,.836*futuristicBoardScale,.836] : cosmic ? .836 : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
+      scale={futuristic || cosmic ? [.836,.836*standardBoardScale,.836] : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -278,7 +278,7 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
     <Terrace angle={angle} wide={wide}/>
     {/* The camera orbits this stationary table. */}
     <group>
-    <LowTableBase/>
+    <group scale={[standardBoardScale/(1.12*.79),1,standardBoardScale/(1.12*.79)]}><LowTableBase/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
     <meshPhysicalMaterial map={wood} color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}
       onBeforeCompile={shader=>{
@@ -296,7 +296,7 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
           if(position.y<.2) vMapUv.y=.052+.065*(position.y-.2);
         `);
       }}/>
-  </RoundedBox>
+  </RoundedBox></group>
     {children}
     </group>
   </group>;
@@ -550,13 +550,10 @@ styleMode={styleMode}
       {styleMode === "zen" || styleMode === "classic" ? (
         <group scale={styleMode==="classic"?1/1.12:.79}>
           {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
-            <ZenFrame/>
-            {squares}
+            <group scale={[standardBoardScale/(1.12*.79),1,standardBoardScale/(1.12*.79)]}><ZenFrame/>{squares}</group>
           </ZenTable> : <>
             <ClassicStudy angle={angle}/>
-            <ZenFrame classic/>
-            <ClassicReflections/>
-            {squares}
+            <group scale={[standardBoardScale,1,standardBoardScale]}><ZenFrame classic/><ClassicReflections/>{squares}</group>
           </>}
         </group>
       ) : squares}

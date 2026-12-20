@@ -1,3 +1,4 @@
+export const standardBoardScale=1.1;
 // Shared geometry and framing for Classic, Futuristic and Cosmic.
 // Radius is measured in board-square units; the centred rim projects to the
 // same outline at every orbit angle.

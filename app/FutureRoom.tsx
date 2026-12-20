@@ -1,6 +1,6 @@
 "use client";
 import React, { useLayoutEffect } from "react";
-import { useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import * as THREE from "three";
@@ -9,11 +9,11 @@ const cyan = "#66eaff";
 const gold = "#ffda99";
 import {Panorama, usePanorama} from "./Panorama";
 const tau = Math.PI * 2;
-export const futuristicBoardScale = 1.1;
+
 
 import BoardCamera from "./BoardCamera";
 import {RoundTableBody} from "./RoundTableBody";
-import {roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
+import {standardBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 
 function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;width?:number}) {
   return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
@@ -83,6 +83,11 @@ function Mirror() {
       textureWidth:768,textureHeight:768,clipBias:.001,color:0x808080,multisample:0
     });
     const m=plane.material as THREE.ShaderMaterial;
+    const render=plane.onBeforeRender;
+    plane.onBeforeRender=function(renderer,scene,camera,geometry,material,group){
+      plane.getReflectionCamera(camera).userData.futuristicReflection=true;
+      render.call(plane,renderer,scene,camera,geometry,material,group);
+    };
     m.transparent=true;
     m.depthWrite=false;
     m.vertexShader="varying vec2 boardUV;\n"+m.vertexShader.replace("void main() {","void main() { boardUV=position.xy;");
@@ -129,11 +134,17 @@ export function Contact({radius=0.5}:{radius?:number}) {
   </mesh>;
 }
 
-function Lounge({index}:{index:number}) {
+function Lounge({index,city}:{index:number;city:THREE.Texture}) {
   return <group rotation={[0,index*tau/4 + [0,.24,-.18,.12][index],0]}>
     <group position={[-9.5,-3.3,-11.6]}>
       <Contact radius={1.6}/><mesh position={[0,.83,0]}><cylinderGeometry args={[.27,.66,1.66,32]}/><meshStandardMaterial color="#25374b" metalness={.65}/></mesh>
-      <mesh position={[0,1.7,0]}><cylinderGeometry args={[1.63,1.57,.14,48]}/><meshStandardMaterial color="#617b97" metalness={.7}/></mesh>
+      <mesh position={[0,1.7,0]}><cylinderGeometry args={[1.63,1.57,.14,48]}/><meshPhysicalMaterial color="#081a3a" metalness={.65} roughness={.045} clearcoat={1} clearcoatRoughness={.02}
+        onBeforeCompile={shader=>{
+          applyCityGlass(shader,city,false);
+          shader.fragmentShader=shader.fragmentShader.replace(
+            "windows*vec3(.072,.18,.39)*gloss","windows*vec3(.47,.67,.91)*mix(.15,1.,gloss)"
+          );
+        }}/></mesh>
       <LightRing r={1.6} y={1.67} width={.025}/>
       <mesh position={[0,2.55,0]}><cylinderGeometry args={[.055,.16,1.6,18]}/><meshBasicMaterial color={gold}/></mesh>
       {(index%2 ? [0,1] : [0,1,2]).map(n=><mesh key={n} position={[0,2.74,0]} rotation={[0,n*Math.PI/3,0]} scale={[.38,1,1]}>
@@ -144,33 +155,76 @@ function Lounge({index}:{index:number}) {
   </group>;
 }
 
-// A miniature skyline in smoked glass, clear of the board at every angle.
-function GlassSpire({city}:{city:THREE.Texture}){
-  // Match the Cosmic globe's 1.93248-unit diameter to the sculpture's width.
-  const scale = 1.93248 / 1.97;
-  function smokedGlass(shader:THREE.WebGLProgramParametersWithUniforms){
-    applyCityGlass(shader,city,false);
-    shader.fragmentShader=shader.fragmentShader.replace(
-      "windows*vec3(.072,.18,.39)*gloss",
-      "windows*mix(vec3(.032,.065,.096),vec3(.54,.79,.96),gloss)*.59"
-    );
+const globeReflectionLayer = 8;
+
+function GlassEarth({city}:{city:THREE.Texture}){
+  const earth=useLoader(THREE.TextureLoader,"/backgrounds/royal-cosmic-earth-blue-marble.png");
+  earth.colorSpace=THREE.SRGBColorSpace;
+  function enableReflection(mesh:THREE.Mesh|null){
+    mesh?.layers.enable(globeReflectionLayer);
   }
-  return <group position={[-7.17,roundTableTop,-2.5]} rotation={[0,-.18,0]} scale={scale}>
-      <RoundedBox args={[1.97,.16,1.02]} radius={.07} position={[0,.08,0]}>
-        <meshPhysicalMaterial color="#03091b" metalness={.75} roughness={.012} clearcoat={1} onBeforeCompile={smokedGlass}/>
-      </RoundedBox>
-      <RoundedBox args={[1.88,.022,.96]} radius={.01} position={[0,.14,0]}>
-        <meshBasicMaterial color="#5facdc"/>
-      </RoundedBox>
-      {[.51,.94,1.52,1.22,.81,.45].map((h,i)=>
-        <group key={i} position={[(i-2.5)*.291,.16,0]} rotation={[0,0,-.15]}>
-          <RoundedBox args={[.226,h,.53]} radius={.018} position={[0,h/2,0]}>
-            <meshPhysicalMaterial color="#03122e" clearcoat={1} roughness={.012} metalness={.68} onBeforeCompile={smokedGlass}/>
-          </RoundedBox>
-          <mesh position={[-.102,h/2,.27]}><boxGeometry args={[.017,h,.012]}/><meshBasicMaterial color="#519ed4"/></mesh>
-          <mesh position={[0,h,.0]}><boxGeometry args={[.225,.014,.53]}/><meshBasicMaterial color="#95dcff"/></mesh>
-        </group>)}
+  return <group position={[-7.17,roundTableTop,-2.5]} scale={1.32*1.20}>
+    <mesh ref={enableReflection} position={[0,.057,0]}>
+      <cylinderGeometry args={[.45,.53,.114,48]}/>
+      <meshPhysicalMaterial color="#10253a" roughness={.04} metalness={.65} clearcoat={1}/>
+    </mesh>
+    <mesh ref={enableReflection} position={[0,.155,0]}>
+      <cylinderGeometry args={[.095,.19,.15,36]}/>
+      <meshPhysicalMaterial color="#386080" roughness={.045} metalness={.65} clearcoat={1}/>
+    </mesh>
+    <mesh ref={enableReflection} position={[0,.825,0]} rotation={[0,-.83,-.18]}>
+      <sphereGeometry args={[.61,64,48]}/>
+      <meshPhysicalMaterial map={earth} color="#98caff" emissiveMap={earth} emissive="#6fa9ed"
+        emissiveIntensity={.18} roughness={.06} metalness={.24} clearcoat={1}
+        clearcoatRoughness={.018} envMapIntensity={1.35}
+        onBeforeCompile={shader=>{
+          shader.uniforms.globeCity={value:city};
+          shader.fragmentShader="uniform sampler2D globeCity;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+            vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+            vec3 cityLight=texture2D(globeCity,vec2(.46+atan(ray.x,-ray.z)/6.2831853,
+              clamp(.41+1.12*(ray.y-.345),.34,.94))).rgb;
+            float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+            outgoingLight=mix(outgoingLight*.69,cityLight,.16+.55*fresnel);
+            #include <opaque_fragment>
+          `);
+        }}/>
+    </mesh>
   </group>;
+}
+
+function GlobeMirror(){
+  const mirror=React.useMemo(()=>{
+    const plane=new Reflector(new THREE.CircleGeometry(roundTableSurfaceRadius,96),{
+      textureWidth:512,textureHeight:512,clipBias:.001,color:0xffffff,multisample:0
+    });
+    const material=plane.material as THREE.ShaderMaterial;
+    const render=plane.onBeforeRender;
+    const clear=new THREE.Color(0);
+    plane.onBeforeRender=function(renderer,scene,camera,geometry,mat,group){
+      const reflected=plane.getReflectionCamera(camera);
+      // The board mirror can see this plane. Skip it on reflected passes.
+      if(camera.userData.futuristicReflection)return;
+      const background=scene.background, layers=reflected.layers.mask;
+      reflected.userData.futuristicReflection=true;
+      scene.background=clear;
+      reflected.layers.set(globeReflectionLayer);
+      try {render.call(plane,renderer,scene,camera,geometry,mat,group);}
+      finally {scene.background=background; reflected.layers.mask=layers;}
+    };
+    material.transparent=true;
+    material.depthWrite=false;
+    material.blending=THREE.AdditiveBlending;
+    material.fragmentShader=material.fragmentShader.replace("#include <tonemapping_fragment>",`
+      gl_FragColor=vec4(texture2DProj(tDiffuse,vUv).rgb,.42);
+      #include <tonemapping_fragment>
+    `);
+    plane.rotation.x=-Math.PI/2;
+    plane.position.y=roundTableTop+.003;
+    plane.raycast=()=>{};
+    return plane;
+  },[]);
+  React.useEffect(()=>()=>{mirror.geometry.dispose();mirror.dispose();},[mirror]);
+  return <primitive object={mirror}/>;
 }
 
 const windowSill=.705;
@@ -193,7 +247,7 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
       <mesh position={[0,.4,-17.85]}><boxGeometry args={[i%4===0 ? .34 : .085,7.6,.24]}/><meshStandardMaterial color="#1e334a" metalness={.6} onBeforeCompile={clipWindowPost}/></mesh>
       {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold} onBeforeCompile={clipWindowPost}/></mesh>}
     </group>)}
-    {Array.from({length:4},(_,i)=><Lounge key={i} index={i}/>)}
+    {Array.from({length:4},(_,i)=><Lounge key={i} index={i} city={city}/>)}
     <RoundTableBody
       slab={<meshPhysicalMaterial color="#162c44" roughness={.2} metalness={.6} clearcoat={.95} clearcoatRoughness={.14}/>}
       support={<meshPhysicalMaterial color="#162c44" roughness={.25} metalness={.54} clearcoat={.83}/>}
@@ -239,11 +293,11 @@ function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
     </RoundTableBody>
     {/* Adapts the thinner board profile to the common tabletop without
         moving or scaling the playing surface. */}
-    <RoundedBox args={[9.45*futuristicBoardScale,.335,9.45*futuristicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+    <RoundedBox args={[9.45*standardBoardScale,.335,9.45*standardBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
       <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
     </RoundedBox>
 
-    <group scale={[futuristicBoardScale,1,futuristicBoardScale]}><Frame/><Mirror/></group>
+    <group scale={[standardBoardScale,1,standardBoardScale]}><Frame/><Mirror/></group>
   </>;
 }
 
@@ -256,7 +310,7 @@ export default function FutureRoom({angle,children}:{angle:number;children:React
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
-    <Skyline angle={orbit} city={city}/><GlassSpire city={city}/>
-    <CityReflection.Provider value={city}><group scale={[futuristicBoardScale,1,futuristicBoardScale]}>{children}</group></CityReflection.Provider>
+    <Skyline angle={orbit} city={city}/><GlassEarth city={city}/><GlobeMirror/>
+    <CityReflection.Provider value={city}><group scale={[standardBoardScale,1,standardBoardScale]}>{children}</group></CityReflection.Provider>
   </>;
 }

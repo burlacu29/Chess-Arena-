@@ -81,7 +81,7 @@ export default function ClassicStudy({angle}:{angle:number}){
         vec3 c=texture2D(marble,p/21.6+.5).rgb*.66;
         c+=vec3(.95,.44,.10)*warmReflection(vec2(6.6,-7.2),.85)*.48;
         c+=vec3(.98,.36,.065)*warmReflection(vec2(.2,-8.4),.15)*.27;
-        float boardContact=1.-smoothstep(.0,.54,max(abs(world.x),abs(world.z))-4.76);
+        float boardContact=1.-smoothstep(.0,.54,max(abs(world.x),abs(world.z))-5.236);
         c*=.93-.54*boardContact;
         float rim=smoothstep(6.7,7.58,length(p));
         c+=vec3(.028,.012,.004)*rim*rim;
