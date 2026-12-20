@@ -165,14 +165,25 @@ function GlassSpire({angle}:{angle:number}){
   </group>;
 }
 
+const windowSill=.705;
+function clipWindowPost(shader:THREE.WebGLProgramParametersWithUniforms){
+ shader.uniforms.windowSill={value:windowSill};
+ shader.vertexShader="varying vec4 windowClip;\n"+shader.vertexShader.replace(
+   "#include <project_vertex>","#include <project_vertex>\nwindowClip=gl_Position;"
+ );
+ shader.fragmentShader="varying vec4 windowClip; uniform float windowSill;\n"+shader.fragmentShader.replace(
+   "#include <opaque_fragment>",
+   "if(.5+.5*windowClip.y/windowClip.w<windowSill) discard;\n#include <opaque_fragment>"
+ );
+}
 function Skyline({angle,city}:{angle:number;city:THREE.Texture}) {
   return <>
-    <Panorama map={city} angle={angle}/>
+    <Panorama map={city} angle={angle} lowerFade glassSill={windowSill}/>
     <LightRing r={17.82} y={4} color={gold} width={.058}/>
     <LightRing r={17.77} y={3.86} color="#354961" width={.09}/>
     {Array.from({length:24},(_,i)=><group key={i} rotation={[0,(i+.5)*tau/24,0]}>
-      <mesh position={[0,.4,-17.85]}><boxGeometry args={[i%4===0 ? .34 : .085,7.6,.24]}/><meshStandardMaterial color="#1e334a" metalness={.6}/></mesh>
-      {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold}/></mesh>}
+      <mesh position={[0,.4,-17.85]}><boxGeometry args={[i%4===0 ? .34 : .085,7.6,.24]}/><meshStandardMaterial color="#1e334a" metalness={.6} onBeforeCompile={clipWindowPost}/></mesh>
+      {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold} onBeforeCompile={clipWindowPost}/></mesh>}
     </group>)}
     {Array.from({length:4},(_,i)=><Lounge key={i} index={i}/>)}
     <RoundTableBody
