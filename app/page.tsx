@@ -3,7 +3,7 @@ import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection, applyCityGlass } from "./FutureRoom";
-import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial } from "./CosmicRoom";
+import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
 
@@ -100,6 +100,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         if (obj instanceof THREE.Mesh) {
           if(cosmic && planet){
             obj.material=cosmicPieceMaterial(url.includes("_dark"),planet);
+            obj.layers.enable(cosmicPieceReflectionLayer);
             return;
           }
           obj.material = new THREE.MeshPhysicalMaterial({
