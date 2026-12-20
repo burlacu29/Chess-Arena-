@@ -2,7 +2,7 @@
 import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
-import FutureRoom, { Contact, GlassFinish } from "./FutureRoom";
+import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -57,6 +57,7 @@ const CHESS_MODELS: Record<string, string> = {
 };
 
 function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; nonPawn?:boolean }) {
+  const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
   const gardenMaps=React.useContext(ZenMaps);
   const { scene } = useGLTF(url);
@@ -109,18 +110,25 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               color:dark?"#071019":"#c4d9ea",
               roughness:.16, metalness:dark?.37:.16,
               clearcoat:.92, clearcoatRoughness:.09, envMapIntensity:dark?1.12:.9,
-              emissive: nonPawn ? (dark ? "#23577f" : "#c2ddff") : "#000000",
-              emissiveIntensity: nonPawn ? (dark ? .23 : .12) : 0
             });
-            if (nonPawn) {
+            if (nonPawn && city) {
               obj.material.onBeforeCompile = shader => {
-                shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
-                  float edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);
-                  outgoingLight += ${dark ? "vec3(.025,.11,.24)" : "vec3(.10,.17,.26)"} * edge;
+                shader.uniforms.pieceCityMap = {value:city};
+                shader.fragmentShader = "uniform sampler2D pieceCityMap;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+                  vec3 eye = normalize(vViewPosition);
+                  vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
+                  vec2 cityUV = vec2(.46+atan(ray.x,-ray.z)/6.2831853,
+                    clamp(.41+1.12*(ray.y-.345),.34,.94));
+                  vec3 cityLight = texture2D(pieceCityMap, cityUV).rgb;
+                  float windows = smoothstep(.08,.72,dot(cityLight,vec3(.2126,.7152,.0722)));
+                  float rim = pow(1.-clamp(dot(normal,eye),0.,1.),1.8);
+                  float side = smoothstep(.04,.82,abs(ray.x));
+                  outgoingLight += ${dark ? "vec3(.014,.12,.58)" : "vec3(.085,.20,.39)"}
+                    * side * (.18+.82*windows) * (.36+.64*rim);
                   #include <opaque_fragment>
                 `);
               };
-              obj.material.customProgramCacheKey = () => dark ? "futuristic-rim-dark" : "futuristic-rim-light";
+              obj.material.customProgramCacheKey = () => dark ? "futuristic-city-cobalt" : "futuristic-city-silver";
             }
             return;
           }
@@ -160,7 +168,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps, nonPawn]);
+  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps, nonPawn, city]);
   return <primitive object={model} />;
 }
 
