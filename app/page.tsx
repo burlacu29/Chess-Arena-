@@ -233,6 +233,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 }) {
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
+  const glassPieceWidth = .836 * (futuristic ? standardBoardScale / classicBoardScale : zenCameraScale);
   const knightYaw = futuristic && type === "n" ? (color === "w" ? Math.PI/2 : -Math.PI/2) : 0;
   const base = CHESS_MODELS[type];
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
@@ -242,7 +243,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
-      scale={futuristic || cosmic ? [.836*zenCameraScale,.836*standardBoardScale,.836*zenCameraScale] : styleMode === "classic" ? [.836*standardBoardScale/classicBoardScale,.836,.836*standardBoardScale/(classicBoardScale*.87)] : styleMode==="zen" ? .836 : 1}
+      scale={futuristic || cosmic ? [glassPieceWidth,.836*standardBoardScale,glassPieceWidth] : styleMode === "classic" ? [.836*standardBoardScale/classicBoardScale,.836,.836*standardBoardScale/(classicBoardScale*.87)] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
