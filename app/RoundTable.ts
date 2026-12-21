@@ -1,4 +1,8 @@
 export const standardBoardScale=1.1;
+export const zenCameraScale=1.12*.79;
+// Match the projected Zen grid while keeping the round rooms' cameras fixed.
+export const roundRoomBoardScale=standardBoardScale/zenCameraScale;
+export const classicBoardScale=roundRoomBoardScale*.95;
 // Shared geometry and framing for Classic, Futuristic and Cosmic.
 // Radius is measured in board-square units; the centred rim projects to the
 // same outline at every orbit angle.

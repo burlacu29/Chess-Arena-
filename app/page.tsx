@@ -32,7 +32,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import BoardCamera from "./BoardCamera";
-import {standardBoardScale,roundTableFrameDrop} from "./RoundTable";
+import {standardBoardScale,zenCameraScale,classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
 import { useFrame as useRoomFrame } from "@react-three/fiber";
 
@@ -242,7 +242,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
-      scale={futuristic || cosmic ? [.836,.836*standardBoardScale,.836] : styleMode === "classic" ? [0.836, 0.836, 0.836 / 0.87] : styleMode==="zen" ? .836 : 1}
+      scale={futuristic || cosmic ? [.836*zenCameraScale,.836*standardBoardScale,.836*zenCameraScale] : styleMode === "classic" ? [.836*standardBoardScale/classicBoardScale,.836,.836*standardBoardScale/(classicBoardScale*.87)] : styleMode==="zen" ? .836 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -350,7 +350,7 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
     <Terrace angle={angle} wide={wide}/>
     {/* The camera orbits this stationary table. */}
     <group>
-    <group scale={[standardBoardScale/(1.12*.79),1,standardBoardScale/(1.12*.79)]}><LowTableBase/>
+    <group scale={[standardBoardScale/zenCameraScale,1,standardBoardScale/zenCameraScale]}><LowTableBase/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
     <meshPhysicalMaterial map={wood} color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}
       onBeforeCompile={shader=>{
@@ -622,14 +622,17 @@ styleMode={styleMode}
       {styleMode === "zen" || styleMode === "classic" ? (
         <group scale={styleMode==="classic"?1/1.12:.79}>
           {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
-            <group scale={[standardBoardScale/(1.12*.79),1,standardBoardScale/(1.12*.79)]}><ZenFrame/>{squares}</group>
+            <group scale={[standardBoardScale/zenCameraScale,1,standardBoardScale/zenCameraScale]}><ZenFrame/>{squares}</group>
           </ZenTable> : <>
-            <ClassicStudy angle={angle}/>
-            <group scale={[standardBoardScale,1,standardBoardScale]}><ZenFrame classic/><ClassicReflections/>{squares}</group>
+            <ClassicStudy/>
+            <group scale={[classicBoardScale,1,classicBoardScale]}><ZenFrame classic/><ClassicReflections/>{squares}</group>
           </>}
         </group>
       ) : squares}
-{styleMode==="classic" && <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>}
+{/* Make room for the near corner as the board turns toward a diagonal. */}
+{styleMode==="classic" && <BoardCamera angle={angle} showTableRim
+  frameDrop={roundTableFrameDrop - .09 * Math.abs(Math.sin(2 * angle))}
+  orbitClearance={Math.abs(Math.sin(2 * angle))}/>}
 </>
 );
 }

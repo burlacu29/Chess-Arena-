@@ -13,7 +13,7 @@ const tau = Math.PI * 2;
 
 import BoardCamera from "./BoardCamera";
 import {RoundTableBody} from "./RoundTableBody";
-import {standardBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
+import {roundRoomBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 
 function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;width?:number}) {
   return <mesh position={[0,y,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
@@ -367,11 +367,11 @@ function Skyline({angle,city,frame}:{angle:number;city:THREE.Texture;frame:React
     </RoundTableBody>
     {/* Adapts the thinner board profile to the common tabletop without
         moving or scaling the playing surface. */}
-    <RoundedBox args={[9.45*standardBoardScale,.335,9.45*standardBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+    <RoundedBox args={[9.45*roundRoomBoardScale,.335,9.45*roundRoomBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
       <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
     </RoundedBox>
 
-    <group scale={[standardBoardScale,1,standardBoardScale]}>
+    <group scale={[roundRoomBoardScale,1,roundRoomBoardScale]}>
       <group ref={frame}><Frame/></group>
       <Mirror/>
     </group>
@@ -391,6 +391,6 @@ export default function FutureRoom({angle,children}:{angle:number;children:React
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
     <Skyline angle={orbit} city={city} frame={frame}/><GlassEarth city={city} boardProbe={boardProbe}/><GlobeMirror/>
-    <CityReflection.Provider value={city}><group ref={board} scale={[standardBoardScale,1,standardBoardScale]}>{children}</group></CityReflection.Provider>
+    <CityReflection.Provider value={city}><group ref={board} scale={[roundRoomBoardScale,1,roundRoomBoardScale]}>{children}</group></CityReflection.Provider>
   </>;
 }

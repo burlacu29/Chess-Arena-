@@ -5,6 +5,7 @@ import {RoundedBox} from "@react-three/drei";
 import {useLoader,useThree} from "@react-three/fiber";
 import {Contact} from "./FutureRoom";
 
+import {zenCameraScale} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 
 function Lamp({post=0}:{post?:number}){
@@ -71,7 +72,7 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
    bg.current.uniforms.aspect.value=size.width/size.height;
  }},[angle,size.width,size.height]);
  return <group position={[0,-3.2,0]}>
-  <BoardCamera terrace={wide} angle={angle} scale={1.12*.79}/>
+  <BoardCamera terrace={wide} angle={angle} scale={zenCameraScale}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
