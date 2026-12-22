@@ -630,10 +630,9 @@ styleMode={styleMode}
           </>}
         </group>
       ) : squares}
-{/* Make room for the near corner as the board turns toward a diagonal. */}
+{/* Keep Royal Classic camera elevation, lens and framing fixed throughout the 360-degree orbit. */}
 {styleMode==="classic" && <BoardCamera angle={angle} showTableRim
-  frameDrop={roundTableFrameDrop - .09 * Math.abs(Math.sin(2 * angle))}
-  orbitClearance={Math.abs(Math.sin(2 * angle))}/>}
+  frameDrop={roundTableFrameDrop}/>}
 </>
 );
 }
