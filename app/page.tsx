@@ -623,7 +623,7 @@ styleMode={styleMode}
       {styleMode === "zen" || styleMode === "classic" ? (
         <group scale={styleMode==="classic"?1/1.12:.79}>
           {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
-            <group scale={[standardBoardScale/zenCameraScale,1,standardBoardScale/zenCameraScale]}><ZenFrame/>{squares}</group>
+            <group scale={[classicBoardScale/zenCameraScale,1,classicBoardScale/zenCameraScale]}><ZenFrame/>{squares}</group>
           </ZenTable> : <>
             <ClassicStudy/>
             <group scale={[classicBoardScale,1,classicBoardScale]}><ZenFrame classic/><ClassicReflections/>{squares}</group>
