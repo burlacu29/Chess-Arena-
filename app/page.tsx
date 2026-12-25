@@ -127,7 +127,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           : object.material.clone();
         if (classic) {
             object.material = new THREE.MeshPhysicalMaterial({
-              color: url.includes("light") ? "#b48046" : "#100b08", roughness: pawn?.17:.048, clearcoat: pawn?.60:1, clearcoatRoughness:pawn?.12:.025, metalness:.23
+              color: url.includes("light") ? (pawn?"#b48046":"#caa46d") : "#100b08", roughness: pawn?.17:.048, clearcoat: pawn?.60:1, clearcoatRoughness:pawn?.12:.025, metalness:.23
             });
             const pale = url.includes("light");
             object.material.customProgramCacheKey = () => "classic-hearth-v3-"+(pale?"white":"black")+(pawn?"-pawn":"-rank");
@@ -379,7 +379,8 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     // crown points, recesses, curved mouldings and silhouette. There are no
     // predetermined x/y stripe masks or flat colour panels on the pieces.
     if (!pawn) {
-      const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_");
+      const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_"), rook=url.includes("_rook_");
+      const classicProfile=classic&&(horse||rook);
       const tone=yin ? (black?"vec3(.31)":"vec3(.45)") : crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
         : classic ? (black?"vec3(.43,.11,.015)":"vec3(.47,.22,.07)")
         : zen ? (black?"vec3(.24,.13,.042)":"vec3(.32,.23,.11)")
@@ -396,16 +397,21 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         // normals, UVs and the original shared GLB remain byte-for-byte intact.
         obj.geometry=geometryWithSculptedEdges(obj.geometry);
         const mat=obj.material;
-        mat.roughness=Math.max(mat.roughness,horse||bishop?.125:.095);
-        mat.clearcoatRoughness=Math.max(mat.clearcoatRoughness,horse||bishop?.085:.045);
+        mat.roughness=Math.max(mat.roughness,classicProfile?.18:horse||bishop?.125:.095);
+        mat.clearcoatRoughness=Math.max(mat.clearcoatRoughness,classicProfile?.13:horse||bishop?.085:.045);
         const priorKey=mat.customProgramCacheKey();
+        const classicBlackRank=classic&&black;
+        if(classicBlackRank)obj.geometry.computeBoundingBox();
+        const rankMin=obj.geometry.boundingBox?.min.y??0;
+        const rankSpan=Math.max(.0001,(obj.geometry.boundingBox?.max.y??1)-rankMin);
         mat.onBeforeCompile=(shader)=>{
           if(roomMap) shader.uniforms.pieceRoomReflection={value:roomMap};
           shader.vertexShader="attribute float sculptedEdge; varying float pieceCrease;\n"+
             shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\npieceCrease=sculptedEdge;");
+          if(classicBlackRank) shader.vertexShader="varying float classicRankHeight;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nclassicRankHeight=clamp((position.y-("+rankMin.toFixed(7)+"))/"+rankSpan.toFixed(7)+",0.,1.);");
           if(zen) shader.vertexShader="varying vec3 zenRankWorld;\n"+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nzenRankWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
           shader.fragmentShader=(roomMap?"uniform sampler2D pieceRoomReflection;\n":"")+
-            "varying float pieceCrease;\n"+(zen?"varying vec3 zenRankWorld;\n":"")+shader.fragmentShader.replace("#include <opaque_fragment>",`
+            "varying float pieceCrease;\n"+(classicBlackRank?"varying float classicRankHeight;\n":"")+(zen?"varying vec3 zenRankWorld;\n":"")+shader.fragmentShader.replace("#include <opaque_fragment>",`
               {
                 vec3 nPiece=normalize(normal), eyePiece=normalize(vViewPosition);
                 vec3 rayPiece=reflect(-eyePiece,nPiece);
@@ -435,10 +441,14 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   // keeps the sculpted body volumetric, not a flat outline.
                   outgoingLight+=roomLight*${black?".045":".18"}*(.30+.70*max(leftKey,upperKey));
                 `:""}
-                outgoingLight*=${yin?(black?".75":".80"):black?".90":".96"};
-                outgoingLight+=${tone}*sideWeight*(silhouettePiece*${black?".80":".60"}+bevelLight*${yin?".93":horse||bishop?".45":".74"});
-                outgoingLight+=${edge}*sideWeight*(edgeCore*${yin?".56":black?".35":".34"}+bevelLight*upperKey*${black?".25":".36"});
-                outgoingLight+=${cool}*rightKey*creasePiece*${black?".27":".22"};
+                outgoingLight*=${yin?(black?".75":".80"):black?".90":classic?".87":".96"};
+                ${classic&&!black?`outgoingLight*=.76+.24*smoothstep(.03,.78,facingPiece);`:""}
+                // Suppress only the right-hand orange highlight near the top
+                // of black Classic pieces. Leave white panel and lower gloss.
+                float amberSide=${classicBlackRank?"1.-.94*smoothstep(.52,.80,classicRankHeight)*smoothstep(-.05,.34,nPiece.x)":"1."};
+                outgoingLight+=${tone}*sideWeight*amberSide*(silhouettePiece*${classicProfile?".32":black?".80":".60"}+bevelLight*${classicProfile?".25":yin?".93":horse||bishop?".45":".74"});
+                outgoingLight+=${edge}*sideWeight*amberSide*(edgeCore*${classicProfile?".16":yin?".56":black?".35":".34"}+bevelLight*upperKey*${classicProfile?".12":black?".25":".36"});
+                outgoingLight+=${cool}*rightKey*creasePiece*amberSide*${black?".27":".22"};
                 ${zen?`
                   vec3 toZenLamp=vec3(7.344,.265,-9.556)-zenRankWorld;
                   float zenLampFalloff=1./(1.+.012*dot(toZenLamp,toZenLamp));
@@ -456,12 +466,12 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 float whiteLong=(1.-smoothstep(.045,.15,whiteWidth))*smoothstep(.22,.62,whiteFacing)
                   *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
                 float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
-                outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${yin?(black?".72":".52"):black?".58":".38"};
+                outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${classicProfile?(black?".28":".18"):yin?(black?".72":".52"):black?".58":".38"};
               }
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-v4-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-v4-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
@@ -490,7 +500,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
   const pieceScale: [number, number, number] = futuristic || cosmic || yin
     ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
     : styleMode === "classic"
-      ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836*standardBoardScale, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
+      ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836*standardBoardScale, .836*standardBoardScale/(classicBoardScale*((type==="n"||type==="r")?1:.87))*widthFactor]
       : [plainScale*widthFactor, styleMode==="zen"&&type!=="p" ? .836*standardBoardScale/zenCameraScale : plainScale, plainScale*widthFactor];
   // Both colours use the same lateral horse profile in every room.
   const knightYaw = type === "n" ? -Math.PI/2 : 0;

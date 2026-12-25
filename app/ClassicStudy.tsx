@@ -104,6 +104,14 @@ function OakRoom({hearth,room}:{hearth:T.Texture;room:T.Texture}){
         float groove=smoothstep(0.,.023,min(fract(planks.y),1.-fract(planks.y)));
         float warmth=exp(-length((world.xz-vec2(0.,-13.))*vec2(.17,.14)));
         vec3 color=oak*(.62+.38*groove)*(.72+.18*warmth)+vec3(.048,.014,.003)*warmth;
+        // Soft room-corner and wall-contact occlusion in stationary world space.
+        vec2 wallDistance=vec2(16.)-abs(world.xz);
+        float corner=exp(-dot(wallDistance,wallDistance)*.047);
+        float wallShade=exp(-min(wallDistance.x,wallDistance.y)*.40);
+        // Keep the floor grain, but taper the ambient light to near black
+        // warm ochre at each fixed room corner and along the curtain hem.
+        color*=max(.024,(1.-.955*corner)*(1.-.48*wallShade));
+        color=mix(color,vec3(.008,.0034,.001),corner*.27);
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`}/>
@@ -354,8 +362,8 @@ function ClassicYucca(){
  const leaf=useMemo(()=>{
    const geo=new T.BufferGeometry(),p:number[]=[],uv:number[]=[],idx:number[]=[];
    const steps=12;
-   for(let j=0;j<=steps;j++){const t=j/steps,w=.13*Math.pow(Math.sin(Math.PI*t),.77);
-     const z=.12*t*t,y=t;
+   for(let j=0;j<=steps;j++){const t=j/steps,w=.18*Math.pow(Math.sin(Math.PI*t),.68);
+     const z=.25*t*t,y=t-.17*t*t*t;
      p.push(-w,y,z,0,y,z+.055*Math.sin(Math.PI*t),w,y,z);
      uv.push(0,t,.5,t,1,t);
      if(j<steps){const k=j*3;idx.push(k,k+1,k+3,k+1,k+4,k+3,k+1,k+2,k+4,k+2,k+5,k+4);}
@@ -363,40 +371,64 @@ function ClassicYucca(){
    geo.setAttribute("position",new T.Float32BufferAttribute(p,3));geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return geo;
  },[]);
  const pot=useMemo(()=>[[0,0],[.57,0],[.66,.08],[.70,.20],[.81,.82],[.80,1.04],[.87,1.11],[.87,1.20],[.79,1.25],[.72,1.24],[.72,1.14]].map(([x,y])=>new T.Vector2(x,y)),[]);
- const leafMat=useMemo(()=>{
-    const m=new T.MeshPhysicalMaterial({color:"#263b21",roughness:.55,clearcoat:.20,side:T.DoubleSide});
+ const leafMats=useMemo(()=>["#0c301a","#123b20","#0a2112","#050c07"].map((color,index)=>{
+    const m=new T.MeshPhysicalMaterial({color,roughness:.72,clearcoat:.08,side:T.DoubleSide});
     m.onBeforeCompile=shader=>{
-      shader.vertexShader="varying vec2 yucaUV;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nyucaUV=uv;");
-      shader.fragmentShader="varying vec2 yucaUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      shader.vertexShader="varying vec2 yucaUV; varying vec3 yucaWorld;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nyucaUV=uv;").replace("#include <project_vertex>","#include <project_vertex>\nyucaWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
+      shader.fragmentShader="varying vec2 yucaUV; varying vec3 yucaWorld;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
          float vein=exp(-pow((yucaUV.x-.5)*23.,2.));
-         float striations=.86+.14*sin(yucaUV.x*73.+yucaUV.y*5.);
+         float striations=.76+.24*sin(yucaUV.x*73.+yucaUV.y*5.);
          float tip=smoothstep(.68,1.,yucaUV.y);
-         diffuseColor.rgb*=striations*mix(.72,1.26,yucaUV.y)*(1.-.18*tip);
-         diffuseColor.rgb+=vec3(.035,.032,.006)*vein;
+         diffuseColor.rgb*=striations*mix(.23,1.05,smoothstep(.03,.81,yucaUV.y))*(1.-.30*tip);
+         diffuseColor.rgb+=vec3(.008,.016,.005)*vein*${index===3?".12":"1."};
+      `).replace("#include <opaque_fragment>",`
+         float cornerLeaf=smoothstep(13.55,15.55,yucaWorld.z);
+         float sideLeaf=smoothstep(9.2,11.0,-yucaWorld.x);
+         float ambientShade=(1.-.76*cornerLeaf)*(1.-.19*sideLeaf);
+         outgoingLight*=ambientShade*${index===3?".49":index===2?".70":".70"};
+         #include <opaque_fragment>
       `);
-    };return m;
- },[]);
- useEffect(()=>()=>{leaf.dispose();leafMat.dispose()},[leaf,leafMat]);
- const stems=[{x:-.27,z:.04,h:2.91,r:.15},{x:.31,z:-.18,h:2.18,r:.11},{x:.13,z:.27,h:1.55,r:.09}];
+    };m.customProgramCacheKey=()=>"classic-yucca-deep-chromium-"+index;return m;
+ }),[]);
+ useEffect(()=>()=>{leaf.dispose();leafMats.forEach(m=>m.dispose())},[leaf,leafMats]);
+ const stems=[{x:-.32,z:.09,h:2.60,r:.17},{x:.33,z:-.22,h:1.92,r:.13},{x:.16,z:.29,h:1.26,r:.10},{x:-.31,z:-.23,h:1.57,r:.105},{x:.04,z:-.05,h:.66,r:.08}];
  return <group name="Potted three-dimensional yucca" position={[-9.65,-3.2,14.35]}>
    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.012,0]} raycast={()=>null}>
     <planeGeometry args={[4.2,3.8]}/><shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec2 v;void main(){float a=.82*(1.-smoothstep(.13,.5,length(v-.5)));gl_FragColor=vec4(.012,.008,.003,a);}`}/>
    </mesh>
-   <mesh><latheGeometry args={[pot,48]}/><meshPhysicalMaterial color="#44352b" metalness={.18} roughness={.37} clearcoat={.57}/></mesh>
+   <mesh castShadow receiveShadow><latheGeometry args={[pot,48]}/><meshPhysicalMaterial color="#392a21" metalness={.16} roughness={.45} clearcoat={.44}
+      onBeforeCompile={shader=>{
+        shader.vertexShader="varying vec3 potPos;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\npotPos=position;");
+        shader.fragmentShader="varying vec3 potPos;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+          float angle=atan(potPos.x,potPos.z);
+          float canopy=.35+.65*smoothstep(.28,1.05,potPos.y);
+          float leaves=pow(.5+.5*cos(angle*9.+potPos.y*3.),2.);
+          float upperOcclusion=exp(-pow((potPos.y-1.10)*2.5,2.));
+          diffuseColor.rgb*=max(.25,.87-.39*canopy*upperOcclusion-.20*leaves*upperOcclusion);
+        `);
+      }} /></mesh>
    {[.21,1.14].map(y=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[y>1?.84:.70,.025,8,48]}/><meshPhysicalMaterial color="#a67944" metalness={.68} roughness={.33}/></mesh>)}
    <mesh position={[0,1.13,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.72,48]}/><meshStandardMaterial color="#292016" roughness={1}/></mesh>
    {stems.map(({x,z,h,r},i)=><group position={[x,1.1,z]} key={i}>
-    <mesh position={[0,h/2,0]}><cylinderGeometry args={[r*.84,r,h,14,12]}/><meshStandardMaterial color="#846044" roughness={.91}/></mesh>
-    {Array.from({length:Math.floor(h/.20)},(_,j)=><mesh key={j} position={[0,.12+j*.2,0]} rotation={[-Math.PI/2,.08*Math.sin(j),0]}><torusGeometry args={[r*(1-.12*j/(h/.2)),.014,5,14]}/><meshStandardMaterial color="#58412e" roughness={.89}/></mesh>)}
-    {Array.from({length:28},(_,j)=>{
-      const a=j*2.399963,layer=j%4,len=.76+.40*(layer/3)+.19*Math.sin(j*4.2+i);
-      const tilt=(.35+.32*layer+.13*Math.cos(j*2.7));
-      return <group key={j} position={[0,h-.06,.0]} rotation={[0,a,0]}>
-        <mesh geometry={leaf} material={leafMat} rotation={[tilt,0,.04*Math.sin(j)]} scale={[.88+.20*Math.sin(j),len,.85]}/>
+    <mesh position={[0,h/2,0]}><cylinderGeometry args={[r*.84,r,h,14,12]}/><meshStandardMaterial color="#4a3322" roughness={.94}/></mesh>
+    {Array.from({length:Math.floor(h/.20)},(_,j)=><mesh key={j} position={[0,.12+j*.2,0]} rotation={[-Math.PI/2,.08*Math.sin(j),0]}><torusGeometry args={[r*(1-.12*j/(h/.2)),.014,5,14]}/><meshStandardMaterial color="#31251b" roughness={.94}/></mesh>)}
+    {Array.from({length:54},(_,j)=>{
+      const a=j*2.399963+i*.78,layer=j%6;
+      const len=(.91+.58*(layer/5)+.22*Math.sin(j*4.2+i))*(i===4?.72:1);
+      const tilt=(.20+.28*layer+.16*Math.cos(j*2.7));
+      const cornerFacing=Math.cos(a);
+      const mat=leafMats[cornerFacing>.60&&layer>1?3:cornerFacing>.12?2:(j+i)%3===0?1:0];
+      return <group key={j} position={[.07*Math.sin(a),h-.075-.055*layer,.07*Math.cos(a)]} rotation={[0,a,0]}>
+        <mesh geometry={leaf} material={mat} castShadow receiveShadow rotation={[tilt,0,.08*Math.sin(j)]} scale={[.92+.19*Math.sin(j),len,.98]}/>
+      </group>
+    })}
+    {i<2&&Array.from({length:19},(_,j)=>{
+      const a=j*2.399963+i;return <group key={"lower-"+j} position={[0,h*.48,.0]} rotation={[0,a,0]}>
+        <mesh geometry={leaf} material={leafMats[Math.cos(a)>.42?3:2]} castShadow rotation={[1.10+.35*Math.sin(j),0,.05*Math.cos(j)]} scale={[.77,.68+.23*Math.cos(j*2.4),.9]}/>
       </group>
     })}
    </group>)}
-   <pointLight position={[.5,3.2,-1]} color="#ffca82" intensity={4} distance={4.5}/>
+   <pointLight position={[.5,3.2,-1]} color="#ba864b" intensity={2.2} distance={4.5}/>
  </group>
 }
 
@@ -492,28 +524,55 @@ export default function ClassicStudy(){
   <ClassicYucca/>
   <ClassicArmchairs reference={hearth}/>
   <RoundTableBody
-   slab={<meshPhysicalMaterial map={stone} color="#674936" roughness={.22} metalness={.21} clearcoat={.91}/>}
+   slab={<meshPhysicalMaterial map={stone} color="#674936" roughness={.085} metalness={.12} clearcoat={1} clearcoatRoughness={.035}/>}
    support={<meshPhysicalMaterial map={stone} color="#44332b" roughness={.36} metalness={.10} clearcoat={.44}/>}
    foot={<meshPhysicalMaterial map={stone} color="#3c2c22" roughness={.29} metalness={.14}/>}
    surface={
-    <shaderMaterial uniforms={{marble:{value:stone}}}
+    <shaderMaterial uniforms={{marble:{value:stone},roomMap:{value:room}}}
      vertexShader={`
       varying vec2 p;varying vec3 world;
       void main(){p=position.xy;world=(modelMatrix*vec4(position,1.)).xyz;
        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}
      `}
      fragmentShader={`
-      varying vec2 p;varying vec3 world;uniform sampler2D marble;
-      float warmReflection(vec2 origin,float spread){
-        vec2 eye=normalize(cameraPosition.xz-world.xz);
-        vec2 d=world.xz-origin;
-        float streak=dot(d,vec2(-eye.y,eye.x));
-        return exp(-streak*streak*spread)*exp(-dot(d,d)*.031);
+      varying vec2 p;varying vec3 world;uniform sampler2D marble,roomMap;
+      vec3 reflectedRoom(vec3 origin,vec3 ray){
+        vec2 dir=mix(vec2(-1.),vec2(1.),step(vec2(0.),ray.xz));
+        vec2 wallT=(dir*16.-origin.xz)/(dir*max(abs(ray.xz),vec2(.00001)));
+        float t=max(.0,min(wallT.x,wallT.y));
+        vec3 hit=origin+ray*t;
+        float bearing=atan(hit.x,-hit.z);
+        vec2 uv=vec2(.5+bearing/6.2831853,clamp(.30+.068*(hit.y+3.2),.30,.93));
+        vec3 reflected=texture2D(roomMap,uv).rgb;
+        // A tight reflected area light at the real wall lantern, and the fire
+        // below it. Their positions remain fixed as the camera orbits.
+        float back=1.-smoothstep(.0,.3,abs(hit.z+16.));
+        vec2 d=(hit.xy-vec2(7.22,1.79))*vec2(.85,.55);
+        reflected+=vec3(.90,.43,.105)*back*exp(-dot(d,d)*1.8);
+        vec2 fire=(hit.xy-vec2(0.,-1.65))*vec2(.42,.75);
+        float flames=exp(-dot(fire,fire))*back;
+        reflected+=vec3(1.,.32,.055)*flames;
+        return reflected;
       }
       void main(){
-        vec3 c=texture2D(marble,p/21.6+.5).rgb*.66;
-        c+=vec3(.95,.44,.10)*warmReflection(vec2(6.6,-7.2),.85)*.48;
-        c+=vec3(.98,.36,.065)*warmReflection(vec2(.2,-8.4),.15)*.27;
+        vec3 grain=texture2D(marble,p/21.6+.5).rgb;
+        vec3 ray=reflect(normalize(world-cameraPosition),vec3(0.,1.,0.));
+        float cosTheta=clamp(dot(normalize(cameraPosition-world),vec3(0.,1.,0.)),0.,1.);
+        float fresnel=.24+.66*pow(1.-cosTheta,1.8);
+        // Polished stone: high-frequency room reflection with only small
+        // roughness spread, layered over uninterrupted natural marble veins.
+        vec3 mirror=.62*reflectedRoom(world,ray)
+         +.19*reflectedRoom(world,normalize(ray+vec3(.012,0.,-.008)))
+         +.19*reflectedRoom(world,normalize(ray+vec3(-.012,0.,.008)));
+        vec3 c=grain*.59*(1.-.34*fresnel)+mirror*fresnel*1.44;
+        // Reflected rectangular footprints of the existing warm overhead
+        // lighting. On polished marble the specular edge is crisp, rather
+        // than a broad painted glow across the diffuse stone.
+        vec2 q=world.xz+ray.xz*6.4/max(.05,ray.y);
+        float left=exp(-pow((q.x+5.)*.94,2.))*exp(-pow((q.y+3.)*.25,2.));
+        float right=exp(-pow((q.x-4.8)*1.10,2.))*exp(-pow((q.y-3.8)*.31,2.));
+        c+=vec3(.69,.43,.21)*(left*.38+right*.29);
+
         float boardContact=1.-smoothstep(.0,.54,max(abs(world.x),abs(world.z))-${(4.76*classicBoardScale).toFixed(4)});
         c*=.93-.54*boardContact;
         float rim=smoothstep(6.7,7.58,length(p));
