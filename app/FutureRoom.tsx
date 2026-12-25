@@ -25,7 +25,7 @@ function LightRing({r,y,color=cyan,width=.018}:{r:number;y:number;color?:string;
 
 export const CityReflection=React.createContext<THREE.Texture|null>(null);
 
-export function applyCityGlass(shader:THREE.WebGLProgramParametersWithUniforms,city:THREE.Texture,piece:boolean){
+export function applyCityGlass(shader:THREE.WebGLProgramParametersWithUniforms,city:THREE.Texture,piece:boolean,mutedSquare=false){
         shader.uniforms.cityMap={value:city};
         shader.fragmentShader="uniform sampler2D cityMap;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
           vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
@@ -37,6 +37,7 @@ export function applyCityGlass(shader:THREE.WebGLProgramParametersWithUniforms,c
           float blue=pow(abs(cos(u*25.13+.47)),64.);
           outgoingLight=vec3(.0036,.004,.0046)+windows*vec3(.072,.18,.39)*gloss
             +vec3(.001,.01,.044)*blue;
+          ${mutedSquare ? "outgoingLight=vec3(.0036,.004,.0046)+(outgoingLight-vec3(.0036,.004,.0046))*.30;" : ""}
           ${piece ? `
             outgoingLight=max(outgoingLight-vec3(.0036,.004,.0046),vec3(0.))*smoothstep(.28,.78,luminance)*.32;
             // Narrow softbox reflections on the curved glass.
@@ -53,12 +54,12 @@ export function applyCityGlass(shader:THREE.WebGLProgramParametersWithUniforms,c
 export function GlassFinish({frame=false,light=false}:{frame?:boolean;light?:boolean}) {
   const city=React.useContext(CityReflection);
   return <meshPhysicalMaterial color={frame?"#020203":light?"#b6d6ef":"#010102"}
-    metalness={frame?.83:.44} roughness={.005} clearcoat={1} clearcoatRoughness={.012}
-    envMapIntensity={frame?2.3:1.15} ior={1.8}
-    customProgramCacheKey={()=>frame?"black-chrome":light?"ice-lacquer":"obsidian-lacquer"}
+    metalness={frame?.83:light?.44:.26} roughness={frame||light?.005:.24} clearcoat={frame||light?1:.40} clearcoatRoughness={frame||light?.012:.19}
+    envMapIntensity={frame?2.3:light?1.15:.45} ior={1.8}
+    customProgramCacheKey={()=>frame?"black-chrome":light?"ice-lacquer":"obsidian-satin-v2"}
     onBeforeCompile={shader=>{
       if (!frame && !light && city) {
-        applyCityGlass(shader,city,false);
+        applyCityGlass(shader,city,false,true);
         return;
       }
       shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -93,7 +94,7 @@ function Mirror() {
     m.depthWrite=false;
     m.vertexShader="varying vec2 boardUV;\n"+m.vertexShader.replace("void main() {","void main() { boardUV=position.xy;");
     m.fragmentShader="varying vec2 boardUV;\n"+m.fragmentShader
-      .replace("#include <tonemapping_fragment>", "gl_FragColor.a=max(abs(boardUV.x),abs(boardUV.y))>4.0?.055:.19;\n#include <tonemapping_fragment>");
+      .replace("#include <tonemapping_fragment>", "float parity=mod(floor((boardUV.x+4.)/1.)+floor((boardUV.y+4.)/1.),2.); gl_FragColor.a=max(abs(boardUV.x),abs(boardUV.y))>4.0?.035:(parity<.5?.055:.19);\n#include <tonemapping_fragment>");
     plane.rotation.x=-Math.PI/2;
     plane.position.y=.082;
     plane.raycast=()=>{};

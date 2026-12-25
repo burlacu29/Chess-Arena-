@@ -62,12 +62,12 @@ function polishedTrim(color:string,planet:T.Texture,strength:number,crystalEdge=
 }
 export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
  const material=new T.MeshPhysicalMaterial({
-   color:dark?obsidian:(nonPawn?"#c4d2de":"#f5f8ff"),roughness:nonPawn?(dark?.11:.10):.25,metalness:nonPawn?(dark?.34:.68):.12,
+   color:dark?obsidian:(nonPawn?"#f5f7fb":"#929da9"),roughness:nonPawn?(dark?.11:.10):.25,metalness:nonPawn?(dark?.34:.28):.12,
    transmission:0,thickness:dark?.68:.34,ior:1.50,specularIntensity:dark?.66:1,
    clearcoat:nonPawn?.92:.46,clearcoatRoughness:nonPawn?.044:.16,envMapIntensity:dark?1.04:1.28,
    attenuationColor:new T.Color(dark?"#102138":"#f6f7ff"),attenuationDistance:1.5
  });
- material.customProgramCacheKey=()=>"cosmic-solid-v3-"+(dark?"obsidian":"white")+(nonPawn?"-rank":"-pawn");
+ material.customProgramCacheKey=()=>"cosmic-solid-v4-"+(dark?"obsidian":"white")+(nonPawn?"-rank":"-pawn");
  material.onBeforeCompile=shader=>{
    shader.uniforms.cosmicEnv={value:planet};
    shader.fragmentShader="uniform sampler2D cosmicEnv;\n"+crystalLight+shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -80,7 +80,7 @@ export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
      float key=pow(max(0.,dot(w,normalize(vec3(-.44,.78,.44)))),24.);
      float fill=pow(max(0.,dot(w,normalize(vec3(.58,.68,.46)))),31.);
      float warm=pow(max(0.,dot(w,normalize(vec3(.64,.48,-.59)))),27.);
-     outgoingLight*= ${dark?".58":nonPawn?".63":".94"};
+     outgoingLight*= ${dark?".58":nonPawn?".91":".76"};
      float cosmicAccent=${nonPawn?".76":".22"};
      outgoingLight+=cosmicAccent*image*${dark?"vec3(.044,.053,.066)":"vec3(.43,.48,.55)"};
      outgoingLight+=cosmicAccent*${dark?"vec3(.47,.56,.67)*band(w.x+.48*w.y,-.35,.124)*smoothstep(-.4,.4,w.y)*.13":"glints(w)*.49"};

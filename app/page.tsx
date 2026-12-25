@@ -129,17 +129,17 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           ? object.material.map((m) => m.clone())
           : object.material.clone();
         if(third){
-          // The third army is distinct green jade, or pewter in the
+          // The third army is warm Zen walnut, or pewter in the
           // intentionally monochrome Yin & Yang room. It uses the same
           // sculpted model and room lighting, not a reskinned pawn.
           object.material = new THREE.MeshPhysicalMaterial({
-            color:yin?"#777777":crystal?"#237a54":cosmic?"#307a57":zen?"#356a40":"#3f6749",
+            color:yin?"#777777":pawn?"#59321c":"#754729",
             roughness:pawn?.22:.11,metalness:pawn?.20:.37,clearcoat:pawn?.58:1,clearcoatRoughness:.065,
           });
           object.castShadow=true;object.receiveShadow=true;
           const panorama=crystal?city:cosmic?planet:zen?gardenMaps?.[0]:null;
           const mat=object.material as THREE.MeshPhysicalMaterial;
-          mat.customProgramCacheKey=()=> "third-"+(yin?"pewter":crystal?"city-jade":cosmic?"cosmic-jade":zen?"garden-jade":"hearth-jade")+(pawn?"-pawn":"-rank");
+          mat.customProgramCacheKey=()=> "third-"+(yin?"pewter":crystal?"city-walnut":cosmic?"cosmic-walnut":zen?"garden-walnut":"hearth-walnut")+(pawn?"-pawn":"-rank");
           mat.onBeforeCompile=shader=>{
             if(panorama)shader.uniforms.thirdPanorama={value:panorama};
             shader.fragmentShader=(panorama?"uniform sampler2D thirdPanorama;\n":"")+shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -148,9 +148,9 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               float rimThird=pow(1.-clamp(dot(nThird,eThird),0.,1.),2.);
               ${panorama?`
                 vec3 reflectedRoom=texture2D(thirdPanorama,vec2(fract(.49+atan(rThird.x,-rThird.z)/6.2831853),clamp(.50+.49*rThird.y,.005,.995))).rgb;
-                outgoingLight+=reflectedRoom*vec3(.11,.29,.15)*(.23+.64*rimThird);
+                outgoingLight+=reflectedRoom*vec3(.24,.13,.065)*(.23+.64*rimThird);
               `:""}
-              outgoingLight+=${yin?"vec3(.42)":"vec3(.19,.62,.31)"}*rimThird*${pawn?".19":".40"};
+              outgoingLight+=${yin?"vec3(.42)":"vec3(.59,.30,.13)"}*rimThird*${pawn?".19":".40"};
               #include <opaque_fragment>
             `);
           };
@@ -276,7 +276,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           if (crystal) {
             const dark=url.includes("_dark");
             obj.material=new THREE.MeshPhysicalMaterial({
-              color: dark ? (nonPawn ? "#04080f" : "#071019") : "#c4d9ea",
+              color: dark ? (nonPawn ? "#04080f" : "#071019") : (nonPawn ? "#f5f7fb" : "#8a9ba8"),
               roughness: nonPawn ? .095 : .25,
               metalness: nonPawn ? (dark ? .48 : .45) : (dark ? .37 : .16),
               clearcoat: nonPawn ? 1 : .55,
@@ -286,7 +286,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             if (nonPawn && city) {
               // Royal Futuristic: polished black metal, cobalt reflections and silver-white metal.
               obj.material.roughness = .067;
-              if (!dark) obj.material.metalness = .78;
+              if (!dark) obj.material.metalness = .27;
               obj.material.clearcoatRoughness = .026;
               obj.material.onBeforeCompile = shader => {
                 shader.uniforms.pieceCityMap = {value:city};
@@ -374,7 +374,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             return;
           }
           obj.material = new THREE.MeshPhysicalMaterial({
-            color: zen ? (url.includes("_dark") ? "#12141b" : "#eed8b6") : url.includes("_dark") ? "#000000" : "#e6f4ff",
+            color: zen ? (url.includes("_dark") ? "#12141b" : (pawn?"#c6af8e":"#e0cba9")) : url.includes("_dark") ? "#000000" : "#e6f4ff",
             transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
             roughness: zen ? (pawn?.24:.085) : .006,
             clearcoat: pawn?.56:1,
@@ -383,7 +383,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           });
           const dark=url.includes("_dark");
           if (zen && gardenMaps) {
-            obj.material.customProgramCacheKey=()=>"zen-piece-v5-"+(dark?"ink":"ivory")+(pawn?"-pawn":"-rank");
+            obj.material.customProgramCacheKey=()=>"zen-piece-shadow-v6-"+(dark?"ink":"ivory")+(pawn?"-pawn":"-rank");
             obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>reflectGarden(shader,gardenMaps,true,!dark,pawn);
             return;
           }
@@ -473,6 +473,19 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   outgoingLight+=roomLight*${black?".045":".18"}*(.30+.70*max(leftKey,upperKey));
                 `:""}
                 outgoingLight*=${yin?(black?".75":".80"):black?".90":classic?".87":".96"};
+                ${zen&&!black?`
+                  vec3 ivoryN=inverseTransformDirection(nPiece,viewMatrix);
+                  float ivoryKey=smoothstep(-.30,.72,dot(ivoryN,normalize(vec3(-.44,.78,.44))));
+                  outgoingLight*=.52+.48*ivoryKey;
+                `:""}
+                ${(crystal||cosmic)&&!black?`
+                  // Retain a white body with dark grazing edges and recesses;
+                  // the existing room-color and sculpted-edge reflections follow.
+                  float deepEdge=pow(1.-clamp(facingPiece,0.,1.),2.8);
+                  vec3 whiteN=inverseTransformDirection(nPiece,viewMatrix);
+                  float formShade=.76+.24*smoothstep(-.32,.72,whiteN.y);
+                  outgoingLight=mix(outgoingLight*formShade,vec3(.045,.065,.095),deepEdge*.46);
+                `:""}
                 ${classic&&!black?`outgoingLight*=.76+.24*smoothstep(.03,.78,facingPiece);`:""}
                 // Suppress only the right-hand orange highlight near the top
                 // of black Classic pieces. Leave white panel and lower gloss.
@@ -521,7 +534,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-garden-edge-v8-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-garden-edge-shadow-v9-":"-true-sculpted-white-v4-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
@@ -646,6 +659,8 @@ function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THRE
     float lampSpec=pow(max(0.,dot(zenRay,normalize(toLantern))),${pawn?"22.":piece?"34.":"17."});
     outgoingLight+=vec3(1.,.62,.16)*lampSpec*lampFalloff*${pawn?".14":piece?".84":".42"};
     ${piece&&light&&pawn?`
+      vec3 pawnN=inverseTransformDirection(normal,viewMatrix);
+      outgoingLight*=.56+.44*smoothstep(-.35,.72,dot(pawnN,normalize(vec3(-.44,.78,.44))));
       float pawnFloorRim=smoothstep(.15,.80,-zenRay.y)*smoothstep(.25,.78,-normal.x)*glossZen;
       outgoingLight=mix(outgoingLight,vec3(.135,.076,.039),pawnFloorRim*.20);
     `:""}
@@ -895,7 +910,7 @@ function ThreeBoardSurface({game,selected,play,styleMode}:{game:ThreeChess;selec
      const c=canvas.getContext("2d")!;c.clearRect(0,0,768,96);c.textAlign="center";c.textBaseline="middle";
      c.fillStyle=color;c.font="bold 44px Georgia";c.fillText(label,384,48);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;return t;
    };
-   const labels=[tex("WHITE · 0","#fff1d2"),tex("BLACK · 1","#b5bfd0"),tex(styleMode==="yin"?"PEWTER · 2":"GREEN · 2",styleMode==="yin"?"#c5c5c5":"#a6e0a1")];
+   const labels=[tex("WHITE · 0","#fff1d2"),tex("BLACK · 1","#b5bfd0"),tex(styleMode==="yin"?"PEWTER · 2":"WALNUT · 2",styleMode==="yin"?"#c5c5c5":"#d4a778")];
    return {records,body,labels};
  },[styleMode]);
  React.useEffect(()=>()=>{data.records.forEach(d=>d.geom.dispose());data.body.dispose();data.labels.forEach(t=>t.dispose());},[data]);
@@ -1104,8 +1119,8 @@ const {game, selected, play, reset} = match;
    setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    setPerspective({choice,side,serial:match.serial});
  }
- function chooseMode(mode:GameMode){
-   if(match.startMode(mode,perspective.side,false,perspective.choice==="random")){
+ function chooseMode(mode:GameMode,force=false){
+   if(match.startMode(mode,perspective.side,force,perspective.choice==="random")){
      setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    }
  }
@@ -1180,7 +1195,7 @@ fontFamily: "Arial, sans-serif"
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} modeLabel={match.mode==="ai"?"AI match":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onWatchAI={()=>chooseMode("aivai",true)} modeLabel={match.mode==="ai"?"Player vs AI":match.mode==="aivai"?"AI vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1282,9 +1297,9 @@ fontFamily: "Arial, sans-serif"
     <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
   </div>
 
-  {!three?<section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+  {!three?<section aria-label={match.watch||match.mode==="aivai" ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
-      <strong style={{font:"600 12px Arial,sans-serif",letterSpacing:1.2,textTransform:"uppercase",color:"#dcaf65"}}>{match.watch ? "Board perspective" : "Choose your color"}</strong>
+      <strong style={{font:"600 12px Arial,sans-serif",letterSpacing:1.2,textTransform:"uppercase",color:"#dcaf65"}}>{match.watch||match.mode==="aivai" ? "Board perspective" : "Choose your color"}</strong>
       <span role="status" style={{fontSize:13}}>{perspective.side==="w"?"White":"Black"} side facing you{perspective.choice==="random"?" · Random":""}</span>
     </div>
     <div role="group" aria-label="Color" style={{display:"grid",gridTemplateColumns:match.watch?"repeat(2,minmax(0,1fr))":"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
@@ -1295,15 +1310,15 @@ fontFamily: "Arial, sans-serif"
         </button>
       )}
     </div>
-    <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":match.mode==="ai"?"You play the chosen side; the AI automatically plays the other.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
+    <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":match.mode==="aivai"?"AI vs AI · Both colors play automatically. Pause or resume below.":match.mode==="ai"?"You play the chosen side; the AI automatically plays the other.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
   </section>:<section aria-label="Three-player perspective" style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <strong>Three-player board perspective</strong>
     <div role="group" aria-label="Three-player side" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
-      {["White","Black",style==="yin"?"Pewter":"Green"].map((label,i)=><button type="button" key={i} onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(i*2*Math.PI/3);}}>{label}</button>)}
+      {["White","Black",style==="yin"?"Pewter":"Walnut"].map((label,i)=><button type="button" key={i} onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(i*2*Math.PI/3);}}>{label}</button>)}
     </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
   </section>}
   <section id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
-    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Play against AI":three?"Three players":"Two players"}</summary>
+    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Player vs AI":match.mode==="aivai"?"AI vs AI":three?"Three players":"Two players"}</summary>
       <GameModeSettings m={match} onMode={chooseMode}/>
     </details>
   </section>
