@@ -2,18 +2,39 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 
-type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
-type Snapshot = { moves:string[], result:Result, serial:number };
+import { ThreeChess, type ThreeCell, type ThreeSide } from "./ThreeChess";
+import { chooseAIMove, type AIDifficulty } from "./ChessAI";
+import { createConditionalLine, conditionalReply, retainConditionalLines, type ConditionalLine } from "./ConditionalMoves";
 
+export type GameMode = "local" | "ai" | "three";
+type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
+type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
+  threeMoves?:{from:ThreeCell,to:ThreeCell}[], humanSide?:"w"|"b" };
+type MoveInput={from:string,to:string,promotion?:string};
+const names:Record<ThreeSide,string>={w:"White",b:"Black",g:"Third"};
 function replay(moves:string[]) {
   const board = new Chess();
   for (const move of moves) board.move(move);
   return board;
 }
-
+function replayThree(moves:{from:ThreeCell,to:ThreeCell}[]) {
+  const board=new ThreeChess();
+  for(const move of moves)board.move(move);
+  return board;
+}
 export function useMatch() {
   const [game,setGame] = useState(()=>new Chess());
+  const [threeGame,setThreeGame]=useState(()=>new ThreeChess());
+  const [mode,setMode]=useState<GameMode>("local");
+  const [difficulty,setDifficulty]=useState<AIDifficulty>("medium");
+  const [humanSide,setHumanSide]=useState<"w"|"b">("w");
+  const [aiRandom,setAIRandom]=useState(false);
+  const [thinking,setThinking]=useState(false);
+  const [rules,setRules]=useState<ConditionalLine[]>([]);
+  const rulesRef=useRef<ConditionalLine[]>([]);
+  const [ruleStatus,setRuleStatus]=useState("");
   const [selected,setSelected] = useState<Square|null>(null);
+  const [threeSelected,setThreeSelected]=useState<ThreeCell|null>(null);
   const [result,setResult] = useState<Result>("");
   const [serial,setSerial] = useState(0);
   const [offer,setOffer] = useState(false);
@@ -23,15 +44,23 @@ export function useMatch() {
   const [error,setError] = useState("");
   const snapshot = useRef<Snapshot>({moves:[],result:"",serial:0});
   const channel = useRef<BroadcastChannel|null>(null);
+  const gameRef=useRef(game);gameRef.current=game;
+  const modeRef=useRef(mode);modeRef.current=mode;
+  const serialRef=useRef(serial);serialRef.current=serial;
+  const resultRef=useRef(result);resultRef.current=result;
+  const humanRef=useRef(humanSide);humanRef.current=humanSide;
+  const aiRequest=useRef(0);
+  function replaceRules(next:ConditionalLine[]){rulesRef.current=next;setRules(next);}
   useEffect(()=>{
     const id = new URLSearchParams(location.search).get("watch");
     setWatch(!!id);
     setRoom(id || crypto.getRandomValues(new Uint32Array(4)).join("-"));
   },[]);
   useEffect(()=>{
-    snapshot.current = {moves:game.history(),result,serial};
+    snapshot.current = {moves:game.history(),result,serial,mode,humanSide,
+      ...(mode==="three"?{threeMoves:threeGame.history({verbose:true}).map(h=>({from:h.from,to:h.to}))}:{})};
     if (!watch) channel.current?.postMessage(snapshot.current);
-  },[game,result,serial,watch]);
+  },[game,threeGame,result,serial,mode,humanSide,watch]);
   useEffect(()=>{
     if (!room || !window.BroadcastChannel) return;
     const link = new BroadcastChannel("chess-arena-"+room);
@@ -46,9 +75,13 @@ export function useMatch() {
       last = Date.now();
       setConnected(true);
       if (JSON.stringify(data)===JSON.stringify(snapshot.current)) return;
-      setGame(replay(data.moves));
-      setResult(data.result);
-      setSerial(data.serial);
+      try {
+        if(data.mode==="three"&&Array.isArray(data.threeMoves))setThreeGame(replayThree(data.threeMoves));
+        else setGame(replay(data.moves));
+        setMode(data.mode==="three"?"three":data.mode==="ai"?"ai":"local");
+        setHumanSide(data.humanSide==="b"?"b":"w");
+        setResult(data.result);setSerial(data.serial);
+      } catch{setError("Could not replay the spectator update.");}
     };
     if (watch) link.postMessage("sync");
     const timer = window.setInterval(()=>{
@@ -58,41 +91,171 @@ export function useMatch() {
     },4000);
     return ()=>{clearInterval(timer);link.close();channel.current=null;};
   },[room,watch]);
-  const turn = game.turn()==="w" ? "White" : "Black";
+  const turn = mode==="three"?names[threeGame.turn()] : game.turn()==="w" ? "White" : "Black";
   const automatic = game.isCheckmate() ? (game.turn()==="w"?"0-1":"1-0")
-    : game.isStalemate() || game.isInsufficientMaterial() ? "1/2-1/2" : "";
-  const outcome = result || automatic;
+    : game.isStalemate() || game.isInsufficientMaterial() || (mode==="ai"&&(game.isThreefoldRepetition()||game.isDrawByFiftyMoves())) ? "1/2-1/2" : "";
+  const outcome = mode==="three"?(threeGame.isGameOver()?(threeGame.winner()?names[threeGame.winner()!]+" wins":"Draw"):""):result || automatic;
   const locked = !room || watch || !!outcome;
+  const aiTurn=mode==="ai"&&game.turn()!==humanSide;
+  const playerLocked=locked||aiTurn;
   const message = watch && !connected ? "Waiting for the local match…" :
-    outcome ? (game.isCheckmate()?"Checkmate · ":"")+outcome : turn+" to move";
-  function move(from:string,to:string) {
-    if (locked) return false;
+    outcome ? (mode!=="three"&&game.isCheckmate()?"Checkmate · ":"")+outcome :
+    mode==="three"?turn+" to move"+(threeGame.isCheck()?" · Check":""):
+    aiTurn?"AI ("+turn+") "+(thinking?"is thinking…":"to move"):turn+" to move";
+  function applyMove(input:MoveInput,source:"human"|"ai"="human",expectedFen?:string) {
+    const current=gameRef.current;
+    if(!room||watch||modeRef.current==="three"||resultRef.current||current.isCheckmate()||current.isStalemate()||current.isInsufficientMaterial())return false;
+    if(expectedFen&&current.fen()!==expectedFen)return false;
+    if(modeRef.current==="ai"){
+      const isAI=current.turn()!==humanRef.current;
+      if((source==="ai")!==isAI)return false;
+    }else if(source==="ai")return false;
     try {
-      const next = replay(game.history());
-      next.move({from,to,promotion:"q"});
-      setGame(next);setSelected(null);setError("");setOffer(false);
+      const next = replay(current.history());
+      next.move({from:input.from,to:input.to,promotion:input.promotion||"q"});
+      const hit=conditionalReply(rulesRef.current,current,next);
+      if(hit&&!next.isGameOver()){
+        next.move({from:hit.reply.from,to:hit.reply.to,promotion:hit.reply.promotion||"q"});
+        setRuleStatus("Conditional reply played: "+hit.line.replySan);
+        replaceRules(retainConditionalLines(rulesRef.current.filter(x=>x.id!==hit.line.id),next));
+      }else{
+        const remaining=retainConditionalLines(rulesRef.current,next);
+        if(remaining.length<rulesRef.current.length)setRuleStatus("Unmatched conditional line cleared.");
+        replaceRules(remaining);
+      }
+      gameRef.current=next;setGame(next);setSelected(null);setError("");setOffer(false);
       return true;
-    } catch {setError("Choose a legal move for "+turn+".");return false;}
+    }catch{if(source==="human")setError("Choose a legal move for "+(current.turn()==="w"?"White":"Black")+".");return false;}
   }
+  useEffect(()=>{
+    if (!room||watch||mode!=="ai"||locked||!aiTurn) {setThinking(false);return;}
+    setThinking(true);
+    const id=++aiRequest.current,fen=game.fen(),generation=serial;
+    let active=true,worker:Worker|null=null,delay:number|undefined,fallback:number|undefined;
+    const finish=(move:MoveInput|null)=>{
+      if(!active||id!==aiRequest.current||serialRef.current!==generation||modeRef.current!=="ai"||gameRef.current.fen()!==fen)return;
+      if(move&&!applyMove(move,"ai",fen)){
+        // A stale or impossible worker reply never mutates the game; recover
+        // only with a legal move from the exact position.
+        const first=gameRef.current.moves({verbose:true})[0];
+        if(first)applyMove(first,"ai",fen);
+      }else if(!move){const first=gameRef.current.moves({verbose:true})[0];if(first)applyMove(first,"ai",fen);}
+      setThinking(false);
+    };
+    const decide=(move:MoveInput|null)=>{if(!active)return;clearTimeout(fallback);worker?.terminate();worker=null;delay=window.setTimeout(()=>finish(move),120);};
+    delay=window.setTimeout(()=>{
+      if(!active)return;
+      try{
+        worker=new Worker(new URL("./ChessAI.worker.ts",import.meta.url));
+        worker.onmessage=({data})=>{if(data.id===id)decide(data.move??null);};
+        worker.onerror=()=>{try{decide(chooseAIMove(fen,difficulty));}catch{decide(null);}};
+        worker.postMessage({id,fen,difficulty});
+        fallback=window.setTimeout(()=>{if(active){worker?.terminate();worker=null;try{decide(chooseAIMove(fen,difficulty));}catch{decide(null);}}},3500);
+      }catch{try{decide(chooseAIMove(fen,difficulty));}catch{decide(null);}}
+    },300);
+    return()=>{active=false;clearTimeout(delay);clearTimeout(fallback);worker?.terminate();};
+  },[room,watch,mode,locked,aiTurn,game,difficulty,serial]);
+  function move(from:string,to:string) {if(playerLocked)return false;return applyMove({from,to});}
   function play(square:Square) {
-    if (locked) return;
-    if (selected && move(selected,square)) return;
-    if (game.get(square)?.color===game.turn()) {setSelected(square);setError("");}
+    if (playerLocked||mode==="three") return;
+    if (selected===square){setSelected(null);setError("");return;}
+    if (game.get(square)?.color===game.turn()) {setSelected(square);setError("");return;}
+    if (selected)move(selected,square);
+  }
+  function playThree(cell:ThreeCell){
+    if(locked||mode!=="three")return;
+    if(threeSelected===cell){setThreeSelected(null);return;}
+    if(threeGame.get(cell)?.color===threeGame.turn()){setThreeSelected(cell);setError("");return;}
+    if(threeSelected){
+      try{const next=threeGame.clone();next.move({from:threeSelected,to:cell});setThreeGame(next);setThreeSelected(null);setError("");}
+      catch{setError("Choose a legal move for "+turn+".");}
+    }
+  }
+  function moveThree(from:ThreeCell,to:ThreeCell){
+    if(locked||mode!=="three")return false;
+    try{const next=threeGame.clone();next.move({from,to});setThreeGame(next);setThreeSelected(null);setError("");return true;}
+    catch{setError("Choose a legal move for "+turn+".");return false;}
+  }
+  function clearGame(){
+    aiRequest.current++;const start=new Chess();gameRef.current=start;setGame(start);
+    setThreeGame(new ThreeChess());setSelected(null);setThreeSelected(null);setResult("");resultRef.current="";
+    setOffer(false);setError("");replaceRules([]);setRuleStatus("");setThinking(false);setSerial(x=>x+1);
+  }
+  function startMode(next:GameMode,side:"w"|"b"=humanSide,force=false,random=false){
+    if(watch||!room)return false;
+    if(!force&&next===mode&&(next!=="ai"||side===humanSide)){setAIRandom(random);return true;}
+    const started=mode==="three"?threeGame.history().length:game.history().length;
+    if(started>0&&!window.confirm("Start a new game in the selected mode? The current local match will be cleared."))return false;
+    modeRef.current=next;humanRef.current=side;setMode(next);setHumanSide(side);setAIRandom(random);clearGame();return true;
   }
   function reset() {
     if (watch || !room) return;
     if (!window.confirm("Start a new local game? This clears the current game and notes.")) return;
-    setGame(new Chess());setSelected(null);setResult("");setOffer(false);setError("");setSerial(x=>x+1);
+    if(mode==="ai"&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
+    clearGame();
   }
   function finish(label:string,value:Result) {
-    if (locked || !window.confirm(label+"? This ends the local game.")) return;
-    setResult(value);setSelected(null);setOffer(false);setError("");
+    if (locked || mode==="three" || !window.confirm(label+"? This ends the local game.")) return;
+    resultRef.current=value;setResult(value);setSelected(null);setOffer(false);setError("");replaceRules([]);setRuleStatus("");
   }
-  return {game,selected,play,message,reset,serial,room,watch,connected,locked,turn,move,outcome,offer,
-    error,finish,setOffer,clear:()=>{setSelected(null);setError("");}};
+  function addRule(expected:string,reply:string,prep?:string){
+    if(locked||mode==="three")return false;
+    try{
+      if(mode==="ai"&&((game.turn()===humanSide)!==!!prep?.trim()))throw Error(game.turn()===humanSide?"Enter your planned first move, then the expected AI move and your reply.":"The AI is to move; leave the first move blank.");
+      const line=createConditionalLine(game,expected.trim(),reply.trim(),prep?.trim()||undefined);
+      if(rulesRef.current.some(r=>r.baseFen===line.baseFen&&r.expected===line.expected))throw Error("A reply for that exact opponent move already exists.");
+      replaceRules([...rulesRef.current,line]);setRuleStatus("Conditional reply saved.");setError("");return true;
+    }catch(e){setRuleStatus(e instanceof Error?e.message:"Invalid conditional line.");return false;}
+  }
+  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,
+    rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
+    selected,play,message,reset,serial,room,watch,connected,locked,turn,move,outcome,offer,
+    error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
 }
-
 type Match = ReturnType<typeof useMatch>;
+export function GameModeSettings({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
+  const buttonStyle=(active:boolean):React.CSSProperties=>({width:"100%",textAlign:"left",display:"block",padding:"9px 10px",margin:"5px 0",borderRadius:7,border:"1px solid "+(active?"#e8bc78":"#806440"),background:active?"#53391e":"#211a15",color:"#f5d69c",cursor:m.watch?"default":"pointer",font:"inherit"});
+  return <section aria-label="Game mode settings" style={{padding:8,color:"#f3d9aa"}}>
+    <strong style={{display:"block",fontSize:13}}>Game mode</strong>
+    {([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ Play against AI"},{id:"three",text:"♚ Three players · Local"}] as const).map(o=>
+      <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}
+    {m.mode==="ai"&&<label style={{display:"block",fontSize:13,marginTop:8}}>AI difficulty
+      <select aria-label="AI difficulty" value={m.difficulty} disabled={m.watch} onChange={e=>m.setDifficulty(e.target.value as AIDifficulty)}
+        style={{display:"block",width:"100%",color:"#f5d69c",background:"#211a15",border:"1px solid #806440",padding:7,borderRadius:6,marginTop:5}}>
+        <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+      </select>
+      <small style={{display:"block",marginTop:5}}>You play {m.humanSide==="w"?"White":"Black"}. Choose your color below the board.</small>
+    </label>}
+    {m.mode==="three"&&<small style={{display:"block",marginTop:6}}>Three independent armies, one shared 96-cell board. White, Black, Third, then repeat. All play locally.</small>}
+  </section>;
+}
+function ThreeMatchPanel({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
+  const [detail,setDetail]=useState(false),[from,setFrom]=useState(""),[to,setTo]=useState("");
+  const history=m.threeGame.history({verbose:true});
+  const sides:ThreeSide[]=["w","b","g"];
+  return <div className="match">
+    <style>{css}</style>
+    <div className="bar"><span>{m.watch?"Spectator":"Three players · Local"}</span><strong role="status">{m.message}</strong>
+      {!m.watch&&<button onClick={m.reset}>New Game</button>}</div>
+    <div className="row" aria-label="Three-player turn order">{sides.map(side=><span key={side}
+      style={{padding:"5px 8px",borderRadius:7,border:"1px solid "+(m.threeGame.turn()===side?"#efc37f":"#846b46"),opacity:m.threeGame.eliminated().includes(side)?.45:1}}>
+      {names[side]}{m.threeGame.eliminated().includes(side)?" · eliminated":m.threeGame.turn()===side&&!m.outcome?" · turn":""}</span>)}</div>
+    <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
+    {detail&&<GameModeSettings m={m} onMode={onMode}/>}
+    {m.error&&<p role="alert">{m.error}</p>}
+    {!m.watch&&<form className="row" onSubmit={e=>{e.preventDefault();if(m.moveThree(from.trim(),to.trim())){setFrom("");setTo("");}}}>
+      <input aria-label="Three-player from" style={{width:95}} placeholder="0:a2" value={from} onChange={e=>setFrom(e.target.value)}/>
+      <span>→</span><input aria-label="Three-player to" style={{width:95}} placeholder="0:a3" value={to} onChange={e=>setTo(e.target.value)}/>
+      <button disabled={m.locked||!from||!to}>Move</button>
+    </form>}
+    <div style={{padding:"8px 16px"}}><p>{history.length?history.map((h,i)=><span key={i}>{i+1}. {names[h.color]} {h.san}　</span>):"No moves yet."}</p>
+      <details><summary>Three-player rules</summary>
+        <p>Each army has 16 pieces and four ranks on its sector. Players move in clockwise sequence. Ordinary piece moves carry across sector seams with their direction mirrored; ambiguous diagonals through the exact center are not permitted. Pawns cross the center and promote to queens on the opposite outer rank. Check is assessed against both other active armies. A player with no legal move is eliminated; the last remaining player wins. Conditional replies are available in two-player games.</p>
+      </details>
+      {!m.watch&&typeof BroadcastChannel!=="undefined"&&m.room&&<p><a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a></p>}
+    </div>
+  </div>;
+}
 const tabs = ["Moves","Captures","Game Info","Chat","Notes","Options"];
 const groups = [
   ["Match","Offer draw","Declare draw","Resign","Cancel game"],
@@ -101,7 +264,7 @@ const groups = [
   ["Share & help","PGN","Printer friendly","How to move?"]
 ];
 const symbols:Record<string,string> = {p:"♟",r:"♜",b:"♝",n:"♞",q:"♛"};
-export default function MatchMenu({m}:{m:Match}) {
+export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
   const {game,watch,locked,turn,outcome} = m;
   const [open,setOpen]=useState("");
   const [detail,setDetail]=useState("");
@@ -113,14 +276,15 @@ export default function MatchMenu({m}:{m:Match}) {
   const [notation,setNotation]=useState(false);
   const [line,setLine]=useState("");
   const [analysis,setAnalysis]=useState("");
+  const [expected,setExpected]=useState(""),[reply,setReply]=useState(""),[prep,setPrep]=useState("");
   const history=game.history({verbose:true});
   const count=history.length;
   useEffect(()=>{setLine("");setAnalysis("");setFrom("");setTo("");},[game]);
   const claim=game.isThreefoldRepetition()||game.isDrawByFiftyMoves();
   const unavailable:Record<string,string> = {
     "Game DB":"No connected game database",
-    "Conditional moves":"Requires correspondence games",
-    "Offer draw":locked?"Players in active games only":m.offer?"Offer pending":"",
+    "Conditional moves":locked?"Players in active games only":"",
+    "Offer draw":locked?"Players in active games only":m.mode==="ai"?"Use draw claim against AI":m.offer?"Offer pending":"",
     "Declare draw":locked?"Players in active games only":!claim?"Requires threefold repetition or 50 moves":"",
     "Resign":locked?"Players in active games only":"",
     "Cancel game":locked||count>0?"Players only, before move one":"",
@@ -140,14 +304,15 @@ export default function MatchMenu({m}:{m:Match}) {
   function action(name:string){
     if(unavailable[name]) return;
     if(name==="Offer draw") return m.setOffer(true);
-    if(name==="Resign") return m.finish(turn+" resigns",turn==="White"?"0-1":"1-0");
+    if(name==="Resign"){const side=m.mode==="ai"?(m.humanSide==="w"?"White":"Black"):turn;return m.finish(side+" resigns",side==="White"?"0-1":"1-0");}
     if(name==="Cancel game") return m.finish("Cancel game","Cancelled");
     if(name==="Declare draw") return m.finish("Claim a draw","1/2-1/2");
     setDetail(detail===name?"":name);
   }
+  if(m.mode==="three")return <ThreeMatchPanel m={m} onMode={onMode}/>;
   return <div className="match" onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");}}}>
     <style>{css}</style>
-    <div className="bar"><span>{watch?"Spectator":"Local match"}</span><strong role="status">{m.message}</strong>
+    <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
       {!watch && <button onClick={m.reset}>New Game</button>}</div>
     {!watch && m.offer && !outcome && <div className="row">{turn} offers a draw. {turn==="White"?"Black":"White"}, accept?
       <button onClick={()=>m.finish("Accept draw","1/2-1/2")}>Accept</button>
@@ -159,10 +324,10 @@ export default function MatchMenu({m}:{m:Match}) {
     {open && <div id="match-panel" role="region" aria-label={open}>
       {open==="Moves" && <>
         {!watch && <form className="row" onSubmit={e=>{e.preventDefault();m.move(from.toLowerCase(),to.toLowerCase());}}>
-          <input disabled={locked} aria-label="From" placeholder="e2" maxLength={2} value={from} onChange={e=>setFrom(e.target.value)}/>
+          <input disabled={m.playerLocked} aria-label="From" placeholder="e2" maxLength={2} value={from} onChange={e=>setFrom(e.target.value)}/>
           <span>→</span>
-          <input disabled={locked} aria-label="To" placeholder="e4" maxLength={2} value={to} onChange={e=>setTo(e.target.value)}/>
-          <button disabled={locked||!from||!to}>Move</button>
+          <input disabled={m.playerLocked} aria-label="To" placeholder="e4" maxLength={2} value={to} onChange={e=>setTo(e.target.value)}/>
+          <button disabled={m.playerLocked||!from||!to}>Move</button>
           <button type="button" onClick={()=>{setFrom("");setTo("");m.clear();}}>Reset</button>
           <button type="button" disabled title="No other games waiting">Skip</button>
         </form>}
@@ -170,7 +335,7 @@ export default function MatchMenu({m}:{m:Match}) {
       </>}
       {open==="Captures" && ["White","Black"].map((side,i)=><p key={side}>{side} captured　{history.filter(h=>h.color===(i?"b":"w")&&h.captured).map(h=>symbols[h.captured!]).join(" ")||"—"}</p>)}
       {open==="Game Info" && <>
-        <p>Standard chess · Local · No clock · {count} half-moves</p>
+        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · No clock · {count} half-moves</p>
         {watch ? <p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p> :
           <>{typeof BroadcastChannel!=="undefined" && m.room && <a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a>}<p>Live in another tab of this browser only.</p></>}
       </>}
@@ -182,7 +347,21 @@ export default function MatchMenu({m}:{m:Match}) {
           <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name}
             {unavailable[name] && <small>{unavailable[name]}</small>}</button>
           {detail===name && !unavailable[name] && <div className="sub">
-            {name==="Game settings" && <label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label>}
+            {name==="Game settings" && <><GameModeSettings m={m} onMode={onMode}/><label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label></>}
+            {name==="Conditional moves" && <div>
+              <p>Plan a reply to a specific opponent move. It plays only if the exact expected position and legal move occur. Otherwise it is discarded.</p>
+              <form onSubmit={e=>{e.preventDefault();if(m.addRule(expected,reply,prep)){setExpected("");setReply("");setPrep("");}}}>
+                <label style={{display:"block",margin:"7px 0"}}>Your first move (optional; required before your turn against AI)
+                  <input aria-label="Planned first move" placeholder="e2e4" value={prep} onChange={e=>setPrep(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+                <label style={{display:"block",margin:"7px 0"}}>If opponent plays
+                  <input aria-label="Expected opponent move" placeholder="e7e5" value={expected} onChange={e=>setExpected(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+                <label style={{display:"block",margin:"7px 0"}}>Then automatically play
+                  <input aria-label="Conditional reply" placeholder="g1f3" value={reply} onChange={e=>setReply(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+                <button disabled={!expected.trim()||!reply.trim()}>Save conditional reply</button>
+              </form>
+              {m.ruleStatus&&<p role="status">{m.ruleStatus}</p>}
+              {m.rules.map(r=><div key={r.id} className="row"><span>{r.prepSan?r.prepSan+" · ":""}If {r.expectedSan} → {r.replySan}</span><button onClick={()=>m.removeRule(r.id)}>Remove</button></div>)}
+            </div>}
             {name==="Board settings" && <button onClick={()=>document.getElementById("chess-board-style")?.focus()}>Choose board theme ↑</button>}
             {name==="Annotate" && <label>Last move · {history[count-1]?.san}<textarea value={comments[count]||""} onChange={e=>setComments({...comments,[count]:e.target.value})}/>Included in your PGN</label>}
             {name==="PGN" && <a download="Chess-Arena.pgn" href={"data:text/plain;charset=utf-8,"+encodeURIComponent(pgn())}>Download PGN</a>}

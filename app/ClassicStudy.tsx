@@ -4,6 +4,7 @@ import {RoundedBox} from "@react-three/drei";
 import {useLoader,useThree,useFrame} from "@react-three/fiber";
 import * as T from "three";
 import {classicBoardScale,roundTableFrameDrop} from "./RoundTable";
+import {THREE_FRAME_RADIUS} from "./ThreeBoardLayout";
 import {positionBoardCamera} from "./BoardCamera";
 import ClassicArmchairs from "./ClassicArmchairs";
 import {RoundTableBody} from "./RoundTableBody";
@@ -509,7 +510,7 @@ function Fireplace3D({hearth}:{hearth:T.Texture}){
  </group>;
 }
 
-export default function ClassicStudy(){
+export default function ClassicStudy({three=false}:{three?:boolean}={}){
  const [hearth,room]=useLoader(T.TextureLoader,[classicHearth,surround]);
  hearth.colorSpace=T.SRGBColorSpace;
  room.colorSpace=T.SRGBColorSpace;
@@ -573,7 +574,7 @@ export default function ClassicStudy(){
         float right=exp(-pow((q.x-4.8)*1.10,2.))*exp(-pow((q.y-3.8)*.31,2.));
         c+=vec3(.69,.43,.21)*(left*.38+right*.29);
 
-        float boardContact=1.-smoothstep(.0,.54,max(abs(world.x),abs(world.z))-${(4.76*classicBoardScale).toFixed(4)});
+        float boardContact=1.-smoothstep(.0,.54,${three?"max(abs(world.z),max(abs(.8660254*world.x+.5*world.z),abs(.8660254*world.x-.5*world.z)))-"+(THREE_FRAME_RADIUS*classicBoardScale*Math.sqrt(3)/2).toFixed(4):"max(abs(world.x),abs(world.z))-"+(4.76*classicBoardScale).toFixed(4)});
         c*=.93-.54*boardContact;
         float rim=smoothstep(6.7,7.58,length(p));
         c+=vec3(.028,.012,.004)*rim*rim;

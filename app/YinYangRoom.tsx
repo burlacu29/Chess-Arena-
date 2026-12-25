@@ -4,6 +4,7 @@ import * as T from "three";
 import {useLoader} from "@react-three/fiber";
 import {RoundedBox} from "@react-three/drei";
 import BoardCamera from "./BoardCamera";
+import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
 import {RoundTableBody} from "./RoundTableBody";
 import {classicBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableScale} from "./RoundTable";
 
@@ -198,14 +199,14 @@ function YinFrame({p}:{p:Palette}){
 export function YinSquare({light}:{light:boolean}){
  return <meshPhysicalMaterial color={light?"#e1e1e1":"#111111"} roughness={.18} clearcoat={.90} clearcoatRoughness={.045} metalness={.10}/>;
 }
-export default function YinYangRoom({angle,children}:{angle:number;children:React.ReactNode}){
+export default function YinYangRoom({angle,children,three=false}:{angle:number;children:React.ReactNode;three?:boolean}){
  const variant=1;
  const p=monochrome;
  const [woodSource,stoneSource]=useLoader(T.TextureLoader,["/backgrounds/cedar.png","/backgrounds/royal-marble-natural.png"]);
  const [wood,stone]=useMemo(()=>[neutralTexture(woodSource),neutralTexture(stoneSource)],[woodSource,stoneSource]);
  React.useEffect(()=>()=>{wood.dispose();stone.dispose();},[wood,stone]);
  return <>
-  <BoardCamera angle={angle} scale={.95} showTableRim frameDrop={roundTableFrameDrop}/>
+  <BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
   <hemisphereLight args={["#ffffff","#666666",1.38]}/>
   <directionalLight position={[4,10,6]} intensity={1.86} color="#ffffff"/>
   <directionalLight position={[-6,7,-4]} intensity={1.2} color={p.light}/>
@@ -230,6 +231,6 @@ export default function YinYangRoom({angle,children}:{angle:number;children:Reac
     surface={<YinSurface p={p} stone={stone}/>} >
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.995,0]}><torusGeometry args={[roundTableSurfaceRadius/roundTableScale-.045,.035,8,160]}/><meshPhysicalMaterial color={p.trim} roughness={.2} metalness={.56}/></mesh>
   </RoundTableBody>
-  <group scale={[classicBoardScale,1,classicBoardScale]}><YinFrame p={p}/>{children}</group>
+  <group scale={[classicBoardScale,1,classicBoardScale]}>{!three&&<YinFrame p={p}/>} {children}</group>
  </>;
 }

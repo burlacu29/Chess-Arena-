@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-type MenuProps = { onNewGame?: () => void };
+type MenuProps = { onNewGame?: () => void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
@@ -14,12 +14,15 @@ const entries = [
   { icon: "♜", title: "Play for Money", action: "money" },
 ];
 
-export default function ChessArenaMenu({ onNewGame }: MenuProps) {
+export default function ChessArenaMenu({ onNewGame,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
+  const [showSettings,setShowSettings]=useState(false);
 
   function select(action: string) {
     setExpanded(false);
+    if(action==="settings"){setShowSettings(v=>!v);setNotice("");return;}
+    setShowSettings(false);
     if (action === "new") { onNewGame?.(); setNotice("New game started"); return; }
     const ids: Record<string, string> = {
       tournaments: "chess-tournaments",
@@ -39,7 +42,7 @@ export default function ChessArenaMenu({ onNewGame }: MenuProps) {
     <nav aria-label="Chess Arena menu" style={{ width: "100%", maxWidth: 250, color: "#f6e5c4", fontFamily: "Arial, sans-serif" }}>
       <button
         type="button"
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => {setShowSettings(false);setExpanded(!expanded);}}
         aria-expanded={expanded}
         style={{
           display: "block", width: "100%", textAlign: "left", cursor: "pointer",
@@ -49,7 +52,7 @@ export default function ChessArenaMenu({ onNewGame }: MenuProps) {
         }}
       >
         ♛ Guest Player <span style={{ float: "right" }}>{expanded ? "▴" : "☰"}</span>
-        <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "#bba98e", marginTop: 3 }}>● Offline · Menu</span>
+        <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "#bba98e", marginTop: 3 }}>● {modeLabel||"Offline"} · Menu</span>
       </button>
       {expanded && (
         <div style={{
@@ -73,6 +76,10 @@ export default function ChessArenaMenu({ onNewGame }: MenuProps) {
           ))}
         </div>
       )}
+      {showSettings&&<div role="region" aria-label="Settings" style={{marginTop:5,padding:7,border:"1px solid #b98a38",borderRadius:10,background:"rgba(17,11,8,.97)",boxShadow:"0 12px 32px #000c",maxHeight:"min(70vh,430px)",overflowY:"auto"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontWeight:600,padding:"5px 8px"}}>Settings <button aria-label="Close settings" onClick={()=>setShowSettings(false)}>×</button></div>
+        {settings}
+      </div>}
       {notice && <div role="status" style={{ marginTop: 5, background: "#20150d", color: "#f3ca79", padding: 8, borderRadius: 7, fontSize: 12 }}>{notice}</div>}
     </nav>
   );

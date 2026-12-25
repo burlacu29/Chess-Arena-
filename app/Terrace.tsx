@@ -8,6 +8,7 @@ import {Contact} from "./FutureRoom";
 
 import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
+import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
 
 function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
  return <group>
@@ -801,7 +802,7 @@ function parquetGeometry(){
  return merged;
 }
 
-export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
+export default function Terrace({angle,wide,three=false}:{angle:number;wide:boolean;three?:boolean}){
  const deck=useLoader(T.TextureLoader,"/backgrounds/cedar.png");
  deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
  const garden=useLoader(T.TextureLoader,"/backgrounds/sakura-orbit.png");
@@ -813,8 +814,8 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
   {/* In normal play use the exact Futuristic lens, orbit radius and frame.
        Translate the camera and target together to account for the minute
        difference in the grid plane height. Leave the full terrace view intact. */}
-   <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:.95}
-     showTableRim={!wide} frameDrop={wide?0:roundTableFrameDrop}
+   <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:three?THREE_CAMERA_SCALE:.95}
+     showTableRim={!wide} frameDrop={wide?0:three?THREE_FRAME_DROP:roundTableFrameDrop}
      verticalShift={wide?0:.08*(zenCameraScale-1)}/>
   {/* The distant garden is a fixed world-space cylinder. We trace camera
       rays to its far boundary, so no panorama UV is animated by the orbit.

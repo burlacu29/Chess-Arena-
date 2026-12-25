@@ -12,6 +12,7 @@ const tau = Math.PI * 2;
 
 
 import BoardCamera from "./BoardCamera";
+import {THREE_CAMERA_SCALE,THREE_FRAME_DROP,THREE_FRAME_RADIUS} from "./ThreeBoardLayout";
 import {RoundTableBody} from "./RoundTableBody";
 import {classicBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 
@@ -306,7 +307,7 @@ function clipWindowPost(shader:THREE.WebGLProgramParametersWithUniforms){
    "if(.5+.5*windowClip.y/windowClip.w<windowSill) discard;\n#include <opaque_fragment>"
  );
 }
-function Skyline({angle,city,frame}:{angle:number;city:THREE.Texture;frame:React.RefObject<THREE.Group|null>}) {
+function Skyline({angle,city,frame,three=false}:{angle:number;city:THREE.Texture;frame:React.RefObject<THREE.Group|null>;three?:boolean}) {
   return <>
     <Panorama map={city} angle={angle} lowerFade glassSill={windowSill}/>
     <LightRing r={17.82} y={4} color={gold} width={.058}/>
@@ -344,7 +345,7 @@ function Skyline({angle,city,frame}:{angle:number;city:THREE.Texture;frame:React
               vec2 dx=vec2(dot(tangent,dFdx(direction))*angularScale,dFdx(v));
               vec2 dy=vec2(dot(tangent,dFdy(direction))*angularScale,dFdy(v));
               vec3 cityLight=textureGrad(skyline,vec2(.46+u,v),dx*1.25,dy*1.25).rgb;
-              float d=max(abs(pos.x),abs(pos.z))-4.76*1.1;
+              float d=${three?"max(abs(pos.z),max(abs(.8660254*pos.x+.5*pos.z),abs(.8660254*pos.x-.5*pos.z)))-"+(THREE_FRAME_RADIUS*classicBoardScale*Math.sqrt(3)/2).toFixed(4):"max(abs(pos.x),abs(pos.z))-4.76*1.1"};
               float rim=length(pos.xz)/tableRadius;
               float beam=pow(abs(cos(u*25.13+.47)),64.);
               float line=pow(abs(cos(u*25.13+.38)),700.);
@@ -367,30 +368,30 @@ function Skyline({angle,city,frame}:{angle:number;city:THREE.Texture;frame:React
     </RoundTableBody>
     {/* Adapts the thinner board profile to the common tabletop without
         moving or scaling the playing surface. */}
-    <RoundedBox args={[9.45*classicBoardScale,.335,9.45*classicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+    {!three&&<RoundedBox args={[9.45*classicBoardScale,.335,9.45*classicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
       <meshPhysicalMaterial color="#071323" roughness={.23} metalness={.48} clearcoat={.82}/>
-    </RoundedBox>
+    </RoundedBox>}
 
     <group scale={[classicBoardScale,1,classicBoardScale]}>
-      <group ref={frame}><Frame/></group>
-      <Mirror/>
+      <group ref={frame}>{!three&&<Frame/>}</group>
+      {!three&&<Mirror/>}
     </group>
   </>;
 }
 
-export default function FutureRoom({angle,children}:{angle:number;children:React.ReactNode}) {
+export default function FutureRoom({angle,children,three=false}:{angle:number;children:React.ReactNode;three?:boolean}) {
   const orbit=THREE.MathUtils.euclideanModulo(angle,tau);
   const city=usePanorama("/backgrounds/city360.png");
   const board=React.useRef<THREE.Group>(null);
   const frame=React.useRef<THREE.Group>(null);
   const boardProbe=useGlobeBoardReflection(board,frame);
   return <>
-    <BoardCamera angle={orbit} scale={.95} showTableRim frameDrop={roundTableFrameDrop}/>
+    <BoardCamera angle={orbit} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
     <pointLight position={[-9.5,-.6,-11.6]} color="#ffb571" intensity={10}/>
-    <Skyline angle={orbit} city={city} frame={frame}/><GlassEarth city={city} boardProbe={boardProbe}/><GlobeMirror/>
+    <Skyline angle={orbit} city={city} frame={frame} three={three}/><GlassEarth city={city} boardProbe={boardProbe}/><GlobeMirror/>
     <CityReflection.Provider value={city}><group ref={board} scale={[classicBoardScale,1,classicBoardScale]}>{children}</group></CityReflection.Provider>
   </>;
 }

@@ -5,6 +5,7 @@ import {RoundedBox} from "@react-three/drei";
 import * as T from "three";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import BoardCamera from "./BoardCamera";
+import {THREE_CAMERA_SCALE,THREE_FRAME_DROP,THREE_FRAME_RADIUS} from "./ThreeBoardLayout";
 import {RoundTableBody} from "./RoundTableBody";
 import {classicBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableTop} from "./RoundTable";
 import {usePanorama} from "./Panorama";
@@ -247,6 +248,28 @@ const surfaceFragment=`
    #include <colorspace_fragment>
  }`;
 
+// In the three-way variant the table reflects a hexagonal solid rather
+// than the former square frame. Clip rays against its three pairs of
+// vertical faces and its top/bottom planes using a convex-prism slab test.
+const hexApothem=(THREE_FRAME_RADIUS*classicBoardScale*Math.sqrt(3)/2).toFixed(5);
+const threeSurfaceFragment=surfaceFragment
+ .replace(/float darkEdge=1.-smoothstep\([^;]+;/,
+   `float darkEdge=1.-smoothstep(${hexApothem},${(Number(hexApothem)+.495).toFixed(5)},max(abs(world.z),max(abs(.8660254*world.x+.5*world.z),abs(.8660254*world.x-.5*world.z))));`)
+ .replace(/vec3 face0=\(vec3[\s\S]*?float leave=min\(min\(highs.x,highs.y\),highs.z\);/, `
+     float ty0=(-.997-world.y)/direction.y;
+     float ty1=(.062-world.y)/direction.y;
+     float enter=min(ty0,ty1),leave=max(ty0,ty1);
+     for(int k=0;k<3;k++){
+       vec2 axis=k==0?vec2(0.,1.):k==1?vec2(.8660254,.5):vec2(.8660254,-.5);
+       float origin=dot(world.xz,axis),speed=dot(r.xz,axis);
+       if(abs(speed)<.00001){if(abs(origin)>${hexApothem})leave=-1.;}
+       else{
+         float lo=(-${hexApothem}-origin)/speed,hi=(${hexApothem}-origin)/speed;
+         enter=max(enter,min(lo,hi));leave=min(leave,max(lo,hi));
+       }
+     }
+ `);
+
 export function CosmicSquare({light}:{light:boolean}){
  const planet=useContext(CosmicReflection);
  const uniforms=useMemo(()=>({planet:{value:planet},tint:{value:new T.Color(light?"#b2bdcc":obsidian)},
@@ -329,7 +352,7 @@ function CosmicPieceMirror(){
  return <primitive object={mirror}/>;
 }
 
-function CrystalTable({planet}:{planet:T.Texture}){
+function CrystalTable({planet,three=false}:{planet:T.Texture;three?:boolean}){
  const map=useLoader(T.TextureLoader,earthMap);
  map.colorSpace=T.SRGBColorSpace;
  const glassRim=useMemo(()=>polishedTrim("#5b82af",planet,2.34,true),[planet]);
@@ -350,7 +373,7 @@ function CrystalTable({planet}:{planet:T.Texture}){
    slab={<primitive object={glassRim} attach="material"/>}
    support={<primitive object={foot} attach="material"/>}
    foot={<meshPhysicalMaterial color="#182a40" roughness={.25} metalness={.56} clearcoat={.8}/>}
-   surface={<shaderMaterial uniforms={uniforms} vertexShader={surfaceVertex} fragmentShader={surfaceFragment}/>}
+   surface={<shaderMaterial uniforms={uniforms} vertexShader={surfaceVertex} fragmentShader={three?threeSurfaceFragment:surfaceFragment}/>}
   >
    {[[-1.010,7.56,.024],[-1.074,7.626,.013],[-1.435,7.571,.020]].map(([y,r,w])=>
     <mesh key={y} position={[0,y,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
@@ -358,9 +381,9 @@ function CrystalTable({planet}:{planet:T.Texture}){
       <primitive object={brightRim} attach="material"/>
     </mesh>)}
   </RoundTableBody>
-  <RoundedBox args={[9.45*classicBoardScale,.335,9.45*classicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
+  {!three&&<RoundedBox args={[9.45*classicBoardScale,.335,9.45*classicBoardScale]} position={[0,-.8325,0]} radius={.047} smoothness={3} raycast={()=>{}}>
     <meshPhysicalMaterial color="#080f1c" roughness={.20} metalness={.52} clearcoat={.87}/>
-  </RoundedBox>
+  </RoundedBox>}
  </>;
 }
 
@@ -401,16 +424,16 @@ function EarthGlobe(){
  </group>;
 }
 
-export default function CosmicRoom({angle,children}:{angle:number;children:React.ReactNode}){
+export default function CosmicRoom({angle,children,three=false}:{angle:number;children:React.ReactNode;three?:boolean}){
  const planet=usePanorama(horizon);
  return <CosmicReflection.Provider value={planet}>
-  <BoardCamera angle={angle} scale={.95} showTableRim frameDrop={roundTableFrameDrop}/>
+  <BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
   <hemisphereLight args={["#d2e8ff","#3d5675",1.33]}/>
   <directionalLight position={[-6,8,4]} color="#c6e4ff" intensity={2.1}/>
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>
   <CosmicBackdrop angle={angle} planet={planet}/>
-  <CrystalTable planet={planet}/>
+  <CrystalTable planet={planet} three={three}/>
   <EarthGlobe/>
-  <group scale={[classicBoardScale,1,classicBoardScale]}><CosmicFrame planet={planet}/><CosmicPieceMirror/>{children}</group>
+  <group scale={[classicBoardScale,1,classicBoardScale]}>{!three&&<><CosmicFrame planet={planet}/><CosmicPieceMirror/></>}{children}</group>
  </CosmicReflection.Provider>;
 }

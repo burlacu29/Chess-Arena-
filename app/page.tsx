@@ -5,7 +5,9 @@ import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
 import YinYangRoom, {YinSquare} from "./YinYangRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
-import MatchMenu, { useMatch } from "./MatchMenu";
+import MatchMenu, { useMatch, GameModeSettings, type GameMode } from "./MatchMenu";
+import { ThreeChess, type ThreeCell } from "./ThreeChess";
+import { threeCells, hexVertex, THREE_BOARD_RADIUS, THREE_FRAME_RADIUS, THREE_CAMERA_SCALE, THREE_FRAME_DROP, pointInCell, type PointXZ } from "./ThreeBoardLayout";
 import ChessArenaMenu from "./ChessArenaMenu";
 
 import ClassicStudy, {classicHearth} from "./ClassicStudy";
@@ -113,7 +115,7 @@ function geometryWithSculptedEdges(source:THREE.BufferGeometry){
   return geometry;
 }
 
-function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, yin = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; yin?:boolean; nonPawn?:boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, yin = false, nonPawn = false, third = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; yin?:boolean; nonPawn?:boolean; third?:boolean }) {
   const pawn=url.includes("_pawn_");
   const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
@@ -126,6 +128,34 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         object.material = Array.isArray(object.material)
           ? object.material.map((m) => m.clone())
           : object.material.clone();
+        if(third){
+          // The third army is distinct green jade, or pewter in the
+          // intentionally monochrome Yin & Yang room. It uses the same
+          // sculpted model and room lighting, not a reskinned pawn.
+          object.material = new THREE.MeshPhysicalMaterial({
+            color:yin?"#777777":crystal?"#237a54":cosmic?"#307a57":zen?"#356a40":"#3f6749",
+            roughness:pawn?.22:.11,metalness:pawn?.20:.37,clearcoat:pawn?.58:1,clearcoatRoughness:.065,
+          });
+          object.castShadow=true;object.receiveShadow=true;
+          const panorama=crystal?city:cosmic?planet:zen?gardenMaps?.[0]:null;
+          const mat=object.material as THREE.MeshPhysicalMaterial;
+          mat.customProgramCacheKey=()=> "third-"+(yin?"pewter":crystal?"city-jade":cosmic?"cosmic-jade":zen?"garden-jade":"hearth-jade")+(pawn?"-pawn":"-rank");
+          mat.onBeforeCompile=shader=>{
+            if(panorama)shader.uniforms.thirdPanorama={value:panorama};
+            shader.fragmentShader=(panorama?"uniform sampler2D thirdPanorama;\n":"")+shader.fragmentShader.replace("#include <opaque_fragment>",`
+              vec3 eThird=normalize(vViewPosition), nThird=normalize(normal);
+              vec3 rThird=inverseTransformDirection(reflect(-eThird,nThird),viewMatrix);
+              float rimThird=pow(1.-clamp(dot(nThird,eThird),0.,1.),2.);
+              ${panorama?`
+                vec3 reflectedRoom=texture2D(thirdPanorama,vec2(fract(.49+atan(rThird.x,-rThird.z)/6.2831853),clamp(.50+.49*rThird.y,.005,.995))).rgb;
+                outgoingLight+=reflectedRoom*vec3(.11,.29,.15)*(.23+.64*rimThird);
+              `:""}
+              outgoingLight+=${yin?"vec3(.42)":"vec3(.19,.62,.31)"}*rimThird*${pawn?".19":".40"};
+              #include <opaque_fragment>
+            `);
+          };
+          return;
+        }
         if (classic) {
             object.material = new THREE.MeshPhysicalMaterial({
               color: url.includes("light") ? (pawn?"#b48046":"#caa46d") : "#100b08", roughness: pawn?.17:.048, clearcoat: pawn?.60:1, clearcoatRoughness:pawn?.12:.025, metalness:.23
@@ -235,7 +265,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     const scale = 0.85 / Math.max(size.x, size.z, 0.001);
     copy.position.set(-center.x, -bounds.min.y, -center.z);
     const holder = new THREE.Group();
-    if (crystal || zen || cosmic) {
+    if (!third && (crystal || zen || cosmic)) {
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           if(cosmic && planet){
@@ -379,7 +409,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     // Geometry-derived highlights. Every non-pawn uses its own real bevels,
     // crown points, recesses, curved mouldings and silhouette. There are no
     // predetermined x/y stripe masks or flat colour panels on the pieces.
-    if (!pawn) {
+    if (!pawn && !third) {
       const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_"), rook=url.includes("_rook_");
       const classicProfile=classic&&(horse||rook);
       const tone=yin ? (black?"vec3(.31)":"vec3(.45)") : crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
@@ -497,16 +527,16 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, yin, planet, gardenMaps, nonPawn, city]);
+  }, [scene, classic, crystal, zen, cosmic, yin, planet, gardenMaps, nonPawn, city, third]);
   return <primitive object={model} />;
 }
 
-function Piece({ type, color, x, z, styleMode = 'classic' }: {
+function Piece({ type, color, x, z, styleMode = 'classic', sizeMultiplier=1, sectorYaw=0 }: {
   type: string;
   color: string;
   x: number;
   z: number;
- styleMode?: string;
+ styleMode?: string;sizeMultiplier?:number;sectorYaw?:number;
 }) {
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
@@ -527,14 +557,14 @@ function Piece({ type, color, x, z, styleMode = 'classic' }: {
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
   const filename = String(number).padStart(2, "0") + base.slice(2);
   const url = "/models/chess/" + filename + "_" +
-    (color === "w" ? "light" : "dark") + ".glb";
+    (color === "b" ? "dark" : "light") + ".glb";
 
   return (
-    <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
-      scale={pieceScale} userData={{chessPiece:true}}>
+    <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw+sectorYaw, 0]}
+      scale={pieceScale.map(v=>v*sizeMultiplier) as [number,number,number]} userData={{chessPiece:true}}>
       {(futuristic || cosmic || yin) && <Contact radius={.63} neutral={yin}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} nonPawn={type !== "p"} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} nonPawn={type !== "p"} third={color==="g"} />
       </Suspense>
     </group>
   );
@@ -631,7 +661,7 @@ function ZenSquare({light}:{light:boolean}){
     onBeforeCompile={shader=>reflectGarden(shader,maps,false,light)}/>;
 }
 
-function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;wide:boolean}) {
+function ZenTable({children,angle,wide,three=false}:{children:React.ReactNode;angle:number;wide:boolean;three?:boolean}) {
   const source = useLoader(THREE.TextureLoader, "/backgrounds/royal-zen-sakura.png");
   const wood = useMemo(()=>{
     const texture=source.clone();
@@ -643,7 +673,7 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
   },[source]);
   React.useEffect(()=>()=>wood.dispose(),[wood]);
   return <group>
-    <Terrace angle={angle} wide={wide}/>
+    <Terrace angle={angle} wide={wide} three={three}/>
     {/* The camera orbits this stationary table. */}
     <group>
     <group scale={[standardBoardScale/zenCameraScale,1,standardBoardScale/zenCameraScale]}><LowTableBase/>
@@ -844,18 +874,81 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
   );
 }
 
-function Board({ angle=0, wide=false, game, selected, play, styleMode = "classic", orientation = "w" }: {
+function ThreeSquareFinish({styleMode,light}:{styleMode:string;light:boolean}){
+ return styleMode==="yin"?<YinSquare light={light}/>:styleMode==="cosmic"?<CosmicSquare light={light}/>:styleMode==="zen"?<ZenSquare light={light}/>:styleMode==="futuristic"?<GlassFinish light={light}/>:<meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>;
+}
+function ThreeBoardSurface({game,selected,play,styleMode}:{game:ThreeChess;selected:ThreeCell|null;play:(cell:ThreeCell)=>void;styleMode:string}){
+ const ref=React.useRef<THREE.Group>(null);
+ const data=useMemo(()=>{
+   const shape=(poly:PointXZ[])=>{const s=new THREE.Shape();poly.forEach((v,i)=>i?s.lineTo(v.x,-v.z):s.moveTo(v.x,-v.z));s.closePath();return s;};
+   const records=threeCells().map(d=>{
+     const inset=d.polygon.map(p=>({x:d.center.x+(p.x-d.center.x)*.986,z:d.center.z+(p.z-d.center.z)*.986}));
+     const geom=new THREE.ShapeGeometry(shape(inset));geom.rotateX(-Math.PI/2);
+     return {...d,geom};
+   });
+   const depth=styleMode==="zen"?.65:1.06;
+   const body=new THREE.ExtrudeGeometry(shape(Array.from({length:6},(_,i)=>hexVertex(i,THREE_FRAME_RADIUS-.045))),{
+     depth:depth-.09,bevelEnabled:true,bevelSegments:2,bevelThickness:.045,bevelSize:.045,curveSegments:1
+   });body.rotateX(-Math.PI/2);body.translate(0,.067-depth+.045,0);
+   const tex=(label:string,color:string)=>{
+     const canvas=document.createElement("canvas");canvas.width=768;canvas.height=96;
+     const c=canvas.getContext("2d")!;c.clearRect(0,0,768,96);c.textAlign="center";c.textBaseline="middle";
+     c.fillStyle=color;c.font="bold 44px Georgia";c.fillText(label,384,48);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;return t;
+   };
+   const labels=[tex("WHITE · 0","#fff1d2"),tex("BLACK · 1","#b5bfd0"),tex(styleMode==="yin"?"PEWTER · 2":"GREEN · 2",styleMode==="yin"?"#c5c5c5":"#a6e0a1")];
+   return {records,body,labels};
+ },[styleMode]);
+ React.useEffect(()=>()=>{data.records.forEach(d=>d.geom.dispose());data.body.dispose();data.labels.forEach(t=>t.dispose());},[data]);
+ const base=styleMode==="futuristic"?"#071627":styleMode==="cosmic"?"#080e20":styleMode==="yin"?"#171717":styleMode==="classic"?"#382015":"#130e0c";
+ const trim=styleMode==="futuristic"?"#3bd9ff":styleMode==="cosmic"?"#8bbcff":styleMode==="yin"?"#bababa":"#d6a64a";
+ const legal=new Set(selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]);
+ return <group name="Three-player chess board" ref={ref} onClick={e=>{
+   e.stopPropagation();if(!ref.current)return;
+   let direct:ThreeCell|null=null;for(let o:THREE.Object3D|null=e.object;o&&o!==ref.current;o=o.parent){if(o.userData.threeCell){direct=o.userData.threeCell;break;}}
+   ref.current.updateWorldMatrix(true,false);const ray=e.ray.clone().applyMatrix4(ref.current.matrixWorld.clone().invert());
+   const point=ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.08),new THREE.Vector3());
+   const plane=point?data.records.find(d=>pointInCell(point,d.polygon))?.cell:null;
+   const chosen=selected&&plane&&legal.has(plane)&&(!direct||game.get(direct)?.color!==game.turn())?plane:direct??plane;
+   if(chosen)play(chosen);
+ }}>
+   <mesh geometry={data.body} raycast={()=>null}><meshPhysicalMaterial color={base} roughness={.22} metalness={.33} clearcoat={.85}/></mesh>
+   {[THREE_FRAME_RADIUS-.10,THREE_BOARD_RADIUS+.055].map(r=>Array.from({length:6},(_,i)=>{
+     const a=hexVertex(i,r),b=hexVertex(i+1,r),length=Math.hypot(b.x-a.x,b.z-a.z);
+     return <mesh key={r+"-"+i} position={[(a.x+b.x)/2,.072,(a.z+b.z)/2]} rotation={[0,Math.atan2(a.z-b.z,b.x-a.x),0]} raycast={()=>null}>
+       <boxGeometry args={[length,.018,r>THREE_BOARD_RADIUS+.1?.034:.024]}/><meshPhysicalMaterial color={trim} emissive={trim} emissiveIntensity={styleMode==="futuristic"?.35:.06} metalness={.56} roughness={.18}/>
+     </mesh>;
+   }))}
+   {data.labels.map((map,i)=><group key={i} rotation={[0,i*2*Math.PI/3,0]}>
+      <mesh position={[0,.087,THREE_BOARD_RADIUS*Math.sqrt(3)/2+.155]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+       <planeGeometry args={[2.8,.22]}/><meshBasicMaterial map={map} transparent depthWrite={false} toneMapped={false}/>
+      </mesh>
+   </group>)}
+   {data.records.map(d=>{
+     const p=game.get(d.cell);
+     return <group key={d.cell} userData={{threeCell:d.cell}}>
+       <mesh geometry={d.geom} position={[0,.08,0]}><ThreeSquareFinish light={d.light} styleMode={styleMode}/></mesh>
+       {(selected===d.cell||legal.has(d.cell))&&<mesh geometry={d.geom} position={[0,.091,0]} raycast={()=>null}>
+        <meshBasicMaterial color="#6960cf" opacity={selected===d.cell?.30:.20} transparent depthWrite={false} toneMapped={false}/>
+       </mesh>}
+       {p&&<Piece type={p.type} color={p.color} x={d.center.x} z={d.center.z} styleMode={styleMode} sizeMultiplier={.62} sectorYaw={d.sector*2*Math.PI/3}/>}
+     </group>;
+   })}
+ </group>;
+}
+
+function Board({ angle=0, wide=false, game, selected, play, styleMode = "classic", orientation = "w",threeGame,threeSelected,playThree }: {
 wide?: boolean; angle?: number; game: Chess; selected: Square | null;
 play: (square: Square) => void;
  orientation?: "w" | "b";
-styleMode?: string;
+styleMode?: string;threeGame?:ThreeChess;threeSelected?:ThreeCell|null;playThree?:(cell:ThreeCell)=>void;
 }) {
 
 
 const gridRef=React.useRef<THREE.Group>(null);
 const size=useThree(state=>state.size);
 const squares = [];
-for (let rank = 0; rank < 8; rank++) {
+const three=!!threeGame;
+if(!three)for (let rank = 0; rank < 8; rank++) {
 for (let file = 0; file < 8; file++) {
         const square = `${"abcdefgh"[file]}${8-rank}` as Square;
         const piece = game.get(square);
@@ -887,7 +980,7 @@ styleMode={styleMode}
 );
 }
 }
- const grid=<group ref={gridRef} name="Chess board input grid" onClick={e=>{
+ const grid=threeGame&&playThree?<ThreeBoardSurface game={threeGame} selected={threeSelected??null} play={playThree} styleMode={styleMode}/>:<group ref={gridRef} name="Chess board input grid" onClick={e=>{
     e.stopPropagation();
     if(!gridRef.current)return;
     const square=pickBoardSquare({grid:gridRef.current,camera:e.camera,pointer:e.pointer,ray:e.ray,direct:e.object,size,game,selected,orientation,touch:("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch")||size.width<760});
@@ -938,17 +1031,17 @@ styleMode={styleMode}
       
       {styleMode === "zen" || styleMode === "classic" ? (
         <group scale={styleMode==="classic"?1/1.12:.79}>
-          {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
-            <group scale={[classicBoardScale/zenCameraScale,1,classicBoardScale/zenCameraScale]}><ZenFrame/>{grid}</group>
+          {styleMode === "zen" ? <ZenTable angle={angle} wide={wide} three={three}>
+            <group scale={[classicBoardScale/zenCameraScale,1,classicBoardScale/zenCameraScale]}>{!three&&<ZenFrame/>}{grid}</group>
           </ZenTable> : <>
-            <ClassicStudy/>
-            <group scale={[classicBoardScale,1,classicBoardScale]}><ZenFrame classic/><ClassicReflections/>{grid}</group>
+            <ClassicStudy three={three}/>
+            <group scale={[classicBoardScale,1,classicBoardScale]}>{!three&&<><ZenFrame classic/><ClassicReflections/></>}{grid}</group>
           </>}
         </group>
       ) : grid}
 {/* Keep Royal Classic camera elevation, lens and framing fixed throughout the 360-degree orbit. */}
-{styleMode==="classic" && <BoardCamera angle={angle} scale={.95} showTableRim
-  frameDrop={roundTableFrameDrop}/>}
+{styleMode==="classic" && <BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim
+  frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>}
 </>
 );
 }
@@ -1006,17 +1099,29 @@ const {game, selected, play, reset} = match;
  type ColorChoice = "w" | "b" | "random";
  const [perspective, setPerspective] = useState<{choice: ColorChoice; side: "w" | "b"; serial: number}>({choice:"w",side:"w",serial:match.serial});
  function chooseColor(choice: ColorChoice) {
-   setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    const side = choice === "random" ? (Math.random() < 0.5 ? "w" : "b") : choice;
+   if(match.mode==="ai"&&!match.startMode("ai",side,false,choice==="random"))return;
+   setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    setPerspective({choice,side,serial:match.serial});
+ }
+ function chooseMode(mode:GameMode){
+   if(match.startMode(mode,perspective.side,false,perspective.choice==="random")){
+     setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
+   }
  }
  React.useEffect(() => {
    const side = Math.random() < 0.5 ? "w" : "b";
-   setPerspective(previous => previous.serial === match.serial ? previous : {
-     ...previous, serial:match.serial,
-     side: previous.choice === "random" && !match.watch ? side : previous.side
+   setPerspective(previous => {
+     if(match.mode==="ai")return {...previous,side:match.humanSide,serial:match.serial};
+     return previous.serial === match.serial ? previous : {
+       ...previous, serial:match.serial,
+       side: previous.choice === "random" && !match.watch ? side : previous.side
+     };
    });
- }, [match.serial, match.watch]);
+ }, [match.serial, match.watch, match.mode, match.humanSide]);
+ const three=match.mode==="three";
+ const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,playThree:match.playThree}:{};
+ const boardSide=match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
@@ -1073,9 +1178,9 @@ fontFamily: "Arial, sans-serif"
     border: style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
-<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
+<div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} modeLabel={match.mode==="ai"?"AI match":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1135,21 +1240,21 @@ fontFamily: "Arial, sans-serif"
       </div>}
       {style === "yin" ? (
         <Canvas key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
-          <Suspense fallback={null}><YinYangRoom angle={angle}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={perspective.side}/></YinYangRoom></Suspense>
+          <Suspense fallback={null}><YinYangRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={boardSide} {...threeProps}/></YinYangRoom></Suspense>
         </Canvas>
       ) : style === "cosmic" ? (
         <Canvas key="royal-cosmic" dpr={[1,1.5]} frameloop="demand" onCreated={({gl})=>{gl.transmissionResolutionScale=.65;}} camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}>
-            <CosmicRoom angle={angle}>
-              <Board game={game} selected={selected} play={play} styleMode="cosmic" orientation={perspective.side}/>
+            <CosmicRoom angle={angle} three={three}>
+              <Board game={game} selected={selected} play={play} styleMode="cosmic" orientation={boardSide} {...threeProps}/>
             </CosmicRoom>
           </Suspense>
         </Canvas>
       ) : style === "futuristic" ? (
         <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}>
-            <FutureRoom angle={angle}>
-              <Board game={game} selected={selected} play={play} styleMode="futuristic" orientation={perspective.side}/>
+            <FutureRoom angle={angle} three={three}>
+              <Board game={game} selected={selected} play={play} styleMode="futuristic" orientation={boardSide} {...threeProps}/>
             </FutureRoom>
           </Suspense>
         </Canvas>
@@ -1160,8 +1265,8 @@ fontFamily: "Arial, sans-serif"
  
  <group scale={1.12}>
    {style==="zen" ? <ZenGarden>
-     <Board wide={wideZen} angle={angle} game={game} selected={selected} play={play} styleMode="zen" orientation={perspective.side}/>
-   </ZenGarden> : <Board angle={angle} game={game} selected={selected} play={play} styleMode={style} orientation={perspective.side}/>}
+     <Board wide={wideZen} angle={angle} game={game} selected={selected} play={play} styleMode="zen" orientation={boardSide} {...threeProps}/>
+   </ZenGarden> : <Board angle={angle} game={game} selected={selected} play={play} styleMode={style} orientation={boardSide} {...threeProps}/>}
  </group>
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
@@ -1177,7 +1282,7 @@ fontFamily: "Arial, sans-serif"
     <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
   </div>
 
-  <section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+  {!three?<section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
       <strong style={{font:"600 12px Arial,sans-serif",letterSpacing:1.2,textTransform:"uppercase",color:"#dcaf65"}}>{match.watch ? "Board perspective" : "Choose your color"}</strong>
       <span role="status" style={{fontSize:13}}>{perspective.side==="w"?"White":"Black"} side facing you{perspective.choice==="random"?" · Random":""}</span>
@@ -1190,9 +1295,19 @@ fontFamily: "Arial, sans-serif"
         </button>
       )}
     </div>
-    <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
+    <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":match.mode==="ai"?"You play the chosen side; the AI automatically plays the other.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
+  </section>:<section aria-label="Three-player perspective" style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+    <strong>Three-player board perspective</strong>
+    <div role="group" aria-label="Three-player side" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
+      {["White","Black",style==="yin"?"Pewter":"Green"].map((label,i)=><button type="button" key={i} onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(i*2*Math.PI/3);}}>{label}</button>)}
+    </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
+  </section>}
+  <section id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Play against AI":three?"Three players":"Two players"}</summary>
+      <GameModeSettings m={match} onMode={chooseMode}/>
+    </details>
   </section>
-  <MatchMenu key={match.serial} m={match} />
+  <MatchMenu key={match.serial} m={match} onMode={chooseMode}/>
 
   <section id="play-for-money" style={panel}>
     <h2>♟ Play for Money</h2>
