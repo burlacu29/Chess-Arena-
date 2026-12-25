@@ -353,7 +353,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           });
           const dark=url.includes("_dark");
           if (zen && gardenMaps) {
-            obj.material.customProgramCacheKey=()=>"zen-piece-"+(dark?"ink":"ivory")+(pawn?"-pawn":"-rank");
+            obj.material.customProgramCacheKey=()=>"zen-piece-v5-"+(dark?"ink":"ivory")+(pawn?"-pawn":"-rank");
             obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>reflectGarden(shader,gardenMaps,true,!dark,pawn);
             return;
           }
@@ -451,7 +451,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 outgoingLight+=${edge}*sideWeight*amberSide*(edgeCore*${classicProfile?".16":yin?".56":black?".35":".34"}+bevelLight*upperKey*${classicProfile?".12":black?".25":".36"});
                 outgoingLight+=${cool}*rightKey*creasePiece*amberSide*${black?".27":".22"};
                 ${zen?`
-                  vec3 toZenLamp=vec3(7.344,.97328,-9.556)-zenRankWorld;
+                  vec3 toZenLamp=vec3(7.344,2.16776,-9.556)-zenRankWorld;
                   float zenLampFalloff=1./(1.+.012*dot(toZenLamp,toZenLamp));
                   float warmLamp=pow(max(0.,dot(worldRayPiece,normalize(toZenLamp))),28.);
                   outgoingLight+=vec3(1.,.61,.14)*warmLamp*zenLampFalloff*(.42+.58*creasePiece)*${black?"1.22":".80"};
@@ -468,11 +468,20 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
                 float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
                 outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${classicProfile?(black?".28":".18"):yin?(black?".72":".52"):black?".58":".38"};
+                ${zen&&!black?`
+                  // Only the downward-reflecting left bevels see the ink-brown
+                  // terrace. Ivory faces and the opposite edge remain bright.
+                  float floorRay=smoothstep(.08,.72,-worldRayPiece.y);
+                  float oneSide=smoothstep(.10,.67,-nPiece.x);
+                  float ivoryEdge=max(creasePiece*.85,silhouettePiece);
+                  float floorBand=clamp(floorRay*oneSide*ivoryEdge*.54,0.,.48);
+                  outgoingLight=mix(outgoingLight,vec3(.135,.076,.039),floorBand);
+                `:""}
               }
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-v4-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-edge-v5-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
@@ -591,11 +600,15 @@ function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THRE
     float glossZen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
     outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?(pawn?"(.17+.16*glossZen)":"(.49+glossZen)"):"(.34+.4*glossZen)"};
     // Fixed world-space reflection of the warm lantern at the right corner.
-    vec3 lantern=vec3(8.3*.8848,(-3.2+4.3)*.8848,-10.8*.8848);
+    vec3 lantern=vec3(8.3*.8848,(-3.2+5.65)*.8848,-10.8*.8848);
     vec3 toLantern=lantern-zenWorld;
     float lampFalloff=1./(1.+.012*dot(toLantern,toLantern));
     float lampSpec=pow(max(0.,dot(zenRay,normalize(toLantern))),${pawn?"22.":piece?"34.":"17."});
     outgoingLight+=vec3(1.,.62,.16)*lampSpec*lampFalloff*${pawn?".14":piece?".84":".42"};
+    ${piece&&light&&pawn?`
+      float pawnFloorRim=smoothstep(.15,.80,-zenRay.y)*smoothstep(.25,.78,-normal.x)*glossZen;
+      outgoingLight=mix(outgoingLight,vec3(.135,.076,.039),pawnFloorRim*.20);
+    `:""}
     #include <opaque_fragment>
   `);
 }
@@ -625,7 +638,7 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
     <group>
     <group scale={[standardBoardScale/zenCameraScale,1,standardBoardScale/zenCameraScale]}><LowTableBase/>
     <RoundedBox args={[11.65,.46,11.65]} radius={.21} position={[0,-.813,0]}>
-    <meshPhysicalMaterial map={wood} color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}
+    <meshPhysicalMaterial map={wood} color="#59321c" roughness={.19} clearcoat={.83} clearcoatRoughness={.08} envMapIntensity={.23}
       onBeforeCompile={shader=>{
         // Keep the original slab grain and highlights, tint only its luminance.
         shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
@@ -633,6 +646,17 @@ function ZenTable({children,angle,wide}:{children:React.ReactNode;angle:number;w
           float grain=dot(slab,vec3(.34,.52,.14));
           diffuseColor.rgb*=.41+2.35*grain;
         `);
+        shader.fragmentShader="varying vec3 zenSlabWorld;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+          vec3 n=normalize(normal),eye=normalize(vViewPosition);
+          vec3 reflected=inverseTransformDirection(reflect(-eye,n),viewMatrix);
+          vec3 toLamp=vec3(7.344,2.16776,-9.556)-zenSlabWorld;
+          float falloff=1./(1.+.008*dot(toLamp,toLamp));
+          float gloss=pow(max(0.,dot(reflected,normalize(toLamp))),30.);
+          float sky=pow(max(0.,dot(reflected,normalize(vec3(-.2,.9,.42)))),28.);
+          outgoingLight+=vec3(.53,.27,.078)*falloff*gloss+vec3(.17,.11,.061)*sky;
+          #include <opaque_fragment>
+        `);
+        shader.vertexShader="varying vec3 zenSlabWorld;\n"+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nzenSlabWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
         shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
           #include <uv_vertex>
           float t = (position.z / 11.65 + .5);
