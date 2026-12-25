@@ -11,23 +11,32 @@ import BoardCamera from "./BoardCamera";
 
 function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
  return <group>
-  {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color="#53220d"/></mesh>}
+  {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color={feature?"#3f210f":"#53220d"} roughness={.73}/></mesh>}
   <Contact radius={feature?2.45:1.5}/>
   <group position={[0,post,0]} scale={feature?[1.14,1.08,1.14]:1}>
    {[.12,.33,1.53,1.81].map((y,i)=><mesh key={y} position={[0,y,0]}>
-    <boxGeometry args={i===0||i===3?[1.32,.16,1.32]:[1.13,.075,1.13]}/><meshStandardMaterial color="#49200a"/></mesh>)}
+    <boxGeometry args={i===0||i===3?[1.32,.16,1.32]:[1.13,.075,1.13]}/><meshStandardMaterial color={feature?"#342014":"#49200a"} roughness={.65}/></mesh>)}
    <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color={feature?"#ffdb83":"#ffe7ab"} toneMapped={false}/></mesh>
    {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
-    {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color="#56220c"/></mesh>)}
+    {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color={feature?"#361a10":"#56220c"} roughness={.58}/></mesh>)}
    </group>)}
-   <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/><meshStandardMaterial color="#55240f" metalness={.48}/></mesh>
+   <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/><meshStandardMaterial color={feature?"#392318":"#55240f"} metalness={.40} roughness={.55}/></mesh>
    <mesh position={[0,2.4,0]}><sphereGeometry args={[.115,12,10]}/><meshStandardMaterial color="#b5762b"/></mesh>
    {feature && <>
+    {/* Turned casing with deeply shaded panel borders. */}
+    {[0,1,2,3].map(n=><group key={"shade"+n} rotation={[0,n*Math.PI/2,0]}>
+      <mesh position={[0,1.0,.481]} raycast={()=>null}>
+       <planeGeometry args={[.93,1.60]}/>
+       <shaderMaterial transparent depthWrite={false}
+         vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+         fragmentShader={`varying vec2 v;void main(){float edge=min(min(v.x,1.-v.x),min(v.y,1.-v.y));float shadow=.73*(1.-smoothstep(.0,.18,edge));gl_FragColor=vec4(.072,.030,.009,shadow);}`}/>
+      </mesh>
+    </group>)}
     {[-1,1].map(s=><React.Fragment key={s}>
-     <RoundedBox position={[s*.56,1,.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#673912" roughness={.31} clearcoat={.38}/></RoundedBox>
-     <RoundedBox position={[s*.56,1,-.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#673912" roughness={.31} clearcoat={.38}/></RoundedBox>
+     <RoundedBox position={[s*.56,1,.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#3e2415" roughness={.48} clearcoat={.21}/></RoundedBox>
+     <RoundedBox position={[s*.56,1,-.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#3e2415" roughness={.48} clearcoat={.21}/></RoundedBox>
     </React.Fragment>)}
-    <RoundedBox args={[1.44,.14,1.44]} position={[0,.18,0]} radius={.045}><meshPhysicalMaterial color="#805022" roughness={.31} clearcoat={.45}/></RoundedBox>
+    <RoundedBox args={[1.44,.14,1.44]} position={[0,.18,0]} radius={.045}><meshPhysicalMaterial color="#52331b" roughness={.43} clearcoat={.24}/></RoundedBox>
    </>}
    <pointLight position={[0,1,0]} color={feature?"#ffc04c":"#ff9e38"} intensity={feature?44:30} distance={feature?17:7}/>
    <sprite position={[0,1,0]} scale={[3.4,3.4,1]}>
@@ -47,22 +56,22 @@ function Chair(){
  },[photo]);
  React.useEffect(()=>()=>cloth.dispose(),[cloth]);
  const timber=(x:number,y:number,z:number,w:number,h:number,d:number,key:string)=>
-  <RoundedBox key={key} position={[x,y,z]} args={[w,h,d]} radius={.052} smoothness={2}>
+  <RoundedBox key={key} position={[x,y,z]} args={[w,h,d]} radius={.07} smoothness={2}>
    <meshPhysicalMaterial color="#59321c" roughness={.36} clearcoat={.38} clearcoatRoughness={.28} envMapIntensity={.13}/>
   </RoundedBox>;
  return <group>
   <Contact radius={2.75}/>
-  {timber(0,1,0,3.3,.28,2.94,"seat")}
+  {timber(0,1,0,3.3,.36,2.94,"seat")}
   {[-1,1].map(s=><group key={s}>
-   {timber(s*1.52,1,1.29,.21,2,.22,"front")}
-   {timber(s*1.52,1.91,-1.3,.23,3.82,.22,"back")}
-   {timber(s*1.52,2,0,.32,.17,3.19,"arm")}
+   {timber(s*1.52,1,1.29,.29,2,.30,"front")}
+   {timber(s*1.52,1.91,-1.3,.31,3.82,.30,"back")}
+   {timber(s*1.52,2,0,.43,.25,3.19,"arm")}
   </group>)}
-  {timber(0,3.67,-1.31,3.24,.39,.26,"rail")}
-  {Array.from({length:9},(_,i)=>timber((i-4)*.303,2.28,-1.28,.13,2.41,.13,"s"+i))}
-  <RoundedBox position={[0,1.3,.07]} args={[2.89,.38,2.62]} radius={.17}><meshStandardMaterial color="#deb886"/></RoundedBox>
-  <RoundedBox position={[0,2.35,-.76]} rotation={[-.22,0,-.075]} args={[2.42,1.88,.5]} radius={.245}>
-   <meshStandardMaterial map={cloth} roughness={.91}/>
+  {timber(0,3.67,-1.31,3.24,.49,.35,"rail")}
+  {Array.from({length:9},(_,i)=>timber((i-4)*.303,2.28,-1.28,.18,2.41,.18,"s"+i))}
+  <RoundedBox position={[0,1.43,.07]} args={[2.89,.65,2.62]} radius={.31} smoothness={5}><meshPhysicalMaterial color="#d5b38a" roughness={.90} sheen={.28} sheenColor="#fff2d6" sheenRoughness={.76}/></RoundedBox>
+  <RoundedBox position={[0,2.41,-.59]} rotation={[-.22,0,-.075]} args={[2.48,1.96,.89]} radius={.40} smoothness={5}>
+   <meshPhysicalMaterial map={cloth} roughness={.91} sheen={.24} sheenColor="#ffe8be" sheenRoughness={.72}/>
   </RoundedBox>
  </group>
 }
@@ -253,20 +262,20 @@ function BambooFence({radius,gap}:{radius:number;gap:number}){
      `);
    };
    const n=20,sections=4,post=new T.InstancedMesh(new T.CylinderGeometry(.065,.080,1,10,1),material,sections*n);
-   const railing=new T.InstancedMesh(new T.CylinderGeometry(.049,.053,1,10,1),material,sections*(n-1)*2);
-   const joints=new T.InstancedMesh(new T.TorusGeometry(.070,.013,6,12),new T.MeshStandardMaterial({color:"#52321d",roughness:.80}),sections*n*2);
+   const railing=new T.InstancedMesh(new T.CylinderGeometry(.049,.053,1,10,1),material,sections*(n-1)*3);
+   const joints=new T.InstancedMesh(new T.TorusGeometry(.070,.013,6,12),new T.MeshStandardMaterial({color:"#52321d",roughness:.80}),sections*n*3);
    const d=new T.Object3D(),up=new T.Vector3(0,1,0);let index=0,railIndex=0,ji=0;
    for(let q=0;q<sections;q++)for(let j=0;j<n;j++){
      const a=q*Math.PI/2+gap+(Math.PI/2-2*gap)*j/(n-1);
-     const x=radius*Math.cos(a),z=-radius*Math.sin(a),h=.89+.044*Math.sin(q*4+j*4.4);
+     const x=radius*Math.cos(a),z=-radius*Math.sin(a),h=2.67+.132*Math.sin(q*4+j*4.4);
      d.position.set(x,-.38+h/2,z);d.rotation.set(0,a,0);d.scale.set(1,h,1);d.updateMatrix();post.setMatrixAt(index++,d.matrix);
-     for(const y of [.04,.43]){
+     for(const y of [.33,1.14,1.97]){
        d.position.set(x,y,z);d.rotation.set(-Math.PI/2,0,0);d.scale.set(1,1,1);d.updateMatrix();joints.setMatrixAt(ji++,d.matrix);
      }
      if(j<n-1){
        const b=q*Math.PI/2+gap+(Math.PI/2-2*gap)*(j+1)/(n-1);
        const x2=radius*Math.cos(b),z2=-radius*Math.sin(b);
-       for(const y of [.02,.42]){
+       for(const y of [.31,1.12,1.95]){
          const delta=new T.Vector3(x2-x,0,z2-z);
          d.position.set((x+x2)/2,y,(z+z2)/2);d.quaternion.setFromUnitVectors(up,delta.clone().normalize());d.scale.set(1,delta.length()+.045,1);d.updateMatrix();railing.setMatrixAt(railIndex++,d.matrix);
        }
@@ -379,8 +388,8 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
    g.computeVertexNormals();return g;
  },[]);
  const cedarFinish=useMemo(()=>{
-   const mat=new T.MeshPhysicalMaterial({map:deck,color:"#896347",roughness:.22,clearcoat:1,clearcoatRoughness:.10,metalness:.07});
-   mat.customProgramCacheKey=()=>"zen-incense-cedar-polished-v3";
+   const mat=new T.MeshPhysicalMaterial({map:deck,color:"#9e7955",roughness:.49,clearcoat:.32,clearcoatRoughness:.29,metalness:.025});
+   mat.customProgramCacheKey=()=>"zen-incense-cedar-satin-v4";
    mat.onBeforeCompile=shader=>{
      shader.uniforms.smokeGarden={value:garden};
      shader.vertexShader="varying vec3 altarLocal; varying vec3 altarWorld;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\naltarLocal=position;").replace("#include <project_vertex>","#include <project_vertex>\naltarWorld=(modelMatrix*vec4(transformed,1.)).xyz;").replace("#include <uv_vertex>","#include <uv_vertex>\nvMapUv=vec2(uv.x*1.35+.14,uv.y*.64+.17);");
@@ -393,7 +402,7 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
        float under=smoothstep(.15,.43,altarLocal.y)*(1.-.43*smoothstep(1.19,1.34,altarLocal.y)*(1.-smoothstep(1.44,1.53,altarLocal.y)));
        float lamp=pow(max(0.,dot(r,normalize(vec3(.60,.54,-.58)))),24.);
        outgoingLight*=.45+.47*under;
-       outgoingLight+=tree*fresnel*.42+vec3(.91,.51,.19)*lamp*.25;
+       outgoingLight+=tree*fresnel*.12+vec3(.91,.51,.19)*lamp*.075;
        #include <opaque_fragment>
      `);
    };return mat;
@@ -407,9 +416,9 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
    const mat=new T.MeshPhysicalMaterial({color:"#4c712c",roughness:.105,metalness:.26,clearcoat:1,clearcoatRoughness:.035});
    mat.customProgramCacheKey=()=>"zen-ceramic-grass-lilac-v1";
    mat.onBeforeCompile=shader=>{
-     shader.uniforms.gardenView={value:garden};shader.uniforms.woodView={value:bowlWood};
+     shader.uniforms.gardenView={value:garden};shader.uniforms.woodView={value:bowlWood};shader.uniforms.floorCedar={value:deck};
      shader.vertexShader="varying float bowlH;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nbowlH=position.y;");
-     shader.fragmentShader="varying float bowlH;uniform sampler2D gardenView,woodView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+     shader.fragmentShader="varying float bowlH;uniform sampler2D gardenView,woodView,floorCedar;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
        vec3 n=normalize(normal),eye=normalize(vViewPosition);
        vec3 zenRay=inverseTransformDirection(reflect(-eye,n),viewMatrix);
        float zenU=fract(.49+atan(zenRay.x,-zenRay.z)/6.2831853);
@@ -425,10 +434,12 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
        outgoingLight+=reflectedZen*(.43+.75*fresnel)*(.32+.68*foot);
        outgoingLight+=vec3(.13,.048,.29)*lilac*.59*foot;
        outgoingLight+=vec3(.016,.16,.058)*pine*.55*foot;
+       vec3 brownFloor=texture2D(floorCedar,vec2(.5+zenRay.x*.34,.5+zenRay.z*.29)).rgb;
+       outgoingLight+=brownFloor*(.14+.26*(1.-smoothstep(-.4,.28,zenRay.y)))*foot;
        #include <opaque_fragment>
      `);
    };return mat;
- },[garden,bowlWood]);
+ },[garden,bowlWood,deck]);
  useEffect(()=>()=>bowlGlaze.dispose(),[bowlGlaze]);
  const smoke=useMemo(()=>{
    // Open cylindrical shells with smooth vertical fading and flowing
@@ -473,9 +484,9 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
  return <group name="Animated incense altar" position={[-10.3,.01,-10.65]}>
    <Contact radius={2.2}/>
    <mesh geometry={pedestal} material={cedarFinish} castShadow receiveShadow/>
-   {[{r:1.06,y:.13},{r:.89,y:.23},{r:1.14,y:1.38}].map(({r,y})=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[r,.022,8,72]}/><meshPhysicalMaterial color="#634025" roughness={.33} clearcoat={.72}/></mesh>)}
+   {[{r:1.06,y:.13},{r:.89,y:.23},{r:1.14,y:1.38}].map(({r,y})=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[r,.022,8,72]}/><meshPhysicalMaterial color="#684629" roughness={.63} clearcoat={.22}/></mesh>)}
    <mesh position={[0,1.535,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
-      <circleGeometry args={[1.07,72]}/><meshPhysicalMaterial map={deck} color="#835c3b" roughness={.22} clearcoat={.95} clearcoatRoughness={.08}/>
+      <circleGeometry args={[1.07,72]}/><meshPhysicalMaterial map={deck} color="#8c6441" roughness={.50} clearcoat={.25} clearcoatRoughness={.32}/>
    </mesh>
    <mesh position={[0,1.537,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
       <circleGeometry args={[1.065,48]}/><shaderMaterial transparent depthWrite={false}
@@ -484,8 +495,8 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
    </mesh>
    <mesh position={[0,1.54,0]} material={bowlGlaze}><latheGeometry args={[ceramic,72]}/></mesh>
    {[1.77,2.48].map((y,i)=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[i?.999:.71,.028,8,64]}/><meshPhysicalMaterial color="#a17c44" roughness={.37} metalness={.63}/></mesh>)}
-   <mesh position={[0,2.33,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.89,48]}/><meshStandardMaterial color="#524b3c" roughness={.96}/></mesh>
-   {Array.from({length:18},(_,i)=>{const a=i*2.399963,r=.15+.57*Math.sin(i*3.47)**2;return <mesh key={"ash"+i} position={[r*Math.cos(a),2.344,r*Math.sin(a)]} rotation={[.4,i,0]} scale={[.055,.019,.04]}><dodecahedronGeometry args={[1,0]}/><meshStandardMaterial color={i%3===0?"#897c61":"#3b342b"} roughness={1}/></mesh>})}
+   <mesh position={[0,2.33,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.89,48]}/><meshStandardMaterial color="#21180f" roughness={.98}/></mesh>
+   {Array.from({length:18},(_,i)=>{const a=i*2.399963,r=.15+.57*Math.sin(i*3.47)**2;return <mesh key={"ash"+i} position={[r*Math.cos(a),2.344,r*Math.sin(a)]} rotation={[.4,i,0]} scale={[.055,.019,.04]}><dodecahedronGeometry args={[1,0]}/><meshStandardMaterial color={i%3===0?"#594839":"#271d15"} roughness={1}/></mesh>})}
    {sticks.map((s,i)=><group key={i}>
      <mesh position={s.center} quaternion={s.rotation}><cylinderGeometry args={[.026,.031,s.length,8]}/><meshStandardMaterial color="#5c3320" roughness={.85}/></mesh>
      <mesh position={s.tip}><sphereGeometry args={[.038,10,7]}/><meshStandardMaterial color="#5c2512" emissive="#ff6a20" emissiveIntensity={1.8} roughness={.85}/></mesh>
@@ -595,22 +606,22 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
      vec3 c=timber*vec3(.67,.85,1.);
      vec3 world=(modelMatrix*vec4(p.x,0.,p.y,1.)).xyz;
      vec2 dir=normalize(cameraPosition.xz-world.xz);
-     vec2 lights[3];
-     lights[0]=vec2(-7.35,-9.);lights[1]=vec2(7.5,3.8);lights[2]=vec2(8.3,-10.8);
-     for(int i=0;i<3;i++){
+     vec2 lights[2];
+     lights[0]=vec2(7.5,3.8);lights[1]=vec2(8.3,-10.8);
+     for(int i=0;i<2;i++){
        vec2 q=p-lights[i];
        float s=dot(q,dir);
        float w=length(q-dir*s);
        float spec=exp(-w*w*3.-abs(s-1.6)*.52);
-       c+=i==2 ? vec3(1.,.56,.115)*(.90*exp(-length(q)*.54)+spec*(.44+timber.r*4.2)) : vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
+       c+=i==1 ? vec3(1.,.56,.115)*(.90*exp(-length(q)*.54)+spec*(.44+timber.r*4.2)) : vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
      }
      // Strong contact and a soft elongated post shadow on the timber; it
      // remains anchored to the lamp, regardless of the viewing direction.
-     vec2 postShadow=p-lights[2];
+     vec2 postShadow=p-lights[1];
      float shadowContact=exp(-dot(postShadow,postShadow)*2.1);
      vec2 away=normalize(vec2(.63,-.78));
      float along=dot(postShadow,away),across=length(postShadow-away*along);
-     float castShadow=exp(-across*across*5.)*smoothstep(-.15,.22,along)*(1.-smoothstep(.72,2.4,along));
+     float castShadow=exp(-across*across*5.)*smoothstep(-.15,.22,along)*(1.-smoothstep(.72,3.0,along));
      c*=1.-.56*shadowContact-.24*castShadow;
      // Grounded shadow and warm reflection beneath the real incense stand.
      vec2 altar=p-vec2(-10.3,-10.65);
@@ -623,10 +634,9 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
   </mesh>
   <GardenTransition deck={deck} garden={garden}/>
   <IncenseBowl deck={deck} garden={garden}/>
-  <group scale={1.28} position={[-8.75,.01,2.1]} rotation={[0,1.26,0]}><Chair/></group>
-  <group scale={1.28} position={[8.75,.01,-2.1]} rotation={[0,-1.26,0]}><Chair/></group>
-  <group position={[8.3,.01,-10.8]}><Lamp post={2.5} feature/></group>
-  <group position={[-7.35,.01,-9]}><Lamp/></group>
+  <group scale={1.408} position={[-9.65,.01,2.1]} rotation={[0,1.26,0]}><Chair/></group>
+  <group scale={1.408} position={[9.65,.01,-2.1]} rotation={[0,-1.26,0]}><Chair/></group>
+  <group position={[8.3,.01,-10.8]}><Lamp post={3.3} feature/></group>
   <group position={[7.5,.01,3.8]}><Lamp/></group>
  </group>
 }

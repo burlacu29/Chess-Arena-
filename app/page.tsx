@@ -451,7 +451,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 outgoingLight+=${edge}*sideWeight*amberSide*(edgeCore*${classicProfile?".16":yin?".56":black?".35":".34"}+bevelLight*upperKey*${classicProfile?".12":black?".25":".36"});
                 outgoingLight+=${cool}*rightKey*creasePiece*amberSide*${black?".27":".22"};
                 ${zen?`
-                  vec3 toZenLamp=vec3(7.344,.265,-9.556)-zenRankWorld;
+                  vec3 toZenLamp=vec3(7.344,.97328,-9.556)-zenRankWorld;
                   float zenLampFalloff=1./(1.+.012*dot(toZenLamp,toZenLamp));
                   float warmLamp=pow(max(0.,dot(worldRayPiece,normalize(toZenLamp))),28.);
                   outgoingLight+=vec3(1.,.61,.14)*warmLamp*zenLampFalloff*(.42+.58*creasePiece)*${black?"1.22":".80"};
@@ -591,7 +591,7 @@ function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THRE
     float glossZen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
     outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?(pawn?"(.17+.16*glossZen)":"(.49+glossZen)"):"(.34+.4*glossZen)"};
     // Fixed world-space reflection of the warm lantern at the right corner.
-    vec3 lantern=vec3(8.3*.8848,(-3.2+3.5)*.8848,-10.8*.8848);
+    vec3 lantern=vec3(8.3*.8848,(-3.2+4.3)*.8848,-10.8*.8848);
     vec3 toLantern=lantern-zenWorld;
     float lampFalloff=1./(1.+.012*dot(toLantern,toLantern));
     float lampSpec=pow(max(0.,dot(zenRay,normalize(toLantern))),${pawn?"22.":piece?"34.":"17."});
@@ -942,6 +942,29 @@ function ChessArenaStyleSelector() {
 
 export default function Home() {
 const [angle, setAngle] = useState(0);
+const [autoOrbit,setAutoOrbit]=useState(false);
+const [orbitMenu,setOrbitMenu]=useState<{x:number;y:number}|null>(null);
+// The same slow, continuous camera orbit applies to all five scenes.
+// 2 degrees per second = a deliberate three-minute 360-degree revolution.
+React.useEffect(()=>{
+  if(!autoOrbit)return;
+  let frame=0,last=0;
+  const tick=(now:number)=>{
+    if(!last||document.hidden){last=now;}
+    else if(now-last>=50){
+      const seconds=Math.min(.15,(now-last)/1000);last=now;
+      setAngle(a=>THREE.MathUtils.euclideanModulo(a+seconds*Math.PI/90,Math.PI*2));
+    }
+    frame=requestAnimationFrame(tick);
+  };
+  frame=requestAnimationFrame(tick);
+  return()=>cancelAnimationFrame(frame);
+},[autoOrbit]);
+React.useEffect(()=>{
+  if(!orbitMenu)return;
+  const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setOrbitMenu(null);};
+  window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);
+},[orbitMenu]);
 const [wideZen,setWideZen]=useState(false);
 const drag = React.useRef<{id:number;x:number;angle:number;moved:boolean}|null>(null);
 const match = useMatch();
@@ -949,7 +972,7 @@ const {game, selected, play, reset} = match;
  type ColorChoice = "w" | "b" | "random";
  const [perspective, setPerspective] = useState<{choice: ColorChoice; side: "w" | "b"; serial: number}>({choice:"w",side:"w",serial:match.serial});
  function chooseColor(choice: ColorChoice) {
-   setAngle(0);
+   setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    const side = choice === "random" ? (Math.random() < 0.5 ? "w" : "b") : choice;
    setPerspective({choice,side,serial:match.serial});
  }
@@ -1024,7 +1047,7 @@ fontFamily: "Arial, sans-serif"
     <select
         id="chess-board-style"
         value={style}
-        onChange={(e) => {setWideZen(false);setStyle(e.target.value);}}
+        onChange={(e) => {setWideZen(false);setOrbitMenu(null);setStyle(e.target.value);}}
         style={{
           background: style === "yin" ? "#202020" : style === "futuristic" ? "#071521" : "#271a37",
           color: style === "yin" ? "#f2f2f2" : style === "futuristic" ? "#dbf6ff" : "#f4d99b",
@@ -1045,8 +1068,14 @@ fontFamily: "Arial, sans-serif"
 
 </div>
       <div aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+        onContextMenu={e=>{
+          e.preventDefault();e.stopPropagation();drag.current=null;
+          const rect=e.currentTarget.getBoundingClientRect();
+          setOrbitMenu({x:Math.min(Math.max(4,e.clientX-rect.left),Math.max(4,rect.width-220)),y:Math.min(Math.max(4,e.clientY-rect.top),Math.max(4,rect.height-60))});
+        }}
         onPointerDown={e=>{
           if (!e.isPrimary || e.button!==0) return;
+          setOrbitMenu(null);
           drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
         }}
         onPointerMove={e=>{
@@ -1054,7 +1083,7 @@ fontFamily: "Arial, sans-serif"
           if (!d || d.id!==e.pointerId || !(e.buttons&1)) return;
           const dx=e.clientX-d.x;
           if (!d.moved && Math.abs(dx)<5) return;
-          d.moved=true;
+          d.moved=true;setAutoOrbit(false);
           e.currentTarget.setPointerCapture(e.pointerId);
           setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
         }}
@@ -1062,6 +1091,14 @@ fontFamily: "Arial, sans-serif"
         onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
         onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
         onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
+      {orbitMenu&&<div role="menu" aria-label="3D camera menu"
+          style={{position:"absolute",left:orbitMenu.x,top:orbitMenu.y,zIndex:15,width:210,padding:5,borderRadius:8,border:"1px solid #79758f",background:"rgba(20,18,29,.96)",boxShadow:"0 5px 16px #0008"}}
+          onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
+        <button type="button" role="menuitem" onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}
+          style={{width:"100%",padding:"10px 8px",textAlign:"left",color:"#e5e3fc",background:"transparent",border:0,cursor:"pointer"}}>
+          {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
+        </button>
+      </div>}
       {style === "yin" ? (
         <Canvas key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><YinYangRoom angle={angle}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={perspective.side}/></YinYangRoom></Suspense>
@@ -1100,9 +1137,10 @@ fontFamily: "Arial, sans-serif"
   </section>
   <div role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
     {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
-    <button aria-label="Rotate left" onClick={()=>setAngle(a=>a-Math.PI/4)}>↶ 45°</button>
-    <button onClick={()=>setAngle(0)}>Reset view</button>
-    <button aria-label="Rotate right" onClick={()=>setAngle(a=>a+Math.PI/4)}>45° ↷</button>
+    <button aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
+    <button onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);}}>Reset view</button>
+    <button type="button" aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}</button>
+    <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
   </div>
 
   <section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
