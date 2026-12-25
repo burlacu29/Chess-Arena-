@@ -1,7 +1,7 @@
 "use client";
-import {useMemo,useEffect} from "react";
+import {useMemo,useEffect,useRef} from "react";
 import {RoundedBox} from "@react-three/drei";
-import {useLoader,useThree} from "@react-three/fiber";
+import {useLoader,useThree,useFrame} from "@react-three/fiber";
 import * as T from "three";
 import {classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import {positionBoardCamera} from "./BoardCamera";
@@ -56,6 +56,24 @@ function OakRoom({hearth,room}:{hearth:T.Texture;room:T.Texture}){
         panelY-=.096*(1.-smoothstep(-3.2,.25,world.y));
         float frontX=.50+(projected.x-.5)*1.48/1.72;
         vec3 hearthColor=texture2D(hearth,clamp(vec2(frontX,panelY),.001,.999)).rgb;
+        // Remove the photographed books, armillary and plant on the mantel.
+        // Their replacements are actual objects anchored on the stone shelf.
+        float propMask=smoothstep(.322,.351,frontX)*(1.-smoothstep(.644,.678,frontX))
+          *smoothstep(.802,.825,panelY)*(1.-smoothstep(.922,.957,panelY));
+        vec3 cleanWood=texture2D(hearth,vec2(frontX,clamp(.944+(panelY-.82)*.36,.944,.995))).rgb;
+        hearthColor=mix(hearthColor,cleanWood,propMask);
+        // The original wall lantern was part of the photograph. Replace
+        // its baked silhouette with oak and project the new sconce light
+        // and diamond-lattice shadow onto the actual stationary wall.
+        float lanternMask=smoothstep(.702,.724,frontX)*(1.-smoothstep(.793,.821,frontX))
+          *smoothstep(.762,.795,panelY);
+        vec3 cleanLanternWood=texture2D(hearth,vec2(.687+.020*fract((frontX-.70)*3.),panelY)).rgb;
+        hearthColor=mix(hearthColor,cleanLanternWood,lanternMask);
+        vec2 lanternD=vec2(world.x-7.22,world.y-1.79);
+        float lanternGlow=exp(-dot(lanternD*vec2(.66,.62),lanternD*vec2(.66,.62)));
+        float diamond=pow(abs(sin((lanternD.x+lanternD.y)*6.8)*sin((lanternD.x-lanternD.y)*6.8)),.42);
+        hearthColor+=vec3(.21,.079,.014)*lanternGlow*(.48+.52*diamond);
+
         float feather=smoothstep(.005,.11,frontX)*(1.-smoothstep(.89,.995,frontX));
         float hearthCoverage=feather*(1.-smoothstep(.52,.75,abs(atan((projected.x-.5)*1.48))));
         // The photographed chairs are masked because the room has 3D seating.
@@ -104,11 +122,288 @@ function croppedTexture(source:T.Texture, rect:[number,number,number,number], wi
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
  return tex;
 }
+// A shaded, spatially fixed brick lining behind the real flames.
+function FireboxBrickwall(){
+ return <mesh position={[0,-1.49,-15.78]} raycast={()=>null}>
+  <planeGeometry args={[5.24,2.97]}/>
+  <shaderMaterial vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+   fragmentShader={`varying vec2 v;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    void main(){vec2 q=v*vec2(8.,7.);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q);float mortar=smoothstep(.025,.069,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+     float soot=smoothstep(.20,.93,v.y);float heat=exp(-pow((v.x-.5)*2.5,2.)-pow((v.y-.28)*1.45,2.));
+     vec3 c=mix(vec3(.021,.013,.008),vec3(.11,.055,.022),heat)*(.72+.28*hash(floor(q)));
+     c*=.47+.53*mortar;c*=1.-.66*soot;
+     gl_FragColor=vec4(c,1.);
+     #include <colorspace_fragment>
+    }`}/>
+ </mesh>
+}
+
+// True animated 3D flame volumes, each an irregular tapered shell. Their
+// silhouettes, depth, occlusion and changing light are visible when orbiting.
+function LivingFire(){
+ const {invalidate}=useThree();
+ const light=useRef<T.PointLight>(null);
+ const fireGroup=useRef<T.Group>(null);
+ const stoked=useRef(0);
+ const lastFrame=useRef(0);
+ const nextFrame=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const flames=useMemo(()=>{
+   const geometry=new T.BufferGeometry(),positions:number[]=[],uvs:number[]=[],indices:number[]=[];
+   const steps=20,sides=12;
+   for(let y=0;y<=steps;y++){
+     const v=y/steps,r=Math.pow(Math.max(.001,1-v),.73)*(.30+.7*Math.sin(Math.PI*v*.90));
+     for(let j=0;j<=sides;j++){
+       const u=j/sides,theta=u*Math.PI*2;
+       positions.push(Math.cos(theta)*r,v,Math.sin(theta)*r);
+       uvs.push(u,v);
+       if(y<steps&&j<sides){const i=y*(sides+1)+j;indices.push(i,i+1,i+sides+1,i+1,i+sides+2,i+sides+1);}
+     }
+   }
+   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+   geometry.setAttribute("uv",new T.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+   const configs=[
+     [-1.76,-.28,.78,.28],[-1.42,.16,1.26,.31],[-1.08,-.42,1.54,.34],[-.76,.08,1.82,.38],[-.43,-.34,2.04,.42],
+     [-.07,.08,2.38,.46],[.28,-.35,2.06,.40],[.63,.18,1.84,.39],[.93,-.31,1.64,.34],[1.27,.14,1.36,.31],[1.60,-.18,.98,.30],
+     [-.95,.36,.91,.32],[-.22,.42,1.18,.30],[.56,.40,.96,.29],[1.12,.34,.81,.26]
+   ];
+   return configs.map(([x,z,h,w],i)=>{
+     const u={time:{value:0},seed:{value:i*1.73+.67},heat:{value:1},flameHeight:{value:h},flameWidth:{value:w}};
+     const material=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+       vertexShader:`varying vec2 v;varying float energy;uniform float time,seed,heat,flameHeight,flameWidth;
+        void main(){v=uv;float t=time*2.7+seed;
+          float flicker=.90+.18*sin(t*1.9)+.12*sin(t*3.1+1.6);
+          vec3 pos=position;float y=pos.y;
+          pos.x*=flameWidth*(.78+.22*sin(t+5.*y)+.12*sin(12.*y-t));pos.z*=flameWidth*.73;
+          pos.x+=y*y*(.28*sin(t*1.2-6.*y)+.13*sin(t*2.8+3.*y)+.07*sin(9.*y-t));
+          pos.z+=y*y*.21*cos(t*1.45-y*6.);
+          pos.y*=flameHeight*flicker*(.92+.19*heat);
+          energy=.83+.17*sin(t*2.1+y*7.);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+        }`,
+       fragmentShader:`varying vec2 v;varying float energy;uniform float time,seed,heat;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+        void main(){
+          float t=time*2.7+seed;
+          float n=noise(vec2(v.x*6.+sin(v.y*4.+t),v.y*7.-t*1.9));
+          float wisps=smoothstep(.12,.75,n+.15*sin(v.y*14.-t*2.6));
+          float fade=smoothstep(0.,.12,v.y)*(1.-smoothstep(.70+n*.13,1.,v.y));
+          vec3 c=mix(vec3(1.,.04,.002),vec3(1.,.39,.025),smoothstep(.12,.68,1.-v.y));
+          c=mix(c,vec3(1.,.82,.27),smoothstep(.52,.92,1.-v.y)*(.63+.37*wisps));
+          float alpha=fade*(.18+.36*wisps)*energy*(.80+.20*heat);
+          gl_FragColor=vec4(c,alpha);
+          #include <colorspace_fragment>
+        }`});
+     return {geometry,material,x,z,h,w,uniforms:u};
+   });
+ },[]);
+ const coal=useMemo(()=>{
+   const g=new T.DodecahedronGeometry(1,0),m=new T.MeshStandardMaterial({roughness:.92,emissive:"#a63205",emissiveIntensity:.32});
+   const mesh=new T.InstancedMesh(g,m,48);const rand=(i:number,j:number)=>{let v=Math.sin(i*17.27+j*71.7)*43758.5453;return v-Math.floor(v)};
+   const obj=new T.Object3D();
+   for(let i=0;i<48;i++){obj.position.set((rand(i,1)-.5)*3.95,-2.70+rand(i,2)*.13,-14.94+(rand(i,3)-.5)*.88);obj.rotation.set(rand(i,5)*2,rand(i,6)*4,rand(i,7)*3);obj.scale.set(.055+.10*rand(i,8),.035+.055*rand(i,9),.055+.08*rand(i,10));obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,new T.Color(i%5===0?"#d96a16":i%3===0?"#63260e":"#2d1b14"));}
+   mesh.instanceMatrix.needsUpdate=true;return mesh;
+ },[]);
+ const logMat=useMemo(()=>{const mat=new T.MeshStandardMaterial({color:"#352117",roughness:.94,emissive:"#a42b05",emissiveIntensity:.13});
+  mat.onBeforeCompile=(shader)=>{
+   shader.vertexShader="varying vec2 barkUV;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nbarkUV=uv;");
+   shader.fragmentShader="varying vec2 barkUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      float lines=sin(barkUV.x*121.+sin(barkUV.y*45.)*1.8);
+      float split=pow(max(0.,sin(barkUV.y*42.+sin(barkUV.x*24.))),17.);
+      diffuseColor.rgb*=.21+.53*smoothstep(-.6,.65,lines);
+      diffuseColor.rgb+=vec3(.24,.045,.006)*split;
+   `);
+  };return mat;
+ },[]);
+ // Demand-driven, frame-completion scheduling avoids queuing multiple
+ // redraws on slower devices, and gives slower GPUs time for input.
+ // Clicking the fire briefly stirs the coals.
+ useEffect(()=>{invalidate();return()=>{if(nextFrame.current!==null)clearTimeout(nextFrame.current)}},[invalidate]);
+ useEffect(()=>()=>{flames[0].geometry.dispose();flames.forEach(f=>f.material.dispose());coal.geometry.dispose();(coal.material as T.Material).dispose();logMat.dispose();},[flames,coal,logMat]);
+ useFrame(({clock},delta)=>{
+   const t=clock.elapsedTime;const dt=Math.min(.12,Math.max(0,t-lastFrame.current));lastFrame.current=t;
+   stoked.current=Math.max(0,stoked.current-dt*.17);
+   const heat=1+stoked.current*.55;
+   flames.forEach(f=>{f.uniforms.time.value=t;f.uniforms.heat.value=heat;});
+   const pulse=1+.13*Math.sin(t*5.7)+.09*Math.sin(t*12.1+1.1)+.06*Math.sin(t*19.3);
+   if(light.current)light.current.intensity=25*pulse*heat;
+   (coal.material as T.MeshStandardMaterial).emissiveIntensity=.25+.19*pulse+.12*stoked.current;
+   if(nextFrame.current!==null)clearTimeout(nextFrame.current);
+   nextFrame.current=setTimeout(()=>{if(!document.hidden)invalidate();else nextFrame.current=setTimeout(invalidate,500);},Math.max(42,Math.min(220,delta*420)));
+ });
+ return <group name="Live three-dimensional fireplace" ref={fireGroup} onClick={(e)=>{e.stopPropagation();stoked.current=1;invalidate();}}>
+   <primitive object={coal}/>
+   {/* Charred wood rests on the raised grate in the opening. */}
+   {[
+    [-.92,-2.47,-14.99,1.95,.18,1.28], [.91,-2.44,-14.99,2.0,.19,-1.28], [0,-2.56,-14.72,2.65,.16,Math.PI/2],
+    [-.45,-2.72,-15.31,1.95,.15,1.51],[.72,-2.65,-15.35,1.96,.14,-1.42]
+   ].map(([x,y,z,length,r,rot],i)=><group key={i} position={[x,y,z]} rotation={[.04,0,rot]}>
+      <mesh material={logMat}><cylinderGeometry args={[r*.94,r,length,15,3]}/></mesh>
+      {[-1,1].map(s=><mesh key={s} position={[0,s*length*.505,0]} ><cylinderGeometry args={[r*.8,r*.8,.012,16]}/><meshStandardMaterial color="#5f3c27" roughness={.95}/></mesh>)}
+   </group>)}
+   {[-1.95,-.98,0,.98,1.95].map(x=><mesh key={x} position={[x,-2.82,-14.86]}><boxGeometry args={[.075,.09,.96]}/><meshPhysicalMaterial color="#211915" metalness={.58} roughness={.43}/></mesh>)}
+   {[-2.08,2.08].map(x=><group key={x} position={[x,-2.63,-14.38]}>
+     <mesh><cylinderGeometry args={[.043,.065,.63,12]}/><meshPhysicalMaterial color="#3b291a" metalness={.8} roughness={.37}/></mesh>
+     <mesh position={[0,.35,0]}><sphereGeometry args={[.09,12,8]}/><meshPhysicalMaterial color="#6e4827" metalness={.75} roughness={.24}/></mesh>
+   </group>)}
+   {flames.map((f,i)=><mesh key={i} geometry={f.geometry} material={f.material} position={[f.x,-2.70,-15.04+f.z]} renderOrder={4}/>)}
+   <pointLight ref={light} position={[0,-1.67,-14.84]} color="#ff841d" intensity={25} distance={8} decay={2}/>
+ </group>;
+}
+
+// Contact shadows sit on the actual stone, underneath carved books,
+// a brass armillary and the potted plant. These objects have real side faces.
+function MantelShadow({x,z,radius}:{x:number;z:number;radius:number}){
+ return <mesh position={[x,1.116,z]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+  <planeGeometry args={[radius*2.6,radius*1.9]}/>
+  <shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+   fragmentShader={`varying vec2 v;void main(){float a=.78*(1.-smoothstep(.13,.5,length(v-.5)));gl_FragColor=vec4(.019,.011,.005,a);}`}/>
+ </mesh>
+}
+function MantelObjects(){
+ const brass=()=> <meshPhysicalMaterial color="#b38137" metalness={.79} roughness={.22} clearcoat={.36} />;
+ const paper=()=> <meshStandardMaterial color="#cdb28a" roughness={.83}/>;
+ const books=["#3c1b15","#282c23","#443015","#3b2420","#1e302d","#53341e"];
+ const potProfile=useMemo(()=>[[0,0],[.28,0],[.39,.12],[.44,.37],[.37,.62],[.30,.72],[.34,.77],[.36,.80],[.31,.84]].map(([x,y])=>new T.Vector2(x,y)),[]);
+ const leafGeometry=useMemo(()=>{
+   const g=new T.BufferGeometry(); const v=[0,0,0,-.095,.075,.014,-.15,.16,.033,-.105,.255,.08,0,.36,.15,.105,.255,.08,.15,.16,.033,.095,.075,.014,0,.16,.085];g.setAttribute("position",new T.Float32BufferAttribute(v,3));g.setIndex(Array.from({length:8},(_,i)=>[i,(i+1)%8,8]).flat());g.computeVertexNormals();return g;
+ },[]);
+ useEffect(()=>()=>leafGeometry.dispose(),[leafGeometry]);
+ return <group name="Mantel decoration: real 3D books, armillary and plant">
+   <MantelShadow x={-2.67} z={-14.86} radius={1.22}/>
+   <MantelShadow x={0} z={-14.84} radius={.72}/>
+   <MantelShadow x={2.69} z={-14.84} radius={1.02}/>
+   {books.map((color,i)=>{const h=.72+.27*Math.sin(i*.89)+.18*(i%2);return <group key={i} position={[-3.40+i*.33,1.12+h/2,-14.84]} rotation={[0,.035*Math.sin(i),i===5?.13:0]}>
+      <RoundedBox args={[.27,h,.61]} radius={.035}><meshPhysicalMaterial color={color} roughness={.44} clearcoat={.22}/></RoundedBox>
+      <mesh position={[0,0,-.022]}><boxGeometry args={[.226,h-.075,.50]}/>{paper()}</mesh>
+      {[-.33,-.18,.18,.33].map(n=><mesh key={n} position={[0,h*n,.309]}><boxGeometry args={[.246,.023,.019]}/>{brass()}</mesh>)}
+      <mesh position={[0,.07,.316]}><boxGeometry args={[.085,.14,.014]}/>{brass()}</mesh>
+   </group>})}
+   <group position={[0,1.12,-14.83]}>
+    <mesh position={[0,.05,0]}><cylinderGeometry args={[.38,.44,.10,32]}/>{brass()}</mesh>
+    <mesh position={[0,.22,0]}><cylinderGeometry args={[.07,.19,.30,24]}/>{brass()}</mesh>
+    <group position={[0,.84,0]} rotation={[.12,-.14,-.27]}>
+      <mesh><sphereGeometry args={[.20,32,20]}/>{brass()}</mesh>
+      {[[0,0,0],[Math.PI/2,0,0],[0,Math.PI/2,.27],[.48,.78,.17]].map(([x,y,z],i)=><mesh key={i} rotation={[x,y,z]}><torusGeometry args={[.57-i*.028,.021+(i===0?.009:0),8,56]}/>{brass()}</mesh>)}
+      <mesh rotation={[0,0,-.49]}><cylinderGeometry args={[.014,.014,1.30,10]}/>{brass()}</mesh>
+      {[-1,1].map(v=><mesh key={v} position={[v*.57,0,0]}><sphereGeometry args={[.048,12,8]}/>{brass()}</mesh>)}
+    </group>
+   </group>
+   <group position={[2.67,1.12,-14.86]}>
+    <mesh><latheGeometry args={[potProfile,32]}/><meshPhysicalMaterial color="#79502b" metalness={.67} roughness={.31} clearcoat={.39}/></mesh>
+    <mesh position={[0,.83,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.32,24]}/><meshStandardMaterial color="#392a19" roughness={1}/></mesh>
+    {Array.from({length:38},(_,i)=>{const a=i*2.399963,span=.18+.49*(i%5)/4,h=.66+.37*Math.sin(i*1.27);return <group key={i} position={[Math.cos(a)*span,.55+h,Math.sin(a)*span*.62]} rotation={[.35*Math.sin(i),a,-.74+.55*Math.sin(i*2)]} scale={.83+.24*Math.cos(i*1.7)}>
+      <mesh geometry={leafGeometry}><meshPhysicalMaterial color={["#23371a","#294421","#182d16","#354a23"][i%4]} side={T.DoubleSide} roughness={.43} clearcoat={.17}/></mesh>
+      <mesh geometry={leafGeometry} rotation={[0,Math.PI,.4]} scale={.78}><meshPhysicalMaterial color="#263b1d" side={T.DoubleSide} roughness={.6}/></mesh>
+    </group>})}
+   </group>
+   <pointLight position={[1.6,2.8,-13.7]} color="#ffd18d" intensity={8} distance={5}/>
+ </group>;
+}
+
+// Physical brass wall lantern in the same position as the former
+// photographed sconce. Its hexagonal cage, bars, cap and bracket have depth.
+function ClassicWallLantern(){
+ const rod=(a:[number,number,number],b:[number,number,number],r=.023,key:string)=>{
+   const av=new T.Vector3(...a),bv=new T.Vector3(...b),delta=bv.clone().sub(av);
+   const midpoint=av.clone().add(bv).multiplyScalar(.5);
+   const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());
+   return <mesh key={key} position={midpoint} quaternion={q}><cylinderGeometry args={[r,r,delta.length(),8]}/><meshPhysicalMaterial color="#513216" roughness={.29} metalness={.78} clearcoat={.34}/></mesh>;
+ };
+ const metal=()=> <meshPhysicalMaterial color="#513016" roughness={.30} metalness={.76} clearcoat={.35}/>;
+ const brass=()=> <meshPhysicalMaterial color="#ad6b29" roughness={.27} metalness={.76} clearcoat={.42}/>;
+ const radius=.45,sides=6,low=-.62,high=.62;
+ const corners=Array.from({length:sides},(_,i)=>[Math.cos(i*Math.PI*2/sides+Math.PI/6)*radius,Math.sin(i*Math.PI*2/sides+Math.PI/6)*radius] as [number,number]);
+ const bracket=useMemo(()=>new T.TubeGeometry(new T.CatmullRomCurve3([
+    new T.Vector3(0,-.87,-.57),new T.Vector3(0,-1.02,-.40),new T.Vector3(0,-.97,-.06),new T.Vector3(0,-.76,0)
+ ]),24,.062,9),[]);
+ useEffect(()=>()=>bracket.dispose(),[bracket]);
+ return <group name="Royal Classic physical brass wall lantern" position={[7.22,1.79,-15.27]}>
+   <mesh position={[0,0,-.63]} scale={[.37,.90,.09]}><sphereGeometry args={[1,24,16]}/>{metal()}</mesh>
+   <mesh geometry={bracket}>{brass()}</mesh>
+   <mesh position={[0,.84,-.32]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.067,.087,.58,12]}/>{metal()}</mesh>
+   <mesh position={[0,0,0]}><cylinderGeometry args={[radius*.91,radius*.91,1.16,6]}/><meshBasicMaterial color="#ffd37c" toneMapped={false}/></mesh>
+   <mesh position={[0,0,0]}><cylinderGeometry args={[radius*.98,radius*.98,1.19,6,1,true]}/><meshPhysicalMaterial color="#ffc260" roughness={.26} transparent opacity={.24} metalness={.10} side={T.DoubleSide} depthWrite={false}/></mesh>
+   {corners.map(([x,z],i)=>{
+     const [xx,zz]=corners[(i+1)%sides];
+     const pt=(t:number,y:number):[number,number,number]=>[x+(xx-x)*t,y,z+(zz-z)*t];
+     return <group key={i}>
+       {rod([x,low,z],[x,high,z],.039,"vertical")}
+       {rod([x,low,z],[xx,low,zz],.042,"lower")}
+       {rod([x,high,z],[xx,high,zz],.042,"upper")}
+       {rod(pt(0,-.60),pt(1,.02),.019,"d0")}
+       {rod(pt(0,-.02),pt(1,.60),.019,"d1")}
+       {rod(pt(0,.60),pt(1,-.02),.019,"d2")}
+       {rod(pt(0,.02),pt(1,-.60),.019,"d3")}
+     </group>
+   })}
+   <mesh position={[0,.69,0]}><cylinderGeometry args={[.37,.51,.14,6]}/>{metal()}</mesh>
+   <mesh position={[0,.89,0]}><cylinderGeometry args={[.10,.43,.33,6]}/>{brass()}</mesh>
+   <mesh position={[0,1.09,0]}><sphereGeometry args={[.084,14,10]}/>{brass()}</mesh>
+   <mesh position={[0,-.71,0]}><cylinderGeometry args={[.48,.29,.17,6]}/>{metal()}</mesh>
+   <mesh position={[0,-.85,0]}><cylinderGeometry args={[.24,.09,.16,6]}/>{brass()}</mesh>
+   <mesh position={[0,-.98,0]}><sphereGeometry args={[.075,14,10]}/>{brass()}</mesh>
+   <pointLight position={[0,0,.09]} color="#ffac46" intensity={20} distance={8} decay={2}/>
+ </group>
+}
+
+// A real corner yucca: tapered bark trunks and many rigid, sword-shaped,
+// subtly curving leaves in rosettes. The porcelain pot and soil have depth.
+function ClassicYucca(){
+ const leaf=useMemo(()=>{
+   const geo=new T.BufferGeometry(),p:number[]=[],uv:number[]=[],idx:number[]=[];
+   const steps=12;
+   for(let j=0;j<=steps;j++){const t=j/steps,w=.13*Math.pow(Math.sin(Math.PI*t),.77);
+     const z=.12*t*t,y=t;
+     p.push(-w,y,z,0,y,z+.055*Math.sin(Math.PI*t),w,y,z);
+     uv.push(0,t,.5,t,1,t);
+     if(j<steps){const k=j*3;idx.push(k,k+1,k+3,k+1,k+4,k+3,k+1,k+2,k+4,k+2,k+5,k+4);}
+   }
+   geo.setAttribute("position",new T.Float32BufferAttribute(p,3));geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return geo;
+ },[]);
+ const pot=useMemo(()=>[[0,0],[.57,0],[.66,.08],[.70,.20],[.81,.82],[.80,1.04],[.87,1.11],[.87,1.20],[.79,1.25],[.72,1.24],[.72,1.14]].map(([x,y])=>new T.Vector2(x,y)),[]);
+ const leafMat=useMemo(()=>{
+    const m=new T.MeshPhysicalMaterial({color:"#263b21",roughness:.55,clearcoat:.20,side:T.DoubleSide});
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader="varying vec2 yucaUV;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nyucaUV=uv;");
+      shader.fragmentShader="varying vec2 yucaUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+         float vein=exp(-pow((yucaUV.x-.5)*23.,2.));
+         float striations=.86+.14*sin(yucaUV.x*73.+yucaUV.y*5.);
+         float tip=smoothstep(.68,1.,yucaUV.y);
+         diffuseColor.rgb*=striations*mix(.72,1.26,yucaUV.y)*(1.-.18*tip);
+         diffuseColor.rgb+=vec3(.035,.032,.006)*vein;
+      `);
+    };return m;
+ },[]);
+ useEffect(()=>()=>{leaf.dispose();leafMat.dispose()},[leaf,leafMat]);
+ const stems=[{x:-.27,z:.04,h:2.91,r:.15},{x:.31,z:-.18,h:2.18,r:.11},{x:.13,z:.27,h:1.55,r:.09}];
+ return <group name="Potted three-dimensional yucca" position={[-9.65,-3.2,14.35]}>
+   <mesh rotation={[-Math.PI/2,0,0]} position={[0,.012,0]} raycast={()=>null}>
+    <planeGeometry args={[4.2,3.8]}/><shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec2 v;void main(){float a=.82*(1.-smoothstep(.13,.5,length(v-.5)));gl_FragColor=vec4(.012,.008,.003,a);}`}/>
+   </mesh>
+   <mesh><latheGeometry args={[pot,48]}/><meshPhysicalMaterial color="#44352b" metalness={.18} roughness={.37} clearcoat={.57}/></mesh>
+   {[.21,1.14].map(y=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[y>1?.84:.70,.025,8,48]}/><meshPhysicalMaterial color="#a67944" metalness={.68} roughness={.33}/></mesh>)}
+   <mesh position={[0,1.13,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.72,48]}/><meshStandardMaterial color="#292016" roughness={1}/></mesh>
+   {stems.map(({x,z,h,r},i)=><group position={[x,1.1,z]} key={i}>
+    <mesh position={[0,h/2,0]}><cylinderGeometry args={[r*.84,r,h,14,12]}/><meshStandardMaterial color="#846044" roughness={.91}/></mesh>
+    {Array.from({length:Math.floor(h/.20)},(_,j)=><mesh key={j} position={[0,.12+j*.2,0]} rotation={[-Math.PI/2,.08*Math.sin(j),0]}><torusGeometry args={[r*(1-.12*j/(h/.2)),.014,5,14]}/><meshStandardMaterial color="#58412e" roughness={.89}/></mesh>)}
+    {Array.from({length:28},(_,j)=>{
+      const a=j*2.399963,layer=j%4,len=.76+.40*(layer/3)+.19*Math.sin(j*4.2+i);
+      const tilt=(.35+.32*layer+.13*Math.cos(j*2.7));
+      return <group key={j} position={[0,h-.06,.0]} rotation={[0,a,0]}>
+        <mesh geometry={leaf} material={leafMat} rotation={[tilt,0,.04*Math.sin(j)]} scale={[.88+.20*Math.sin(j),len,.85]}/>
+      </group>
+    })}
+   </group>)}
+   <pointLight position={[.5,3.2,-1]} color="#ffca82" intensity={4} distance={4.5}/>
+ </group>
+}
+
 function Fireplace3D({hearth}:{hearth:T.Texture}){
  const textures=useMemo(()=>({
   stone:croppedTexture(hearth,[.366,.318,.028,.039],256,256),
   mantle:croppedTexture(hearth,[.410,.217,.035,.041],256,256),
-  fire:croppedTexture(hearth,[.421,.291,.158,.171],512,512),
   brick:croppedTexture(hearth,[.425,.298,.035,.092],128,256)
  }),[hearth]);
  useEffect(()=>()=>Object.values(textures).forEach(t=>t.dispose()),[textures]);
@@ -154,7 +449,7 @@ function Fireplace3D({hearth}:{hearth:T.Texture}){
  return <group name="Royal Classic recessed three dimensional fireplace">
    {/* Back mass and masonry lined firebox; the front is genuinely open. */}
    <mesh position={[0,-1.45,-15.89]}><boxGeometry args={[7.65,3.55,.17]}/>{darkStone()}</mesh>
-   <mesh position={[0,-1.49,-15.76]} raycast={()=>{}}><planeGeometry args={[5.22,2.95]}/><meshBasicMaterial map={textures.fire} toneMapped={false}/></mesh>
+   <FireboxBrickwall/>
    <mesh position={[0,-2.92,-15.04]}><boxGeometry args={[5.45,.16,1.48]}/>{darkStone()}</mesh>
    {[-1,1].map(side=><group key={side}>
      <mesh position={[side*2.74,-1.48,-15.10]}><boxGeometry args={[.25,2.95,1.58]}/>{darkStone()}</mesh>
@@ -177,7 +472,8 @@ function Fireplace3D({hearth}:{hearth:T.Texture}){
    </RoundedBox>
    {/* The projected hearth slab rests on the actual oak floor. */}
    <RoundedBox args={[8.67,.22,2.23]} radius={.065} smoothness={3} position={[0,-3.09,-14.88]}>{stone("#9e9a90")}</RoundedBox>
-   <pointLight position={[0,-1.14,-15.0]} color="#ff7825" intensity={15} distance={5.5} decay={2}/>
+   <LivingFire/>
+   <MantelObjects/>
  </group>;
 }
 
@@ -192,6 +488,8 @@ export default function ClassicStudy(){
  return <>
   <OakRoom hearth={hearth} room={room}/>
   <Fireplace3D hearth={hearth}/>
+  <ClassicWallLantern/>
+  <ClassicYucca/>
   <ClassicArmchairs reference={hearth}/>
   <RoundTableBody
    slab={<meshPhysicalMaterial map={stone} color="#674936" roughness={.22} metalness={.21} clearcoat={.91}/>}

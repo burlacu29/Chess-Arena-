@@ -490,7 +490,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
   const pieceScale: [number, number, number] = futuristic || cosmic || yin
     ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
     : styleMode === "classic"
-      ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
+      ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836*standardBoardScale, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
       : [plainScale*widthFactor, styleMode==="zen"&&type!=="p" ? .836*standardBoardScale/zenCameraScale : plainScale, plainScale*widthFactor];
   // Both colours use the same lateral horse profile in every room.
   const knightYaw = type === "n" ? -Math.PI/2 : 0;

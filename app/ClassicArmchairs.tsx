@@ -146,8 +146,10 @@ function Armchair({ x, z, yaw, grain, reference, cushion, arm, welt }: {
   const leather = (color: string, seat = false) => <meshPhysicalMaterial color={color} bumpMap={grain}
     bumpScale={.030} roughness={.28} specularIntensity={.72} specularColor="#d9833a"
     sheen={.16} sheenColor="#a7592c" sheenRoughness={.56}
+    customProgramCacheKey={()=>"classic-leather-shadow-v5-"+(seat?"seat":"body")}
     onBeforeCompile={shader => {
       shader.uniforms.leatherSeat = {value: seat ? 1 : 0};
+      shader.uniforms.leatherOuterSide = {value: x>0?1:-1};
       shader.uniforms.leatherReference = {value: reference};
       shader.uniforms.leatherFire = {value: hearthFlame};
       const coordinates = "varying vec3 leatherPoint;\nvarying vec3 leatherWorld;\nvarying vec3 leatherObjectNormal;\n";
@@ -158,7 +160,7 @@ function Armchair({ x, z, yaw, grain, reference, cushion, arm, welt }: {
           leatherWorld = (modelMatrix * vec4(position, 1.)).xyz;
         `);
       shader.fragmentShader = coordinates + `
-        uniform float leatherSeat;
+        uniform float leatherSeat,leatherOuterSide;
         uniform sampler2D leatherReference;
         uniform vec3 leatherFire;
         float photographedGrain(vec2 p) {
@@ -183,7 +185,11 @@ function Armchair({ x, z, yaw, grain, reference, cushion, arm, welt }: {
           float seatRear = 1. - smoothstep(-1.22, -.45, leatherPoint.z);
           float seatUnderside = 1. - smoothstep(-.25, -.065, leatherPoint.y);
           float seatContact = max(seatEdge * .85, max(seatRear, seatUnderside));
-          float contact = mix(1., 1. - .94 * seatContact, leatherSeat);
+          // Shade the outer half of each seat, away from the hearth.
+          // The softly curved penumbra follows the upholstered cushion.
+          float outerSeat=smoothstep(.02,1.10,leatherPoint.x*leatherOuterSide);
+          float rearShade=.76+.24*smoothstep(-.30,1.05,leatherPoint.z);
+          float contact = mix(1., (1. - .94 * seatContact)*(1.-.49*outerSeat*rearShade), leatherSeat);
 
           vec3 n = inverseTransformDirection(normal, viewMatrix);
           vec3 eye = normalize(cameraPosition - leatherWorld);
