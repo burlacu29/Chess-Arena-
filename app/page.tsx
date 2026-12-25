@@ -3,6 +3,7 @@ import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
+import YinYangRoom, {YinSquare} from "./YinYangRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch } from "./MatchMenu";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -111,7 +112,7 @@ function geometryWithSculptedEdges(source:THREE.BufferGeometry){
   return geometry;
 }
 
-function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; nonPawn?:boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, yin = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; yin?:boolean; nonPawn?:boolean }) {
   const pawn=url.includes("_pawn_");
   const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
@@ -163,6 +164,25 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 #include <opaque_fragment>
               `);
             };
+          }
+          if(yin){
+            const dark=url.includes("_dark");
+            object.material=new THREE.MeshPhysicalMaterial({
+              color:dark?(pawn?"#111111":"#070707"):(pawn?"#979797":"#f2f2f2"),metalness:pawn?.06:dark?.36:.15,
+              roughness:pawn?.28:.095,clearcoat:pawn?.26:1,clearcoatRoughness:pawn?.20:.045
+            });
+            if(pawn){
+              const pawnMat=object.material as THREE.MeshPhysicalMaterial;
+              pawnMat.customProgramCacheKey=()=>dark?"yin-pawn-shaded-black":"yin-pawn-shaded-gray";
+              pawnMat.onBeforeCompile=shader=>{
+                shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+                  vec3 yinPawnN=inverseTransformDirection(normal,viewMatrix);
+                  float upper=smoothstep(-.40,.73,yinPawnN.y);
+                  outgoingLight*=(.58+.42*upper)*.833333;
+                  #include <opaque_fragment>
+                `);
+              };
+            }
           }
           object.castShadow = true;
         object.receiveShadow = true;
@@ -360,11 +380,11 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     // predetermined x/y stripe masks or flat colour panels on the pieces.
     if (!pawn) {
       const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_");
-      const tone=crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
+      const tone=yin ? (black?"vec3(.31)":"vec3(.45)") : crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
         : classic ? (black?"vec3(.43,.11,.015)":"vec3(.47,.22,.07)")
         : zen ? (black?"vec3(.24,.13,.042)":"vec3(.32,.23,.11)")
         : (black?"vec3(.53,.19,.025)":"vec3(.72,.34,.075)");
-      const edge=crystal ? (black?"vec3(.12,.48,.96)":"vec3(.62,.85,1.)")
+      const edge=yin ? (black?"vec3(.98)":"vec3(1.)") : crystal ? (black?"vec3(.12,.48,.96)":"vec3(.62,.85,1.)")
         : classic ? (black?"vec3(.92,.33,.06)":"vec3(1.,.66,.25)")
         : zen ? (black?"vec3(.57,.33,.12)":"vec3(.89,.73,.44)")
         : (black?"vec3(1.,.45,.08)":"vec3(1.,.74,.35)");
@@ -414,9 +434,9 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   // keeps the sculpted body volumetric, not a flat outline.
                   outgoingLight+=roomLight*${black?".045":".18"}*(.30+.70*max(leftKey,upperKey));
                 `:""}
-                outgoingLight*=${black?".90":".96"};
-                outgoingLight+=${tone}*sideWeight*(silhouettePiece*${black?".80":".60"}+bevelLight*${horse||bishop?".45":".74"});
-                outgoingLight+=${edge}*sideWeight*(edgeCore*${black?".35":".34"}+bevelLight*upperKey*${black?".25":".36"});
+                outgoingLight*=${yin?(black?".75":".80"):black?".90":".96"};
+                outgoingLight+=${tone}*sideWeight*(silhouettePiece*${black?".80":".60"}+bevelLight*${yin?".93":horse||bishop?".45":".74"});
+                outgoingLight+=${edge}*sideWeight*(edgeCore*${yin?".56":black?".35":".34"}+bevelLight*upperKey*${black?".25":".36"});
                 outgoingLight+=${cool}*rightKey*creasePiece*${black?".27":".22"};
                 // Reflect a narrow, tall white light panel from the viewer's
                 // left. Its footprint is evaluated in the real reflected ray
@@ -429,18 +449,18 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 float whiteLong=(1.-smoothstep(.045,.15,whiteWidth))*smoothstep(.22,.62,whiteFacing)
                   *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
                 float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
-                outgoingLight+=vec3(.99,.99,1.)*whiteLong*onSide*${black?".58":".38"};
+                outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${yin?(black?".72":".52"):black?".58":".38"};
               }
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+"-true-sculpted-white-v3-"+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, planet, gardenMaps, nonPawn, city]);
+  }, [scene, classic, crystal, zen, cosmic, yin, planet, gardenMaps, nonPawn, city]);
   return <primitive object={model} />;
 }
 
@@ -454,12 +474,13 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 }) {
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
-  const glassPieceWidth = .836 * ((futuristic || cosmic) ? standardBoardScale / classicBoardScale : zenCameraScale);
+  const yin = styleMode === "yin";
+  const glassPieceWidth = .836 * ((futuristic || cosmic || yin) ? standardBoardScale / classicBoardScale : zenCameraScale);
   // The chosen back-rank width: two 14% increases, followed by an 8% reduction.
   // Height and pawn scale are unchanged across every room.
   const widthFactor = type === "p" ? 1 : 1.14 * 1.14 * .92;
   const plainScale = styleMode === "zen" ? .836*standardBoardScale/classicBoardScale : 1;
-  const pieceScale: [number, number, number] = futuristic || cosmic
+  const pieceScale: [number, number, number] = futuristic || cosmic || yin
     ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
     : styleMode === "classic"
       ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
@@ -479,9 +500,9 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
         event.stopPropagation();
         onClick();
       }}>
-      {(futuristic || cosmic) && <Contact radius={.63}/>}
+      {(futuristic || cosmic || yin) && <Contact radius={.63}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} nonPawn={type !== "p"} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} nonPawn={type !== "p"} />
       </Suspense>
     </group>
   );
@@ -792,7 +813,7 @@ position={[x, 0, z]}
 onClick={(e) => { e.stopPropagation(); play(square); }}
 >
 <boxGeometry args={[1, 0.16, 1]}/>
-{styleMode==="cosmic" && selected!==square ? <CosmicSquare light={light}/> : styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
+{styleMode==="yin" && selected!==square ? <YinSquare light={light}/> : styleMode==="cosmic" && selected!==square ? <CosmicSquare light={light}/> : styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
 </mesh>
 {piece && (
 <Piece
@@ -808,7 +829,7 @@ styleMode={styleMode}
 );
 }
 }
- if (styleMode === "futuristic" || styleMode === "cosmic") return <>{squares}</>;
+ if (styleMode === "futuristic" || styleMode === "cosmic" || styleMode==="yin") return <>{squares}</>;
  return (
 <>
       {/* royal-zen-light */}
@@ -957,6 +978,7 @@ fontFamily: "Arial, sans-serif"
     position: "relative",  
     height: "auto",
     aspectRatio: style === "zen" && wideZen ? "1.38" : "1.26",
+    filter: style==="yin"?"grayscale(1)":undefined,
     minHeight: 0,
     padding: 0,
     background: style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
@@ -975,8 +997,8 @@ fontFamily: "Arial, sans-serif"
         value={style}
         onChange={(e) => {setWideZen(false);setStyle(e.target.value);}}
         style={{
-          background: style === "futuristic" ? "#071521" : "#271a37",
-          color: style === "futuristic" ? "#dbf6ff" : "#f4d99b",
+          background: style === "yin" ? "#202020" : style === "futuristic" ? "#071521" : "#271a37",
+          color: style === "yin" ? "#f2f2f2" : style === "futuristic" ? "#dbf6ff" : "#f4d99b",
           border: "1px solid #9872bd",
           borderRadius: 8,
           padding: "9px 14px"
@@ -986,6 +1008,7 @@ fontFamily: "Arial, sans-serif"
         <option value="futuristic">Royal Futuristic</option>
         <option value="cosmic">Royal Cosmic</option>
         <option value="zen">Royal Zen</option>
+        <option value="yin">Royal Yin &amp; Yang</option>
       </select>
   </div>
 </div>
@@ -1010,7 +1033,11 @@ fontFamily: "Arial, sans-serif"
         onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
         onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
         onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
-      {style === "cosmic" ? (
+      {style === "yin" ? (
+        <Canvas key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+          <Suspense fallback={null}><YinYangRoom angle={angle}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={perspective.side}/></YinYangRoom></Suspense>
+        </Canvas>
+      ) : style === "cosmic" ? (
         <Canvas key="royal-cosmic" dpr={[1,1.5]} frameloop="demand" onCreated={({gl})=>{gl.transmissionResolutionScale=.65;}} camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}>
             <CosmicRoom angle={angle}>
