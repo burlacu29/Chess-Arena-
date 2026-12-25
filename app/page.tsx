@@ -403,8 +403,9 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           if(roomMap) shader.uniforms.pieceRoomReflection={value:roomMap};
           shader.vertexShader="attribute float sculptedEdge; varying float pieceCrease;\n"+
             shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\npieceCrease=sculptedEdge;");
+          if(zen) shader.vertexShader="varying vec3 zenRankWorld;\n"+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nzenRankWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
           shader.fragmentShader=(roomMap?"uniform sampler2D pieceRoomReflection;\n":"")+
-            "varying float pieceCrease;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+            "varying float pieceCrease;\n"+(zen?"varying vec3 zenRankWorld;\n":"")+shader.fragmentShader.replace("#include <opaque_fragment>",`
               {
                 vec3 nPiece=normalize(normal), eyePiece=normalize(vViewPosition);
                 vec3 rayPiece=reflect(-eyePiece,nPiece);
@@ -438,6 +439,12 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 outgoingLight+=${tone}*sideWeight*(silhouettePiece*${black?".80":".60"}+bevelLight*${yin?".93":horse||bishop?".45":".74"});
                 outgoingLight+=${edge}*sideWeight*(edgeCore*${yin?".56":black?".35":".34"}+bevelLight*upperKey*${black?".25":".36"});
                 outgoingLight+=${cool}*rightKey*creasePiece*${black?".27":".22"};
+                ${zen?`
+                  vec3 toZenLamp=vec3(7.344,.265,-9.556)-zenRankWorld;
+                  float zenLampFalloff=1./(1.+.012*dot(toZenLamp,toZenLamp));
+                  float warmLamp=pow(max(0.,dot(worldRayPiece,normalize(toZenLamp))),28.);
+                  outgoingLight+=vec3(1.,.61,.14)*warmLamp*zenLampFalloff*(.42+.58*creasePiece)*${black?"1.22":".80"};
+                `:""}
                 // Reflect a narrow, tall white light panel from the viewer's
                 // left. Its footprint is evaluated in the real reflected ray
                 // so it curves around the sculpted mouldings and changes
@@ -454,7 +461,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-v4-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
@@ -477,14 +484,14 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
   const yin = styleMode === "yin";
   const glassPieceWidth = .836 * ((futuristic || cosmic || yin) ? standardBoardScale / classicBoardScale : zenCameraScale);
   // The chosen back-rank width: two 14% increases, followed by an 8% reduction.
-  // Height and pawn scale are unchanged across every room.
+  // Keep back-rank world-space height aligned to Futuristic for Zen; pawn scale remains unchanged.
   const widthFactor = type === "p" ? 1 : 1.14 * 1.14 * .92;
   const plainScale = styleMode === "zen" ? .836*standardBoardScale/classicBoardScale : 1;
   const pieceScale: [number, number, number] = futuristic || cosmic || yin
     ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
     : styleMode === "classic"
       ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
-      : [plainScale*widthFactor, plainScale, plainScale*widthFactor];
+      : [plainScale*widthFactor, styleMode==="zen"&&type!=="p" ? .836*standardBoardScale/zenCameraScale : plainScale, plainScale*widthFactor];
   // Both colours use the same lateral horse profile in every room.
   const knightYaw = type === "n" ? -Math.PI/2 : 0;
   const base = CHESS_MODELS[type];
@@ -565,7 +572,8 @@ function ZenGarden({children}:{children:React.ReactNode}) {
 function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THREE.Texture[],piece:boolean,light:boolean,pawn=false){
   shader.uniforms.gardenView={value:maps[0]};
   shader.uniforms.woodView={value:maps[1]};
-  shader.fragmentShader="uniform sampler2D gardenView, woodView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+  shader.vertexShader="varying vec3 zenWorld;\n"+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nzenWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
+  shader.fragmentShader="varying vec3 zenWorld;uniform sampler2D gardenView, woodView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
     vec3 zenRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
     float zenU=fract(.49+atan(zenRay.x,-zenRay.z)/6.2831853);
     vec3 canopy=texture2D(gardenView,vec2(zenU,clamp(.42+.37*zenRay.y,.02,.98)),2.).rgb;
@@ -576,6 +584,12 @@ function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THRE
     vec3 reflectedZen=mix(walnut*.13,tint,smoothstep(-.75,.13,zenRay.y));
     float glossZen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
     outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?(pawn?"(.17+.16*glossZen)":"(.49+glossZen)"):"(.34+.4*glossZen)"};
+    // Fixed world-space reflection of the warm lantern at the right corner.
+    vec3 lantern=vec3(8.3*.8848,(-3.2+3.5)*.8848,-10.8*.8848);
+    vec3 toLantern=lantern-zenWorld;
+    float lampFalloff=1./(1.+.012*dot(toLantern,toLantern));
+    float lampSpec=pow(max(0.,dot(zenRay,normalize(toLantern))),${pawn?"22.":piece?"34.":"17."});
+    outgoingLight+=vec3(1.,.62,.16)*lampSpec*lampFalloff*${pawn?".14":piece?".84":".42"};
     #include <opaque_fragment>
   `);
 }

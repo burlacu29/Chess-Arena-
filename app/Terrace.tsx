@@ -8,20 +8,27 @@ import {Contact} from "./FutureRoom";
 import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 
-function Lamp({post=0}:{post?:number}){
+function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
  return <group>
   {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color="#53220d"/></mesh>}
-  <Contact radius={1.5}/>
-  <group position={[0,post,0]}>
+  <Contact radius={feature?2.45:1.5}/>
+  <group position={[0,post,0]} scale={feature?[1.14,1.08,1.14]:1}>
    {[.12,.33,1.53,1.81].map((y,i)=><mesh key={y} position={[0,y,0]}>
     <boxGeometry args={i===0||i===3?[1.32,.16,1.32]:[1.13,.075,1.13]}/><meshStandardMaterial color="#49200a"/></mesh>)}
-   <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color="#ffe7ab" toneMapped={false}/></mesh>
+   <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color={feature?"#ffdb83":"#ffe7ab"} toneMapped={false}/></mesh>
    {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
     {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color="#56220c"/></mesh>)}
    </group>)}
    <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/><meshStandardMaterial color="#55240f" metalness={.48}/></mesh>
    <mesh position={[0,2.4,0]}><sphereGeometry args={[.115,12,10]}/><meshStandardMaterial color="#b5762b"/></mesh>
-   <pointLight position={[0,1,0]} color="#ff9e38" intensity={30} distance={7}/>
+   {feature && <>
+    {[-1,1].map(s=><React.Fragment key={s}>
+     <RoundedBox position={[s*.56,1,.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#673912" roughness={.31} clearcoat={.38}/></RoundedBox>
+     <RoundedBox position={[s*.56,1,-.56]} args={[.13,1.74,.13]} radius={.023}><meshPhysicalMaterial color="#673912" roughness={.31} clearcoat={.38}/></RoundedBox>
+    </React.Fragment>)}
+    <RoundedBox args={[1.44,.14,1.44]} position={[0,.18,0]} radius={.045}><meshPhysicalMaterial color="#805022" roughness={.31} clearcoat={.45}/></RoundedBox>
+   </>}
+   <pointLight position={[0,1,0]} color={feature?"#ffc04c":"#ff9e38"} intensity={feature?44:30} distance={feature?17:7}/>
    <sprite position={[0,1,0]} scale={[3.4,3.4,1]}>
     <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending}
      vertexShader={`varying vec2 v;void main(){v=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*3.4;p.z+=.84;gl_Position=projectionMatrix*p;}`}
@@ -283,17 +290,11 @@ function GardenTransition({deck,garden}:{deck:T.Texture;garden:T.Texture}){
 }
 
 export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
- const {size}=useThree();
  const deck=useLoader(T.TextureLoader,"/backgrounds/cedar.png");
  deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
  const garden=useLoader(T.TextureLoader,"/backgrounds/sakura-orbit.png");
  garden.colorSpace=T.SRGBColorSpace;
- const uniforms=useMemo(()=>({garden:{value:garden},angle:{value:0},aspect:{value:1}}),[garden]);
- const bg=useRef<T.ShaderMaterial>(null);
- useLayoutEffect(()=>{if(bg.current){
-   bg.current.uniforms.angle.value=angle;
-   bg.current.uniforms.aspect.value=size.width/size.height;
- }},[angle,size.width,size.height]);
+ const uniforms=useMemo(()=>({garden:{value:garden},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()}}),[garden]);
  return <group position={[0,-3.2,0]}>
   {/* In normal play use the exact Futuristic lens, orbit radius and frame.
        Translate the camera and target together to account for the minute
@@ -301,24 +302,35 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
    <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:.95}
      showTableRim={!wide} frameDrop={wide?0:roundTableFrameDrop}
      verticalShift={wide?0:.08*(zenCameraScale-1)}/>
-  <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
+  {/* The distant garden is a fixed world-space cylinder. We trace camera
+      rays to its far boundary, so no panorama UV is animated by the orbit.
+      The terrace, grass, hedge, foliage and path remain stationary. */}
+  <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}
+    onBeforeRender={(_renderer,_scene,camera)=>{uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);uniforms.cameraWorld.value.copy(camera.matrixWorld);}}>
     <planeGeometry args={[2,2]}/>
-    <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
+    <shaderMaterial depthWrite={false} uniforms={uniforms}
      vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`}
-     fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform float angle,aspect;
+     fragmentShader={`varying vec2 v;uniform sampler2D garden;uniform mat4 inverseProjection,cameraWorld;
      void main(){
-       // Match the 3:1 source aspect, allowing for the seam overlap.
-       float zoom=min(1.4784,3.498/aspect);
-       // Project horizontal rays onto a cylindrical panorama. Filter across the wrap
-       // using continuous coordinates so the mip level never jumps at 360 degrees.
-       float x=aspect*(v.x-.5);
-       float longitude=atan(.65*x)/.65;
-       float t=fract(.533+longitude*zoom/(3.*.94)-angle/6.2831853);
-       float y=clamp(.99+(v.y-1.)*zoom,.001,.999);
+       vec4 nearPoint=inverseProjection*vec4(v*2.-1.,-1.,1.);
+       vec3 ray=normalize(mat3(cameraWorld)*(nearPoint.xyz/nearPoint.w));
+       vec3 origin=cameraWorld[3].xyz;
+       const float ring=26.30;
+       float a=max(.0001,dot(ray.xz,ray.xz));
+       float b=dot(origin.xz,ray.xz),cc=dot(origin.xz,origin.xz)-ring*ring;
+       float disc=b*b-a*cc;
+       float travel=(-b+sqrt(max(0.,disc)))/a;
+       vec3 hit=origin+ray*max(travel,0.);
+       // At the outer edge of the wide view use the same fixed sky direction.
+       if(disc<0.||travel<0.)hit=vec3(ray.x*ring,origin.y+ray.y*ring,ray.z*ring);
+       float longitude=atan(hit.x,-hit.z);
+       float continuous=.533+3.*longitude/6.2831853;
+       float t=fract(continuous);
+       float y=clamp(.79+(hit.y+3.20)*.058,.001,.999);
        // Cover the curved trunk with shrubs from the same panorama, keeping the blossoms.
        float u=.94*t;
-       vec2 du=vec2(dFdx(longitude)*zoom/3.,0.);
-       vec2 dv=vec2(0.,dFdy(y));
+       vec2 du=vec2(.94*dFdx(continuous),0.);
+       vec2 dv=vec2(.94*dFdy(continuous),dFdy(y));
        vec3 c=textureGrad(garden,vec2(u,y),du,dv).rgb;
        float mask=smoothstep(.115,.166,u)*(1.-smoothstep(.405,.50,u));
        float edge=.795+.025*sin(75.*u)+.018*sin(131.*u);
@@ -344,14 +356,22 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
      vec2 dir=normalize(cameraPosition.xz-world.xz);
      vec2 lights[4];
      lights[0]=vec2(-7.35,-9.);lights[1]=vec2(6.9,-9.);
-     lights[2]=vec2(7.5,3.8);lights[3]=vec2(1.3,-10.65);
+     lights[2]=vec2(7.5,3.8);lights[3]=vec2(8.3,-10.8);
      for(int i=0;i<4;i++){
        vec2 q=p-lights[i];
        float s=dot(q,dir);
        float w=length(q-dir*s);
        float spec=exp(-w*w*3.-abs(s-1.6)*.52);
-       c+=vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
+       c+=i==3 ? vec3(1.,.56,.115)*(.90*exp(-length(q)*.54)+spec*(.44+timber.r*4.2)) : vec3(1.,.34,.046)*(.59*exp(-length(q)*.7)+spec*(.24+timber.r*3.));
      }
+     // Strong contact and a soft elongated post shadow on the timber; it
+     // remains anchored to the lamp, regardless of the viewing direction.
+     vec2 postShadow=p-lights[3];
+     float shadowContact=exp(-dot(postShadow,postShadow)*2.1);
+     vec2 away=normalize(vec2(.63,-.78));
+     float along=dot(postShadow,away),across=length(postShadow-away*along);
+     float castShadow=exp(-across*across*5.)*smoothstep(-.15,.22,along)*(1.-smoothstep(.72,2.4,along));
+     c*=1.-.56*shadowContact-.24*castShadow;
      c*=1.-smoothstep(15.7,17.3,length(p))*.38;
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
@@ -360,7 +380,7 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
   <GardenTransition deck={deck} garden={garden}/>
   <group scale={1.28} position={[-8.75,.01,2.1]} rotation={[0,1.26,0]}><Chair/></group>
   <group scale={1.28} position={[8.75,.01,-2.1]} rotation={[0,-1.26,0]}><Chair/></group>
-  <group position={[1.3,.01,-10.65]}><Lamp post={2.5}/></group>
+  <group position={[8.3,.01,-10.8]}><Lamp post={2.5} feature/></group>
   <group position={[-7.35,.01,-9]}><Lamp/></group>
   <group position={[6.9,.01,-9]}><Lamp/></group>
   <group position={[7.5,.01,3.8]}><Lamp/></group>
