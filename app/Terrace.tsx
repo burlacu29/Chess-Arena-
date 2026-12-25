@@ -13,10 +13,20 @@ function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
  return <group>
   {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color={feature?zenInkTimber:"#53220d"} roughness={.73}/></mesh>}
   <Contact radius={feature?2.45:1.5}/>
+  {feature&&post>0&&<group name="Turned dark timber lantern foot">
+    <mesh castShadow receiveShadow>
+      <latheGeometry args={[[[0,0],[.55,0],[.62,.045],[.62,.125],[.59,.18],[.47,.22],[.44,.28],[.51,.34],[.50,.40],[.38,.46],[.28,.54],[.23,.66],[.22,.72],[.18,.74],[0,.74]].map(([r,y])=>new T.Vector2(r,y)),64]}/>
+      <meshPhysicalMaterial color="#21150f" roughness={.24} metalness={.29} clearcoat={.85} clearcoatRoughness={.10}/>
+    </mesh>
+    {[{r:.60,y:.11},{r:.48,y:.35},{r:.25,y:.62}].map(({r,y})=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}>
+      <torusGeometry args={[r,.022,10,64]}/><meshPhysicalMaterial color="#1b100b" roughness={.22} metalness={.32} clearcoat={.90} clearcoatRoughness={.095}/>
+    </mesh>)}
+  </group>}
+
   <group position={[0,post,0]} scale={feature?[1.14,1.08,1.14]:1}>
    {[.12,.33,1.53,1.81].map((y,i)=><mesh key={y} position={[0,y,0]}>
     <boxGeometry args={i===0||i===3?[1.32,.16,1.32]:[1.13,.075,1.13]}/><meshStandardMaterial color={feature?"#342014":"#49200a"} roughness={.65}/></mesh>)}
-   <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color={feature?"#ffdb83":"#ffe7ab"} toneMapped={false}/></mesh>
+   <mesh position={[0,1,0]}><boxGeometry args={[.93,1.6,.93]}/><meshBasicMaterial color={feature?"#ffd48a":"#ffe7ab"} toneMapped={false}/></mesh>
    {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
     {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color={feature?"#361a10":"#56220c"} roughness={.58}/></mesh>)}
    </group>)}
@@ -29,7 +39,7 @@ function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
        <planeGeometry args={[.93,1.60]}/>
        <shaderMaterial transparent depthWrite={false}
          vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
-         fragmentShader={`varying vec2 v;void main(){float edge=min(min(v.x,1.-v.x),min(v.y,1.-v.y));float shadow=.73*(1.-smoothstep(.0,.18,edge));gl_FragColor=vec4(.072,.030,.009,shadow);}`}/>
+         fragmentShader={`varying vec2 v;void main(){float edge=min(min(v.x,1.-v.x),min(v.y,1.-v.y));float shadow=.73*(1.-smoothstep(.0,.18,edge));float core=.31*exp(-dot((v-.5)*vec2(4.0,2.4),(v-.5)*vec2(4.0,2.4)));float a=shadow+core*(1.-shadow);vec3 c=mix(vec3(.072,.030,.009),vec3(1.,.43,.10),core*(1.-shadow)/max(.001,a));gl_FragColor=vec4(c,a);}`}/>
       </mesh>
     </group>)}
     {[-1,1].map(s=><React.Fragment key={s}>
@@ -441,19 +451,29 @@ function GardenStairs({deck}:{deck:T.Texture}){
        <RoundedBox args={[2.55,.14,.56]} radius={.023} position={[0,-.345,.49]} material={timber} castShadow receiveShadow/>
        <mesh position={[0,-.126,.285]} material={timber}><boxGeometry args={[2.38,.043,.045]}/></mesh>
        <mesh position={[0,-.273,.768]} material={timber}><boxGeometry args={[2.51,.039,.045]}/></mesh>
-       {/* A pair of slender wooden handrails follows the stair slope.
-           The posts stand on the actual upper deck and lower tread. */}
-       {[-1,1].map(side=><group key={side} position={[side*1.10,0,0]}>
-         {[{z:-.37,base:-.014},{z:.67,base:-.275}].map(({z,base})=>
-           <group key={z} position={[0,base,z]}>
-             <RoundedBox args={[.145,1.10,.145]} position={[0,.55,0]} radius={.018} material={timber} castShadow/>
-             <RoundedBox args={[.194,.065,.194]} position={[0,1.11,0]} radius={.018} material={timber}/>
-             <RoundedBox args={[.198,.078,.198]} position={[0,.042,0]} radius={.012} material={timber}/>
-           </group>)}
-         {[.65,1.10].map(h=><RoundedBox key={h} args={[h>1?.165:.105,h>1?.12:.082,1.22]}
-           position={[0,h-.1445,.15]} rotation={[Math.atan2(.261,1.04),0,0]}
-           radius={.025} material={timber} castShadow/>)}
-       </group>)}
+       {/* Continue the fence at its actual corner, tapering the handrails
+           inward on the stair landing toward the flagstone walk. */}
+       {[-1,1].map(side=>{
+         const points=[new T.Vector3(side*19.64*Math.sin(.095),1.28,19.64*Math.cos(.095)-20.19),
+                       new T.Vector3(side*1.15,1.10,-.02),new T.Vector3(side*1.13,.825,.755)];
+         const lower=[points[0].clone().setY(.36),points[1].clone().setY(.52),points[2].clone().setY(.36)];
+         return <group key={side}>
+           {points.slice(1).map((p,i)=>{
+             const base=i===0?-.13:-.275,h=p.y-base;
+             return <group key={i} position={[p.x,base,p.z]}>
+               <RoundedBox args={[.145,h,.145]} position={[0,h*.5,0]} radius={.018} material={timber} castShadow/>
+               <RoundedBox args={[.194,.065,.194]} position={[0,h+.012,0]} radius={.018} material={timber}/>
+               <RoundedBox args={[.198,.078,.198]} position={[0,.041,0]} radius={.012} material={timber}/>
+             </group>;
+           })}
+           {[points,lower].map((row,band)=>row.slice(1).map((end,i)=>{
+             const start=row[i],delta=end.clone().sub(start),mid=start.clone().add(end).multiplyScalar(.5);
+             const orient=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),delta.clone().normalize());
+             return <RoundedBox key={band+"-"+i} args={[band?.105:.165,band?.082:.12,delta.length()+.085]}
+               position={mid} quaternion={orient} radius={.025} material={timber} castShadow/>;
+           }))}
+         </group>;
+       })}
 
      </group>;
    })}
@@ -601,8 +621,8 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
    const wood=bowlWood.clone();
    wood.colorSpace=T.SRGBColorSpace;
    wood.repeat.set(1,1);wood.offset.set(0,0);wood.needsUpdate=true;
-   const mat=new T.MeshPhysicalMaterial({map:wood,color:"#59321c",roughness:.105,clearcoat:1,clearcoatRoughness:.045,envMapIntensity:.40});
-   mat.customProgramCacheKey=()=>"zen-altar-walnut-neutral-gloss-v3";
+   const mat=new T.MeshPhysicalMaterial({map:wood,color:"#59321c",roughness:.19,clearcoat:.83,clearcoatRoughness:.08,envMapIntensity:.23});
+   mat.customProgramCacheKey=()=>"zen-altar-walnut-satin-match-v4";
    mat.onBeforeCompile=shader=>{
      shader.uniforms.altarGarden={value:garden};
      shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
@@ -625,8 +645,8 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
        // brightness pattern through neutral warm lacquer instead of its red hues.
        float landscapeLuma=dot(landscape,vec3(.2126,.7152,.0722));
        vec3 reflectedWalnut=vec3(.75,.64,.50)*landscapeLuma;
-       outgoingLight=outgoingLight*(1.-.19*lacquer)+reflectedWalnut*.50*lacquer;
-       outgoingLight+=vec3(.88,.52,.24)*falloff*gloss+vec3(.34,.24,.16)*sky;
+       outgoingLight=outgoingLight*(1.-.19*lacquer)+reflectedWalnut*.19*lacquer;
+       outgoingLight+=vec3(.53,.27,.078)*falloff*gloss+vec3(.17,.11,.061)*sky;
        // Soft bowl contact and a directional shadow away from the raised lantern.
        vec2 p=zenSlabDisk*3.;
        float contact=exp(-dot(p,p)*.98);

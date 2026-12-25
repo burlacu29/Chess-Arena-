@@ -476,12 +476,22 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   float ivoryEdge=max(creasePiece*.85,silhouettePiece);
                   float floorBand=clamp(floorRay*oneSide*ivoryEdge*.54,0.,.48);
                   outgoingLight=mix(outgoingLight,vec3(.135,.076,.039),floorBand);
+                  // The opposite grazing bevel picks up the green hedge.
+                  // No tint is painted across the ivory face.
+                  float gardenDir=.64+.36*smoothstep(-.56,.36,worldRayPiece.y);
+                  float gardenSide=smoothstep(.02,.54,nPiece.x);
+                  float greenContour=max(creasePiece*.93,(1.-smoothstep(.10,.56,facingPiece))*smoothstep(.12,.62,nPiece.x));
+                  float greenRim=clamp(gardenDir*gardenSide*greenContour*1.28,0.,.76);
+                  vec3 leafRef=vec3(.10,.38,.035)+roomLight*vec3(.06,.17,.025);
+                  vec3 gardenGlaze=outgoingLight*vec3(.16,.67,.085)+leafRef*.36;
+                  outgoingLight=mix(outgoingLight,gardenGlaze,greenRim);
+
                 `:""}
               }
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-edge-v5-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-garden-edge-v8-":"-true-sculpted-white-v3-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
