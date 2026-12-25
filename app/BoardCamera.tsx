@@ -16,10 +16,10 @@ const radius=depth/(unit*.87*Math.cos(tilt));
 const distance=radius*Math.cos(elevation);
 const focal=.90*1.0323*distance*unit/(2*Math.tan(27.1*Math.PI/360)*depth);
 
-type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number};
+type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number; verticalShift?:number};
 
 export function positionBoardCamera(camera:PerspectiveCamera, angle:number, width:number, height:number, {
-  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0,
+  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0, verticalShift=0,
 }:BoardCameraOptions={}) {
   if(width<1||height<1)return;
   const r=(terrace?78:distance)*scale;
@@ -28,20 +28,20 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
   // A higher, wider view on the diagonals reveals the floor between the
   // far armchair and the marble rim without moving any of the furniture.
   const orbitElevation=elevation+Math.PI/15*orbitClearance;
-  camera.position.set(r*Math.cos(orbitElevation)*Math.sin(angle),.08*scale+r*Math.sin(orbitElevation),r*Math.cos(orbitElevation)*Math.cos(angle));
-  camera.lookAt(0,.08*scale,0);
+  camera.position.set(r*Math.cos(orbitElevation)*Math.sin(angle),.08*scale+verticalShift+r*Math.sin(orbitElevation),r*Math.cos(orbitElevation)*Math.cos(angle));
+  camera.lookAt(0,.08*scale+verticalShift,0);
   camera.fov=360/Math.PI*Math.atan(.5/lens);
   const offset=terrace?-.012:.011;
   camera.setViewOffset(width,height,0,-(frameDrop+offset)*baselineHeight+(height-baselineHeight)/2,width,height);
   camera.updateMatrixWorld();
 }
 
-export default function BoardCamera({angle,scale=1,terrace=false,showTableRim=false,frameDrop=0,orbitClearance=0}:BoardCameraOptions&{angle:number}){
+export default function BoardCamera({angle,scale=1,terrace=false,showTableRim=false,frameDrop=0,orbitClearance=0,verticalShift=0}:BoardCameraOptions&{angle:number}){
   const {camera,size,invalidate}=useThree();
   useLayoutEffect(()=>{
     if(!(camera instanceof PerspectiveCamera))return;
-    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance});
+    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift});
     invalidate();
-  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,camera,size,invalidate]);
+  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,camera,size,invalidate]);
   return null;
 }

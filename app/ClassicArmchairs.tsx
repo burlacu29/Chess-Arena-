@@ -18,7 +18,7 @@ const armOffset = 1.36;
 const footInset = .06;
 const footDepth = 1.21;
 const footCenters = new Vector2(armOffset - footInset, footDepth);
-const hearthFlame = new Vector3(0, -1.05, -15.65);
+const hearthFlame = new Vector3(0, -1.05, -15.35);
 
 function leatherGrain() {
   const canvas = document.createElement("canvas");
@@ -275,8 +275,8 @@ export default function ClassicArmchairs({reference}: {reference: Texture}) {
   }, [grain, cushion, arm, welt]);
   return (
     <>
-      <Armchair x={-7.04} z={-12.30} yaw={.40} grain={grain} reference={reference} cushion={cushion} arm={arm} welt={welt} />
-      <Armchair x={6.62} z={-12.42} yaw={-.40} grain={grain} reference={reference} cushion={cushion} arm={arm} welt={welt} />
+      <Armchair x={-9.20} z={-13.05} yaw={.36} grain={grain} reference={reference} cushion={cushion} arm={arm} welt={welt} />
+      <Armchair x={9.20} z={-13.05} yaw={-.36} grain={grain} reference={reference} cushion={cushion} arm={arm} welt={welt} />
       <pointLight position={[0,1.15,-9.5]} color="#ff9b50" intensity={62} distance={16} decay={2} />
     </>
   );

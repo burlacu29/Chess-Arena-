@@ -59,14 +59,14 @@ function polishedTrim(color:string,planet:T.Texture,strength:number,crystalEdge=
  };
  return mat;
 }
-export function cosmicPieceMaterial(dark:boolean,planet:T.Texture){
+export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
  const material=new T.MeshPhysicalMaterial({
-   color:dark?obsidian:"#f5f8ff",roughness:dark?.092:.021,metalness:dark?0:.025,
-   transmission:dark?0:.81,thickness:dark?.68:.34,ior:1.50,specularIntensity:dark?.66:1,
-   clearcoat:dark?.62:1,clearcoatRoughness:dark?.042:.006,envMapIntensity:dark?1.27:3.05,
+   color:dark?obsidian:(nonPawn?"#c4d2de":"#f5f8ff"),roughness:nonPawn?(dark?.11:.10):.25,metalness:nonPawn?(dark?.34:.68):.12,
+   transmission:0,thickness:dark?.68:.34,ior:1.50,specularIntensity:dark?.66:1,
+   clearcoat:nonPawn?.92:.46,clearcoatRoughness:nonPawn?.044:.16,envMapIntensity:dark?1.04:1.28,
    attenuationColor:new T.Color(dark?"#102138":"#f6f7ff"),attenuationDistance:1.5
  });
- material.customProgramCacheKey=()=>dark?"cosmic-obsidian":"cosmic-clear";
+ material.customProgramCacheKey=()=>"cosmic-solid-v3-"+(dark?"obsidian":"white")+(nonPawn?"-rank":"-pawn");
  material.onBeforeCompile=shader=>{
    shader.uniforms.cosmicEnv={value:planet};
    shader.fragmentShader="uniform sampler2D cosmicEnv;\n"+crystalLight+shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -79,13 +79,14 @@ export function cosmicPieceMaterial(dark:boolean,planet:T.Texture){
      float key=pow(max(0.,dot(w,normalize(vec3(-.44,.78,.44)))),24.);
      float fill=pow(max(0.,dot(w,normalize(vec3(.58,.68,.46)))),31.);
      float warm=pow(max(0.,dot(w,normalize(vec3(.64,.48,-.59)))),27.);
-     outgoingLight*= ${dark?".46":".82"};
-     outgoingLight+=image*${dark?"vec3(.044,.053,.066)":"vec3(.43,.48,.55)"};
-     outgoingLight+=${dark?"vec3(.47,.56,.67)*band(w.x+.48*w.y,-.35,.124)*smoothstep(-.4,.4,w.y)*.13":"glints(w)*.49"};
-     outgoingLight+=vec3(.71,.86,1.)*key*${dark?".31":"1.72"};
-     outgoingLight+=vec3(1.,.72,.44)*fill*${dark?".09":"1.39"};
-     outgoingLight+=vec3(.73,.88,1.)*(${dark?".072*pow(rim,2.0)+.13*soft":".45*rim+.69*soft"});
-     outgoingLight+=vec3(1.,.70,.47)*(.51*opposite+.65*warm)*${dark?".055":"1."};
+     outgoingLight*= ${dark?".58":nonPawn?".63":".94"};
+     float cosmicAccent=${nonPawn?".76":".22"};
+     outgoingLight+=cosmicAccent*image*${dark?"vec3(.044,.053,.066)":"vec3(.43,.48,.55)"};
+     outgoingLight+=cosmicAccent*${dark?"vec3(.47,.56,.67)*band(w.x+.48*w.y,-.35,.124)*smoothstep(-.4,.4,w.y)*.13":"glints(w)*.49"};
+     outgoingLight+=cosmicAccent*vec3(.71,.86,1.)*key*${dark?".28":".68"};
+     outgoingLight+=cosmicAccent*vec3(1.,.72,.44)*fill*${dark?".38":".75"};
+     outgoingLight+=cosmicAccent*vec3(.73,.88,1.)*(${dark?".072*pow(rim,2.0)+.13*soft":".45*rim+.69*soft"});
+     outgoingLight+=cosmicAccent*vec3(1.,.70,.47)*(.51*opposite+.65*warm)*${dark?".35":".66"};
      #include <opaque_fragment>
    `);
  };
@@ -403,7 +404,7 @@ function EarthGlobe(){
 export default function CosmicRoom({angle,children}:{angle:number;children:React.ReactNode}){
  const planet=usePanorama(horizon);
  return <CosmicReflection.Provider value={planet}>
-  <BoardCamera angle={angle} showTableRim frameDrop={roundTableFrameDrop}/>
+  <BoardCamera angle={angle} scale={.95} showTableRim frameDrop={roundTableFrameDrop}/>
   <hemisphereLight args={["#d2e8ff","#3d5675",1.33]}/>
   <directionalLight position={[-6,8,4]} color="#c6e4ff" intensity={2.1}/>
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>

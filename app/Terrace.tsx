@@ -5,7 +5,7 @@ import {RoundedBox} from "@react-three/drei";
 import {useLoader,useThree} from "@react-three/fiber";
 import {Contact} from "./FutureRoom";
 
-import {zenCameraScale} from "./RoundTable";
+import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 
 function Lamp({post=0}:{post?:number}){
@@ -72,9 +72,12 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
    bg.current.uniforms.aspect.value=size.width/size.height;
  }},[angle,size.width,size.height]);
  return <group position={[0,-3.2,0]}>
-  {/* Normal Zen view: camera orbit radius 5% closer than the common room camera.
-       Keep the geometry scale and the separate full-terrace view unchanged. */}
-   <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:.95}/>
+  {/* In normal play use the exact Futuristic lens, orbit radius and frame.
+       Translate the camera and target together to account for the minute
+       difference in the grid plane height. Leave the full terrace view intact. */}
+   <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:.95}
+     showTableRim={!wide} frameDrop={wide?0:roundTableFrameDrop}
+     verticalShift={wide?0:.08*(zenCameraScale-1)}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}

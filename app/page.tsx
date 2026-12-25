@@ -58,7 +58,61 @@ const CHESS_MODELS: Record<string, string> = {
 
 const pieceBaseY = .09;
 
+// Cache the real geometric edge field once per source model. Derive a
+// smoothed curvature estimate from neighboring positions and normals.
+// This is an extra vertex attribute, never a mesh edit or painted pattern.
+const sculptedEdgeCache=new WeakMap<THREE.BufferGeometry,THREE.BufferGeometry>();
+function geometryWithSculptedEdges(source:THREE.BufferGeometry){
+  const cached=sculptedEdgeCache.get(source);
+  if(cached)return cached;
+  const geometry=source.clone();
+  const p=source.getAttribute("position"),n=source.getAttribute("normal"),idx=source.index;
+  const count=p.count, sum=new Float32Array(count), weight=new Float32Array(count), peak=new Float32Array(count);
+  source.computeBoundingBox();
+  const extent=Math.max(.001,source.boundingBox!.getSize(new THREE.Vector3()).y);
+  const smooth=(a:number,b:number,x:number)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+  const edge=(i:number,j:number)=>{
+    const dx=p.getX(j)-p.getX(i),dy=p.getY(j)-p.getY(i),dz=p.getZ(j)-p.getZ(i);
+    const ds=dx*dx+dy*dy+dz*dz;
+    if(ds<1e-10)return;
+    const nx=n.getX(j)-n.getX(i),ny=n.getY(j)-n.getY(i),nz=n.getZ(j)-n.getZ(i);
+    const turn=Math.sqrt(nx*nx+ny*ny+nz*nz);
+    const curvature=(dx*nx+dy*ny+dz*nz)/ds*extent;
+    const measured=smooth(7,38,Math.abs(curvature))*smooth(.08,.46,turn)*(curvature>=0?1:.52);
+    // Average neighboring directions to avoid single-triangle scan noise.
+    const w=Math.min(1,Math.sqrt(ds)/(.014*extent));
+    sum[i]+=measured*w;sum[j]+=measured*w;weight[i]+=w;weight[j]+=w;
+    peak[i]=Math.max(peak[i],measured);peak[j]=Math.max(peak[j],measured);
+  };
+  if(n){
+    for(let k=0;k+2<(idx?.count??count);k+=3){
+      const i=idx?idx.getX(k):k,j=idx?idx.getX(k+1):k+1,l=idx?idx.getX(k+2):k+2;
+      edge(i,j);edge(j,l);edge(l,i);
+    }
+  }
+  let values=new Float32Array(count);
+  for(let i=0;i<count;i++)values[i]=.74*sum[i]/Math.max(.001,weight[i])+.26*peak[i];
+  // Smooth the lighting mask over immediate mesh neighbors, not the mesh.
+  // This removes isolated photogrammetry speckles while keeping every
+  // continuous bevel in its real position and angle.
+  for(let pass=0;pass<2;pass++){
+    const accum=new Float32Array(count),degree=new Float32Array(count);
+    const add=(i:number,j:number)=>{accum[i]+=values[j];accum[j]+=values[i];degree[i]++;degree[j]++;};
+    for(let k=0;k+2<(idx?.count??count);k+=3){
+      const i=idx?idx.getX(k):k,j=idx?idx.getX(k+1):k+1,l=idx?idx.getX(k+2):k+2;
+      add(i,j);add(j,l);add(l,i);
+    }
+    const next=new Float32Array(count);
+    for(let i=0;i<count;i++)next[i]=degree[i]>.0?.56*values[i]+.44*accum[i]/degree[i]:values[i];
+    values=next;
+  }
+  geometry.setAttribute("sculptedEdge",new THREE.BufferAttribute(values,1));
+  sculptedEdgeCache.set(source,geometry);
+  return geometry;
+}
+
 function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, nonPawn = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; nonPawn?:boolean }) {
+  const pawn=url.includes("_pawn_");
   const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
   const gardenMaps=React.useContext(ZenMaps);
@@ -72,18 +126,40 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           : object.material.clone();
         if (classic) {
             object.material = new THREE.MeshPhysicalMaterial({
-              color: url.includes("light") ? "#b48046" : "#100b08", roughness: .035, clearcoat: 1, clearcoatRoughness:.018, metalness:.23
+              color: url.includes("light") ? "#b48046" : "#100b08", roughness: pawn?.17:.048, clearcoat: pawn?.60:1, clearcoatRoughness:pawn?.12:.025, metalness:.23
             });
             const pale = url.includes("light");
-            object.material.customProgramCacheKey = () => pale ? "beige" : "obsidian";
+            object.material.customProgramCacheKey = () => "classic-hearth-v3-"+(pale?"white":"black")+(pawn?"-pawn":"-rank");
             object.material.onBeforeCompile = (shader:any) => {
+              {
+                shader.vertexShader="varying vec3 classicPieceWorld;\n"+shader.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nclassicPieceWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
+                shader.fragmentShader="varying vec3 classicPieceWorld;\n"+shader.fragmentShader;
+              }
               shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
                 float facing = max(dot(normal,normalize(vViewPosition)),0.);
                 vec3 r = reflect(-normalize(vViewPosition),normal);
                 float softbox=pow(max(0.,dot(r,normalize(vec3(-.72,.38,.55)))),26.);
                 float strip=exp(-pow(abs(r.x-.66)*15.,2.))*smoothstep(-.4,.4,r.z);
-                outgoingLight += vec3(1.,.69,.36)*(1.02*softbox+.46*strip);
-                ${pale ? "outgoingLight *= .045+.955*smoothstep(.08,.57,facing);" : ""}
+                outgoingLight += vec3(1.,.69,.36)*(1.02*softbox+.46*strip)*${pawn?".30":".72"};
+                ${pale ? "outgoingLight *= .15+.85*smoothstep(.08,.57,facing);" : "outgoingLight*=.79;"}
+
+                  // World-space warm reflections from the recessed fire and
+                  // the illuminated floor/table, not a generic white sheen.
+                  vec3 fireWorld=vec3(0.,-1.10,-14.95);
+                  vec3 hearthRay=inverseTransformDirection(r,viewMatrix);
+                  vec3 hearthN=inverseTransformDirection(normal,viewMatrix);
+                  vec3 toFire=normalize(fireWorld-classicPieceWorld);
+                  vec3 toMantle=normalize(vec3(0.,.75,-14.1)-classicPieceWorld);
+                  vec3 toBounce=normalize(vec3(0.,-1.0,1.2)-classicPieceWorld);
+                  vec3 toOak=normalize(vec3(-2.2,2.1,6.6)-classicPieceWorld);
+                  float flame=pow(max(0.,dot(hearthRay,toFire)),16.);
+                  float mantelGlow=pow(max(0.,dot(hearthRay,toMantle)),23.);
+                  float warmBounce=pow(max(0.,dot(hearthRay,toBounce)),13.);
+                  float wallGlow=pow(max(0.,dot(hearthRay,toOak)),35.);
+                  float fireEdge=pow(1.-clamp(facing,0.,1.),2.6)*smoothstep(-.12,.60,dot(hearthN,toFire));
+                  float fireStrength=${pawn?".13":pale?".28":".60"};
+                  outgoingLight+=vec3(.98,.205,.018)*fireStrength*(flame*1.14+mantelGlow*.52+warmBounce*.77+fireEdge*.28);
+                  outgoingLight+=vec3(.91,.40,.12)*wallGlow*.32*fireStrength;
                 #include <opaque_fragment>
               `);
             };
@@ -142,7 +218,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
       copy.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           if(cosmic && planet){
-            obj.material=cosmicPieceMaterial(url.includes("_dark"),planet);
+            obj.material=cosmicPieceMaterial(url.includes("_dark"),planet,!pawn);
             obj.layers.enable(cosmicPieceReflectionLayer);
             return;
           }
@@ -150,10 +226,10 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             const dark=url.includes("_dark");
             obj.material=new THREE.MeshPhysicalMaterial({
               color: dark ? (nonPawn ? "#04080f" : "#071019") : "#c4d9ea",
-              roughness: nonPawn ? .095 : .16,
+              roughness: nonPawn ? .095 : .25,
               metalness: nonPawn ? (dark ? .48 : .45) : (dark ? .37 : .16),
-              clearcoat: nonPawn ? 1 : .92,
-              clearcoatRoughness: nonPawn ? .04 : .09,
+              clearcoat: nonPawn ? 1 : .55,
+              clearcoatRoughness: nonPawn ? .04 : .16,
               envMapIntensity: dark ? 1.12 : .9,
             });
             if (nonPawn && city) {
@@ -238,7 +314,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   float pane=exp(-pow((r.x+.46)*9.,2.))*smoothstep(.0,.68,r.z);
                   float cap=pow(max(0.,dot(r,normalize(vec3(-.31,.72,.62)))),44.);
                   float rim=exp(-pow((normal.x+.74)*7.,2.))*smoothstep(.09,.48,dot(normal,eye));
-                  ${dark ? `outgoingLight+=vec3(.010,.09,.43)*(pane*.35+rim*.22)+vec3(.81,.94,1.)*cap*.55;` : `outgoingLight+=vec3(.87,.95,1.)*(pane*.24+cap*.43)+vec3(.10,.24,.45)*rim*.16;`}
+                  ${dark ? `outgoingLight+=vec3(.010,.09,.43)*(pane*.14+rim*.07)+vec3(.81,.94,1.)*cap*.18;` : `outgoingLight+=vec3(.87,.95,1.)*(pane*.10+cap*.14)+vec3(.10,.24,.45)*rim*.06;`}
                   #include <opaque_fragment>
                 `);
               };
@@ -249,15 +325,15 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           obj.material = new THREE.MeshPhysicalMaterial({
             color: zen ? (url.includes("_dark") ? "#12141b" : "#eed8b6") : url.includes("_dark") ? "#000000" : "#e6f4ff",
             transmission: zen ? 0 : url.includes("_dark") ? .12 : .68, thickness: zen ? 0 : .42, metalness: zen ? .29 : .06, ior: zen ? 1.65 : 1.68, specularIntensity: 1,
-            roughness: zen ? .075 : .006,
-            clearcoat: 1,
-            clearcoatRoughness: zen ? .022 : .008,
+            roughness: zen ? (pawn?.24:.085) : .006,
+            clearcoat: pawn?.56:1,
+            clearcoatRoughness: zen ? (pawn?.15:.033) : .008,
             envMapIntensity: zen ? .65 : 4.8
           });
           const dark=url.includes("_dark");
           if (zen && gardenMaps) {
-            obj.material.customProgramCacheKey=()=>dark?"zen-piece-ink":"zen-piece-ivory";
-            obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>reflectGarden(shader,gardenMaps,true,!dark);
+            obj.material.customProgramCacheKey=()=>"zen-piece-"+(dark?"ink":"ivory")+(pawn?"-pawn":"-rank");
+            obj.material.onBeforeCompile=(shader:THREE.WebGLProgramParametersWithUniforms)=>reflectGarden(shader,gardenMaps,true,!dark,pawn);
             return;
           }
           obj.material.customProgramCacheKey=()=>dark?"sapphire":"pearl";
@@ -279,61 +355,86 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         }
       });
     }
-    // Give the horse a set of separated, straight reflected light planes
-    // rather than one continuous S-shaped highlight. Coordinates are attached
-    // to the original model, not to the camera or the chessboard.
-    if (url.includes("_knight_")) {
-      copy.updateMatrixWorld(true);
-      const black=url.includes("_dark");
-      const tone=crystal ? (black?"vec3(.008,.095,.48)":"vec3(.035,.22,.59)")
-        : classic ? (black?"vec3(.30,.135,.040)":"vec3(.60,.33,.13)")
-        : zen ? (black?"vec3(.20,.13,.06)":"vec3(.34,.24,.14)") : (black?"vec3(.045,.12,.24)":"vec3(.10,.24,.48)");
-      const edgeTone=crystal ? "vec3(.80,.92,1.)"
-        : classic ? "vec3(1.,.73,.42)"
-        : zen ? "vec3(.88,.76,.53)" : "vec3(.80,.91,1.)";
+    // Geometry-derived highlights. Every non-pawn uses its own real bevels,
+    // crown points, recesses, curved mouldings and silhouette. There are no
+    // predetermined x/y stripe masks or flat colour panels on the pieces.
+    if (!pawn) {
+      const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_");
+      const tone=crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
+        : classic ? (black?"vec3(.43,.11,.015)":"vec3(.47,.22,.07)")
+        : zen ? (black?"vec3(.24,.13,.042)":"vec3(.32,.23,.11)")
+        : (black?"vec3(.53,.19,.025)":"vec3(.72,.34,.075)");
+      const edge=crystal ? (black?"vec3(.12,.48,.96)":"vec3(.62,.85,1.)")
+        : classic ? (black?"vec3(.92,.33,.06)":"vec3(1.,.66,.25)")
+        : zen ? (black?"vec3(.57,.33,.12)":"vec3(.89,.73,.44)")
+        : (black?"vec3(1.,.45,.08)":"vec3(1.,.74,.35)");
+      const cool=cosmic?"vec3(.10,.34,.76)":tone;
+      const roomMap=crystal?city:cosmic?planet:zen?gardenMaps?.[0]:null;
       copy.traverse(obj=>{
         if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshPhysicalMaterial)) return;
+        // Only add one read-only lighting attribute. Positions, indices,
+        // normals, UVs and the original shared GLB remain byte-for-byte intact.
+        obj.geometry=geometryWithSculptedEdges(obj.geometry);
         const mat=obj.material;
-        const before=mat.onBeforeCompile;
+        mat.roughness=Math.max(mat.roughness,horse||bishop?.125:.095);
+        mat.clearcoatRoughness=Math.max(mat.clearcoatRoughness,horse||bishop?.085:.045);
         const priorKey=mat.customProgramCacheKey();
-        const transform=obj.matrixWorld.clone();
-        mat.onBeforeCompile=(shader,renderer)=>{
-          before.call(mat,shader,renderer);
-          shader.uniforms.knightTransform={value:transform};
-          shader.uniforms.knightShape={value:new THREE.Vector2(Math.max(size.x,size.z,.001),Math.max(size.y,.001))};
-          shader.vertexShader="uniform mat4 knightTransform; uniform vec2 knightShape; varying vec2 knightProfile;\n"+
-            shader.vertexShader.replace("#include <project_vertex>",`#include <project_vertex>
-              vec3 kPos=(knightTransform*vec4(transformed,1.)).xyz;
-              knightProfile=vec2(kPos.z/knightShape.x,kPos.y/knightShape.y);`);
-          shader.fragmentShader="varying vec2 knightProfile;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
-            float kx=knightProfile.x;
-            float kh=knightProfile.y;
-            float kHead=smoothstep(.64,.68,kh)*(1.-smoothstep(.95,.99,kh));
-            float kNeck=smoothstep(.25,.31,kh)*(1.-smoothstep(.59,.65,kh));
-            float kFace=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-            vec3 kRay=reflect(-normalize(vViewPosition),normal);
-            float kGate=.32+.68*smoothstep(.10,.66,kFace);
-            // Polygonal cheek and neck panels; each has its own dark separator.
-            float kJaw=1.-smoothstep(.027,.047,abs(kh-(.76-.30*kx)));
-            kJaw*=kHead*smoothstep(-.02,.04,kx)*(1.-smoothstep(.35,.47,kx));
-            float kFacePlate=smoothstep(.04,.09,kx)*(1.-smoothstep(.28,.34,kx));
-            kFacePlate*=kHead*smoothstep(.70,.73,kh+.18*kx)*(1.-smoothstep(.89,.94,kh+.13*kx));
-            float kDiag=kx-(.06+.45*(kh-.44));
-            float kNeckPlate=smoothstep(-.20,-.16,kDiag)*(1.-smoothstep(.07,.10,kDiag))*kNeck;
-            float kNeckBevel=(1.-smoothstep(.012,.030,abs(kDiag-.075)))*kNeck;
-            float kManeLine=1.-smoothstep(.021,.040,abs(kx-(-.17+.28*(kh-.63))));
-            kManeLine*=smoothstep(.47,.52,kh)*(1.-smoothstep(.92,.97,kh));
-            float kHeadBevel=(1.-smoothstep(.014,.028,abs(kh-(.89-.22*kx))))*kHead;
-            kHeadBevel*=smoothstep(-.08,-.02,kx)*(1.-smoothstep(.37,.45,kx));
-            float kWindow=kGate*(.36+.64*max(0.,dot(kRay,normalize(vec3(-.25,.48,.84)))));
-            float kShape=max(kHead,kNeck);
-            outgoingLight*=mix(1.,${crystal?(black?".38":".65"):(black?".82":".91")},kShape);
-            outgoingLight+=${tone}*kWindow*(kFacePlate*${crystal?".72":".55"}+kNeckPlate*${crystal?".85":".62"}+kManeLine*.28+kJaw*.34+kHeadBevel*.30);
-            outgoingLight+=${edgeTone}*kWindow*(kJaw*.13+kHeadBevel*.17+kNeckBevel*${crystal?".28":".21"}+kManeLine*.055);
-            #include <opaque_fragment>
-          `);
+        mat.onBeforeCompile=(shader)=>{
+          if(roomMap) shader.uniforms.pieceRoomReflection={value:roomMap};
+          shader.vertexShader="attribute float sculptedEdge; varying float pieceCrease;\n"+
+            shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\npieceCrease=sculptedEdge;");
+          shader.fragmentShader=(roomMap?"uniform sampler2D pieceRoomReflection;\n":"")+
+            "varying float pieceCrease;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+              {
+                vec3 nPiece=normalize(normal), eyePiece=normalize(vViewPosition);
+                vec3 rayPiece=reflect(-eyePiece,nPiece);
+                vec3 worldRayPiece=inverseTransformDirection(rayPiece,viewMatrix);
+                float facingPiece=max(0.,dot(nPiece,eyePiece));
+                // Interpolated convexity comes from the actual mesh edges;
+                // it catches the 45-degree chamfer, 90-degree shoulder,
+                // crown corners, bishop slit and curved rings alike.
+                float creasePiece=smoothstep(.065,.34,pieceCrease);
+                float silhouettePiece=(1.-smoothstep(.085,.56,facingPiece))
+                     *smoothstep(.13,.74,max(abs(nPiece.x),.70*abs(nPiece.y)));
+                float edgeCore=(1.-smoothstep(.03,.29,facingPiece))
+                     *smoothstep(.22,.80,max(abs(nPiece.x),.70*abs(nPiece.y)));
+                float leftKey=pow(max(0.,dot(rayPiece,normalize(vec3(-.69,.44,.60)))),7.);
+                float rightKey=pow(max(0.,dot(rayPiece,normalize(vec3(.71,.55,.44)))),11.);
+                float upperKey=pow(max(0.,dot(rayPiece,normalize(vec3(-.17,.92,.35)))),8.);
+                float sideWeight=mix(.63,1.,smoothstep(.08,.78,-nPiece.x));
+                float bevelLight=creasePiece*(.24+.76*max(max(leftKey,rightKey),upperKey));
+                // Reflect the panorama in the actual surface normal, not
+                // a strip painted over the geometry. Keep it confined to
+                // reflective bevels and grazing surfaces.
+                ${roomMap?`
+                  vec3 roomLight=texture2D(pieceRoomReflection,vec2(fract(.49+atan(worldRayPiece.x,-worldRayPiece.z)/6.2831853),
+                    clamp(.50+.49*worldRayPiece.y,.005,.995))).rgb;
+                  outgoingLight+=roomLight*(.055+.18*bevelLight)*silhouettePiece;
+                  // Restrained real environment gloss, especially on silver,
+                  // keeps the sculpted body volumetric, not a flat outline.
+                  outgoingLight+=roomLight*${black?".045":".18"}*(.30+.70*max(leftKey,upperKey));
+                `:""}
+                outgoingLight*=${black?".90":".96"};
+                outgoingLight+=${tone}*sideWeight*(silhouettePiece*${black?".80":".60"}+bevelLight*${horse||bishop?".45":".74"});
+                outgoingLight+=${edge}*sideWeight*(edgeCore*${black?".35":".34"}+bevelLight*upperKey*${black?".25":".36"});
+                outgoingLight+=${cool}*rightKey*creasePiece*${black?".27":".22"};
+                // Reflect a narrow, tall white light panel from the viewer's
+                // left. Its footprint is evaluated in the real reflected ray
+                // so it curves around the sculpted mouldings and changes
+                // direction at each bevel rather than painting a straight line.
+                vec3 whitePanel=normalize(vec3(-.58,0.,.815));
+                vec3 whiteAcross=vec3(whitePanel.z,0.,-whitePanel.x);
+                float whiteFacing=dot(rayPiece,whitePanel);
+                float whiteWidth=abs(dot(rayPiece,whiteAcross))/max(.20,whiteFacing);
+                float whiteLong=(1.-smoothstep(.045,.15,whiteWidth))*smoothstep(.22,.62,whiteFacing)
+                  *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
+                float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
+                outgoingLight+=vec3(.99,.99,1.)*whiteLong*onSide*${black?".58":".38"};
+              }
+              #include <opaque_fragment>
+            `);
         };
-        mat.customProgramCacheKey=()=>priorKey+"-angular-horse-v3-"+(black?"black":"white");
+        mat.customProgramCacheKey=()=>priorKey+"-true-sculpted-white-v3-"+(horse||bishop?"profile":"crown")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
@@ -380,7 +481,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
       }}>
       {(futuristic || cosmic) && <Contact radius={.63}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} nonPawn={futuristic && type !== "p"} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} nonPawn={type !== "p"} />
       </Suspense>
     </group>
   );
@@ -440,7 +541,7 @@ function ZenGarden({children}:{children:React.ReactNode}) {
   return <ZenMaps.Provider value={maps}>{children}</ZenMaps.Provider>;
 }
 
-function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THREE.Texture[],piece:boolean,light:boolean){
+function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THREE.Texture[],piece:boolean,light:boolean,pawn=false){
   shader.uniforms.gardenView={value:maps[0]};
   shader.uniforms.woodView={value:maps[1]};
   shader.fragmentShader="uniform sampler2D gardenView, woodView;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
@@ -453,7 +554,7 @@ function reflectGarden(shader:THREE.WebGLProgramParametersWithUniforms,maps:THRE
     vec3 tint=canopy*.42+vec3(.13,.048,.29)*lilac+vec3(.016,.16,.058)*pine;
     vec3 reflectedZen=mix(walnut*.13,tint,smoothstep(-.75,.13,zenRay.y));
     float glossZen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-    outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?"(.49+glossZen)":"(.34+.4*glossZen)"};
+    outgoingLight=outgoingLight*${light?"0.85":"0.4"}+reflectedZen*${piece?(pawn?"(.17+.16*glossZen)":"(.49+glossZen)"):"(.34+.4*glossZen)"};
     #include <opaque_fragment>
   `);
 }
@@ -761,7 +862,7 @@ styleMode={styleMode}
         </group>
       ) : squares}
 {/* Keep Royal Classic camera elevation, lens and framing fixed throughout the 360-degree orbit. */}
-{styleMode==="classic" && <BoardCamera angle={angle} showTableRim
+{styleMode==="classic" && <BoardCamera angle={angle} scale={.95} showTableRim
   frameDrop={roundTableFrameDrop}/>}
 </>
 );
@@ -855,7 +956,7 @@ fontFamily: "Arial, sans-serif"
 <section className="classic-stage" style={{
     position: "relative",  
     height: "auto",
-    aspectRatio: style === "zen" ? "1.38" : "1.26",
+    aspectRatio: style === "zen" && wideZen ? "1.38" : "1.26",
     minHeight: 0,
     padding: 0,
     background: style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",

@@ -385,7 +385,7 @@ export default function FutureRoom({angle,children}:{angle:number;children:React
   const frame=React.useRef<THREE.Group>(null);
   const boardProbe=useGlobeBoardReflection(board,frame);
   return <>
-    <BoardCamera angle={orbit} showTableRim frameDrop={roundTableFrameDrop}/>
+    <BoardCamera angle={orbit} scale={.95} showTableRim frameDrop={roundTableFrameDrop}/>
     <hemisphereLight args={["#deedff","#5278a9",1.58]}/>
     <directionalLight position={[4,10,6]} intensity={2.2} color="#f4fbff"/>
     <directionalLight position={[-7,6,-5]} intensity={1.1} color="#66e4ff"/>
