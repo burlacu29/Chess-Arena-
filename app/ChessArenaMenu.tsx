@@ -2,12 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 
-type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onWatchAI?:()=>void; settings?:ReactNode; modeLabel?:string };
+type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onTwoPlayers?:()=>void; onThreePlayers?:()=>void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
+  { icon: "♔", title: "Two players", action: "two-players" },
   { icon: "♞", title: "Player vs AI", action: "player-ai" },
-  { icon: "♜", title: "AI vs AI", action: "ai-ai" },
+  { icon: "♚", title: "Three players", action: "three-players" },
   { icon: "♙", title: "Play Online", action: "online" },
   { icon: "🏆", title: "Tournaments", action: "tournaments" },
   { icon: "♙", title: "Player Accounts", action: "accounts" },
@@ -16,7 +17,7 @@ const entries = [
   { icon: "♛", title: "Prizes", action: "prizes" },
 ];
 
-export default function ChessArenaMenu({ onNewGame,onPlayAI,onWatchAI,settings,modeLabel }: MenuProps) {
+export default function ChessArenaMenu({ onNewGame,onPlayAI,onTwoPlayers,onThreePlayers,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [showSettings,setShowSettings]=useState(false);
@@ -27,7 +28,8 @@ export default function ChessArenaMenu({ onNewGame,onPlayAI,onWatchAI,settings,m
     setShowSettings(false);
     if (action === "new") { onNewGame?.(); setNotice("New game started"); return; }
     if (action === "player-ai") { onPlayAI?.(); setNotice(""); return; }
-    if (action === "ai-ai") { onWatchAI?.(); setNotice(""); return; }
+    if (action === "two-players") { onTwoPlayers?.(); setNotice(""); return; }
+    if (action === "three-players") { onThreePlayers?.(); setNotice(""); return; }
     const ids: Record<string, string> = {
       tournaments: "chess-tournaments",
       prizes: "chess-prizes",

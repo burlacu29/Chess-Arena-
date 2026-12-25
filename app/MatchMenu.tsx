@@ -6,10 +6,10 @@ import { ThreeChess, type ThreeCell, type ThreeSide } from "./ThreeChess";
 import { type AIDifficulty } from "./ChessAI";
 import { createConditionalLine, conditionalReply, retainConditionalLines, type ConditionalLine } from "./ConditionalMoves";
 
-export type GameMode = "local" | "ai" | "aivai" | "three";
+export type GameMode = "local" | "ai" | "three";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
 type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
-  threeMoves?:{from:ThreeCell,to:ThreeCell}[], humanSide?:"w"|"b", aiPaused?:boolean };
+  threeMoves?:{from:ThreeCell,to:ThreeCell}[], humanSide?:"w"|"b" };
 type MoveInput={from:string,to:string,promotion?:string};
 const names:Record<ThreeSide,string>={w:"White",b:"Black",g:"Third"};
 function replay(moves:string[]) {
@@ -30,8 +30,6 @@ export function useMatch() {
   const [humanSide,setHumanSide]=useState<"w"|"b">("w");
   const [aiRandom,setAIRandom]=useState(false);
   const [thinking,setThinking]=useState(false);
-  const [aiPaused,setAIPaused]=useState(false);
-  const pauseRef=useRef(false);
   const [rules,setRules]=useState<ConditionalLine[]>([]);
   const rulesRef=useRef<ConditionalLine[]>([]);
   const [ruleStatus,setRuleStatus]=useState("");
@@ -59,10 +57,10 @@ export function useMatch() {
     setRoom(id || crypto.getRandomValues(new Uint32Array(4)).join("-"));
   },[]);
   useEffect(()=>{
-    snapshot.current = {moves:game.history(),result,serial,mode,humanSide,aiPaused,
+    snapshot.current = {moves:game.history(),result,serial,mode,humanSide,
       ...(mode==="three"?{threeMoves:threeGame.history({verbose:true}).map(h=>({from:h.from,to:h.to}))}:{})};
     if (!watch) channel.current?.postMessage(snapshot.current);
-  },[game,threeGame,result,serial,mode,humanSide,aiPaused,watch]);
+  },[game,threeGame,result,serial,mode,humanSide,watch]);
   useEffect(()=>{
     if (!room || !window.BroadcastChannel) return;
     const link = new BroadcastChannel("chess-arena-"+room);
@@ -80,9 +78,8 @@ export function useMatch() {
       try {
         if(data.mode==="three"&&Array.isArray(data.threeMoves))setThreeGame(replayThree(data.threeMoves));
         else setGame(replay(data.moves));
-        setMode(data.mode==="three"?"three":data.mode==="ai"?"ai":data.mode==="aivai"?"aivai":"local");
+        setMode(data.mode==="three"?"three":data.mode==="ai"?"ai":"local");
         setHumanSide(data.humanSide==="b"?"b":"w");
-        pauseRef.current=!!data.aiPaused;setAIPaused(!!data.aiPaused);
         setResult(data.result);setSerial(data.serial);
       } catch{setError("Could not replay the spectator update.");}
     };
@@ -96,28 +93,28 @@ export function useMatch() {
   },[room,watch]);
   const turn = mode==="three"?names[threeGame.turn()] : game.turn()==="w" ? "White" : "Black";
   const automatic = game.isCheckmate() ? (game.turn()==="w"?"0-1":"1-0")
-    : game.isStalemate() || game.isInsufficientMaterial() || ((mode==="ai"||mode==="aivai")&&(game.isThreefoldRepetition()||game.isDrawByFiftyMoves())) ? "1/2-1/2" : "";
+    : game.isStalemate() || game.isInsufficientMaterial() || (mode==="ai"&&(game.isThreefoldRepetition()||game.isDrawByFiftyMoves())) ? "1/2-1/2" : "";
   const outcome = mode==="three"?(threeGame.isGameOver()?(threeGame.winner()?names[threeGame.winner()!]+" wins":"Draw"):""):result || automatic;
   const locked = !room || watch || !!outcome;
-  const aiTurn=mode==="aivai"||(mode==="ai"&&game.turn()!==humanSide);
+  const aiTurn=mode==="ai"&&game.turn()!==humanSide;
   const playerLocked=locked||aiTurn;
   const message = watch && !connected ? "Waiting for the local match…" :
     outcome ? (mode!=="three"&&game.isCheckmate()?"Checkmate · ":"")+outcome :
     mode==="three"?turn+" to move"+(threeGame.isCheck()?" · Check":""):
-    aiTurn?"AI ("+turn+") "+(aiPaused?"· Paused":thinking?"is thinking…":"to move"):turn+" to move";
+    aiTurn?"AI ("+turn+") "+(thinking?"is thinking…":"to move"):turn+" to move";
   function applyMove(input:MoveInput,source:"human"|"ai"="human",expectedFen?:string) {
     const current=gameRef.current;
     if(!room||watch||modeRef.current==="three"||resultRef.current||current.isCheckmate()||current.isStalemate()||current.isInsufficientMaterial())return false;
     if(expectedFen&&current.fen()!==expectedFen)return false;
-    if(modeRef.current==="ai"||modeRef.current==="aivai"){
-      if(current.isGameOver()||(modeRef.current==="aivai"&&pauseRef.current))return false;
-      const isAI=modeRef.current==="aivai"||current.turn()!==humanRef.current;
+    if(modeRef.current==="ai"){
+      if(current.isGameOver())return false;
+      const isAI=current.turn()!==humanRef.current;
       if((source==="ai")!==isAI)return false;
     }else if(source==="ai")return false;
     try {
       const next = replay(current.history());
       next.move({from:input.from,to:input.to,promotion:input.promotion||"q"});
-      const hit=modeRef.current==="aivai"?null:conditionalReply(rulesRef.current,current,next);
+      const hit=conditionalReply(rulesRef.current,current,next);
       if(hit&&!next.isGameOver()){
         next.move({from:hit.reply.from,to:hit.reply.to,promotion:hit.reply.promotion||"q"});
         setRuleStatus("Conditional reply played: "+hit.line.replySan);
@@ -132,12 +129,12 @@ export function useMatch() {
     }catch{if(source==="human")setError("Choose a legal move for "+(current.turn()==="w"?"White":"Black")+".");return false;}
   }
   useEffect(()=>{
-    if (!room||watch||(mode!=="ai"&&mode!=="aivai")||locked||!aiTurn||aiPaused) {setThinking(false);return;}
+    if (!room||watch||mode!=="ai"||locked||!aiTurn) {setThinking(false);return;}
     setThinking(true);
     const id=++aiRequest.current,fen=game.fen(),generation=serial;
     let active=true,worker:Worker|null=null,delay:number|undefined,fallback:number|undefined;
     const finish=(move:MoveInput|null)=>{
-      if(!active||id!==aiRequest.current||serialRef.current!==generation||modeRef.current!==mode||pauseRef.current||resultRef.current||gameRef.current.fen()!==fen)return;
+      if(!active||id!==aiRequest.current||serialRef.current!==generation||modeRef.current!=="ai"||resultRef.current||gameRef.current.fen()!==fen)return;
       if(move&&!applyMove(move,"ai",fen)){
         // A stale or impossible worker reply never mutates the game; recover
         // only with a legal move from the exact position.
@@ -157,9 +154,9 @@ export function useMatch() {
         worker.postMessage({id,fen,difficulty});
         fallback=window.setTimeout(()=>decide(null),3500);
       }catch{decide(null);}
-    },mode==="aivai"?700:300);
+    },300);
     return()=>{active=false;clearTimeout(delay);clearTimeout(fallback);worker?.terminate();};
-  },[room,watch,mode,locked,aiTurn,game,difficulty,serial,aiPaused]);
+  },[room,watch,mode,locked,aiTurn,game,difficulty,serial]);
   function move(from:string,to:string) {if(playerLocked)return false;return applyMove({from,to});}
   function play(square:Square) {
     if (playerLocked||mode==="three") return;
@@ -182,7 +179,7 @@ export function useMatch() {
     catch{setError("Choose a legal move for "+turn+".");return false;}
   }
   function clearGame(){
-    aiRequest.current++;pauseRef.current=false;setAIPaused(false);const start=new Chess();gameRef.current=start;setGame(start);
+    aiRequest.current++;const start=new Chess();gameRef.current=start;setGame(start);
     setThreeGame(new ThreeChess());setSelected(null);setThreeSelected(null);setResult("");resultRef.current="";
     setOffer(false);setError("");replaceRules([]);setRuleStatus("");setThinking(false);setSerial(x=>x+1);
   }
@@ -199,16 +196,12 @@ export function useMatch() {
     if(mode==="ai"&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
     clearGame();
   }
-  function toggleAIPause(){
-    if(watch||modeRef.current!=="aivai"||resultRef.current||gameRef.current.isGameOver())return;
-    aiRequest.current++;pauseRef.current=!pauseRef.current;setAIPaused(pauseRef.current);setThinking(false);
-  }
   function finish(label:string,value:Result) {
     if (locked || mode==="three" || !window.confirm(label+"? This ends the local game.")) return;
     aiRequest.current++;setThinking(false);resultRef.current=value;setResult(value);setSelected(null);setOffer(false);setError("");replaceRules([]);setRuleStatus("");
   }
   function addRule(expected:string,reply:string,prep?:string){
-    if(locked||mode==="three"||mode==="aivai")return false;
+    if(locked||mode==="three")return false;
     try{
       if(mode==="ai"&&((game.turn()===humanSide)!==!!prep?.trim()))throw Error(game.turn()===humanSide?"Enter your planned first move, then the expected AI move and your reply.":"The AI is to move; leave the first move blank.");
       const line=createConditionalLine(game,expected.trim(),reply.trim(),prep?.trim()||undefined);
@@ -216,7 +209,7 @@ export function useMatch() {
       replaceRules([...rulesRef.current,line]);setRuleStatus("Conditional reply saved.");setError("");return true;
     }catch(e){setRuleStatus(e instanceof Error?e.message:"Invalid conditional line.");return false;}
   }
-  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,aiPaused,toggleAIPause,playerLocked,startMode,threeSelected,playThree,moveThree,
+  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,
     rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
     selected,play,message,reset,serial,room,watch,connected,locked,turn,move,outcome,offer,
     error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
@@ -228,12 +221,12 @@ export function GameModeSettings({m,onMode}:{m:Match;onMode:(mode:GameMode)=>voi
     <strong style={{display:"block",fontSize:13}}>Game mode</strong>
     {([{id:"local",text:"♔ Two players · Local"},{id:"three",text:"♚ Three players · Local"}] as const).map(o=>
       <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}
-    {(m.mode==="ai"||m.mode==="aivai")&&<label style={{display:"block",fontSize:13,marginTop:8}}>AI difficulty
+    {m.mode==="ai"&&<label style={{display:"block",fontSize:13,marginTop:8}}>AI difficulty
       <select aria-label="AI difficulty" value={m.difficulty} disabled={m.watch} onChange={e=>m.setDifficulty(e.target.value as AIDifficulty)}
         style={{display:"block",width:"100%",color:"#f5d69c",background:"#211a15",border:"1px solid #806440",padding:7,borderRadius:6,marginTop:5}}>
         <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
       </select>
-      <small style={{display:"block",marginTop:5}}>{m.mode==="aivai"?"Both sides are controlled by AI. Watch the match.": "You play "+(m.humanSide==="w"?"White":"Black")+". Choose your color below the board."}</small>
+      <small style={{display:"block",marginTop:5}}>You play {m.humanSide==="w"?"White":"Black"}. Choose your color below the board.</small>
     </label>}
     {m.mode==="three"&&<small style={{display:"block",marginTop:6}}>Three independent armies, one shared 96-cell board. White, Black, Third, then repeat. All play locally.</small>}
   </section>;
@@ -289,14 +282,13 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
   const history=game.history({verbose:true});
   const count=history.length;
   useEffect(()=>{setLine("");setAnalysis("");setFrom("");setTo("");},[game]);
-  const aiSpectator=m.mode==="aivai";
   const claim=game.isThreefoldRepetition()||game.isDrawByFiftyMoves();
   const unavailable:Record<string,string> = {
     "Game DB":"No connected game database",
-    "Conditional moves":locked||aiSpectator?"Players in active games only":"",
-    "Offer draw":locked||aiSpectator?"Players in active games only":m.mode==="ai"?"Use draw claim against AI":m.offer?"Offer pending":"",
-    "Declare draw":locked||aiSpectator?"Players in active games only":!claim?"Requires threefold repetition or 50 moves":"",
-    "Resign":locked||aiSpectator?"Players in active games only":"",
+    "Conditional moves":locked?"Players in active games only":"",
+    "Offer draw":locked?"Players in active games only":m.mode==="ai"?"Use draw claim against AI":m.offer?"Offer pending":"",
+    "Declare draw":locked?"Players in active games only":!claim?"Requires threefold repetition or 50 moves":"",
+    "Resign":locked?"Players in active games only":"",
     "Cancel game":locked||count>0?"Players only, before move one":"",
     "Analyze the board":!outcome?"Available after the game":"",
     "Annotate":!count?"Make a move first":""
@@ -322,9 +314,8 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
   if(m.mode==="three")return <ThreeMatchPanel m={m} onMode={onMode}/>;
   return <div className="match" onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");}}}>
     <style>{css}</style>
-    <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":aiSpectator?"AI vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
-      {!watch && <button onClick={m.reset}>New Game</button>}
-      {!watch&&aiSpectator&&!outcome&&<><button type="button" onClick={m.toggleAIPause} aria-pressed={m.aiPaused}>{m.aiPaused?"Resume AI":"Pause AI"}</button><button type="button" onClick={()=>m.finish("Stop AI match","Cancelled")}>Stop AI match</button></>}</div>
+    <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
+      {!watch && <button onClick={m.reset}>New Game</button>}</div>
     {!watch && m.offer && !outcome && <div className="row">{turn} offers a draw. {turn==="White"?"Black":"White"}, accept?
       <button onClick={()=>m.finish("Accept draw","1/2-1/2")}>Accept</button>
       <button onClick={()=>m.setOffer(false)}>Decline</button></div>}
@@ -334,7 +325,7 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
       <span aria-hidden="true">{["♞","♟","ⓘ","✉","✎","⚙"][i]}</span>{name}</button>)}</div>
     {open && <div id="match-panel" role="region" aria-label={open}>
       {open==="Moves" && <>
-        {!watch && !aiSpectator && <form className="row" onSubmit={e=>{e.preventDefault();m.move(from.toLowerCase(),to.toLowerCase());}}>
+        {!watch && <form className="row" onSubmit={e=>{e.preventDefault();m.move(from.toLowerCase(),to.toLowerCase());}}>
           <input disabled={m.playerLocked} aria-label="From" placeholder="e2" maxLength={2} value={from} onChange={e=>setFrom(e.target.value)}/>
           <span>→</span>
           <input disabled={m.playerLocked} aria-label="To" placeholder="e4" maxLength={2} value={to} onChange={e=>setTo(e.target.value)}/>
@@ -346,7 +337,7 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
       </>}
       {open==="Captures" && ["White","Black"].map((side,i)=><p key={side}>{side} captured　{history.filter(h=>h.color===(i?"b":"w")&&h.captured).map(h=>symbols[h.captured!]).join(" ")||"—"}</p>)}
       {open==="Game Info" && <>
-        <p>Standard chess · {m.mode==="ai"?"Against AI":aiSpectator?"AI vs AI":"Local"} · No clock · {count} half-moves</p>
+        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · No clock · {count} half-moves</p>
         {watch ? <p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p> :
           <>{typeof BroadcastChannel!=="undefined" && m.room && <a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a>}<p>Live in another tab of this browser only.</p></>}
       </>}
