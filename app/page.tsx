@@ -95,6 +95,46 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     const bounds = new THREE.Box3().setFromObject(copy);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
+    if (url.includes("_pawn_")) {
+      // 10% narrower pedestal only. Smoothly return to the original silhouette
+      // above the lower third; never modify height, head, neck, or the source GLB.
+      copy.updateMatrixWorld(true);
+      const h = Math.max(.001,size.y);
+      copy.traverse(obj => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const geometry=obj.geometry.clone();
+        const position=geometry.getAttribute("position");
+        const normals=geometry.getAttribute("normal");
+        const toModel=obj.matrixWorld.clone();
+        const toLocal=toModel.clone().invert();
+        const normalToModel=new THREE.Matrix3().getNormalMatrix(toModel);
+        const normalToLocal=new THREE.Matrix3().setFromMatrix4(toModel).transpose();
+        const v=new THREE.Vector3(),n=new THREE.Vector3();
+        for (let i=0;i<position.count;i++) {
+          v.fromBufferAttribute(position,i).applyMatrix4(toModel);
+          const rel=(v.y-bounds.min.y)/h;
+          if (rel>=.38) continue;
+          const t=THREE.MathUtils.clamp((rel-.19)/.19,0,1);
+          const f=.90+.10*t*t*(3-2*t);
+          const derivative=.10*6*t*(1-t)/(.19*h);
+          const dx=v.x-center.x,dz=v.z-center.z;
+          if (normals) {
+            n.fromBufferAttribute(normals,i).applyMatrix3(normalToModel).normalize();
+            // Inverse transpose of the local narrowing deformation.
+            n.set(n.x/f,n.y-derivative*(dx*n.x+dz*n.z)/f,n.z/f)
+              .applyMatrix3(normalToLocal).normalize();
+            normals.setXYZ(i,n.x,n.y,n.z);
+          }
+          v.x=center.x+dx*f; v.z=center.z+dz*f;
+          v.applyMatrix4(toLocal);
+          position.setXYZ(i,v.x,v.y,v.z);
+        }
+        position.needsUpdate=true;
+        if (normals) normals.needsUpdate=true;
+        geometry.computeBoundingBox();geometry.computeBoundingSphere();
+        obj.geometry=geometry;
+      });
+    }
     const scale = 0.85 / Math.max(size.x, size.z, 0.001);
     copy.position.set(-center.x, -bounds.min.y, -center.z);
     const holder = new THREE.Group();
@@ -117,6 +157,10 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               envMapIntensity: dark ? 1.12 : .9,
             });
             if (nonPawn && city) {
+              // Royal Futuristic: polished black metal, cobalt reflections and silver-white metal.
+              obj.material.roughness = .067;
+              if (!dark) obj.material.metalness = .78;
+              obj.material.clearcoatRoughness = .026;
               obj.material.onBeforeCompile = shader => {
                 shader.uniforms.pieceCityMap = {value:city};
                 shader.uniforms.pieceTopRange = {
@@ -129,57 +173,76 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                 shader.fragmentShader = "uniform sampler2D pieceCityMap; uniform vec2 pieceTopRange; varying float pieceWorldY;\n"
                   + shader.fragmentShader.replace("#include <opaque_fragment>", `
                   vec3 eye = normalize(vViewPosition);
-                  vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
+                  vec3 r = normalize(reflect(-eye, normal));
+                  vec3 ray = inverseTransformDirection(r, viewMatrix);
                   vec2 cityUV = vec2(.46+atan(ray.x,-ray.z)/6.2831853,
                     clamp(.41+1.12*(ray.y-.345),.34,.94));
                   vec3 cityLight = texture2D(pieceCityMap, cityUV).rgb;
-                  // Broader blue streaks on the curves, modulated by the actual city lights.
-                  float windows = smoothstep(.045,.56,dot(cityLight,vec3(.2126,.7152,.0722)));
-                  float lateral = smoothstep(.16,.85,abs(ray.x));
-                  float heightOffset = ray.y-.28;
-                  float skylineBand = exp(-12.*heightOffset*heightOffset);
-                  float edge = pow(1.-clamp(dot(normal,eye),0.,1.),2.);
-                  float reflection = lateral * skylineBand * (.34+.66*windows);
-                  // Keep highlights on crowns, rook battlements, bishop caps and knight heads.
-                  // The city sample stays at window height even when the surface reflects upward.
-                  float heightOnPiece = (pieceWorldY-pieceTopRange.x)/max(.001,pieceTopRange.y);
-                  float upper = smoothstep(.49,.81,heightOnPiece);
-                  vec3 upperCity = texture2D(pieceCityMap,vec2(cityUV.x,.49+.13*clamp(ray.y,0.,1.))).rgb;
-                  float upperWindows = smoothstep(.035,.55,dot(upperCity,vec3(.2126,.7152,.0722)));
-                  float upperSide = smoothstep(-.22,.84,abs(ray.x)+.31*ray.y);
-                  float topReflection = upper * upperSide * (.31+.69*upperWindows);
+                  float windows = smoothstep(.022,.52,dot(cityLight,vec3(.2126,.7152,.0722)));
+                  float heightOnPiece = clamp((pieceWorldY-pieceTopRange.x)/max(.001,pieceTopRange.y),0.,1.);
+                  float crown = smoothstep(.65,.87,heightOnPiece);
+                  float base = 1.-smoothstep(.20,.35,heightOnPiece);
+                  float viewFacing = clamp(dot(normal,eye),0.,1.);
+                  float frontWindow = exp(-pow((r.x+.32)*4.7,2.))
+                    * smoothstep(.04,.65,r.z) * exp(-pow((r.y-.13)*1.45,2.));
+                  float sideWindow = exp(-pow((r.x-.54)*6.0,2.))
+                    * smoothstep(.08,.58,r.z) * exp(-pow((r.y-.30)*1.8,2.));
+                  float crownWindow = crown * exp(-pow((r.y-.91)*7.,2.))
+                    * exp(-pow((r.x+.14)*2.6,2.));
+                  float lowerWindow = base * exp(-pow((r.y+.34)*5.5,2.))
+                    * smoothstep(.12,.78,r.z);
+                  float skyline = (.56+.44*windows);
+                  float body = smoothstep(.19,.35,heightOnPiece)*(1.-smoothstep(.86,.99,heightOnPiece));
+                  float bodyWindow=exp(-pow((normal.x+.28)/.285,2.))*smoothstep(.14,.46,viewFacing);
+                  float bodySecond=exp(-pow((normal.x-.57)/.105,2.))*smoothstep(.08,.38,viewFacing);
+                  vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+                  float cap=crown*smoothstep(.22,.80,worldN.y)*(.37+.63*exp(-pow((normal.x+.12)/.5,2.)));
+                  float lip=crown*exp(-pow((heightOnPiece-.90)/.055,2.))*smoothstep(.20,.72,viewFacing);
+                  float blueBand = (frontWindow*.76+sideWindow*.49+crownWindow*.18+lowerWindow*.18
+                    +body*(1.00*bodyWindow+.36*bodySecond)+cap*.60+lip*.38)*skyline;
+                  float whiteStrip = exp(-pow((r.x+.50)*25.,2.))*smoothstep(.16,.60,r.z);
+                  float whiteStripRight = exp(-pow((r.x-.72)*24.,2.))*smoothstep(.02,.48,r.z);
+                  float whiteTop = crown*exp(-pow((r.y-.965)*22.,2.));
+                  float whiteBase = base*exp(-pow((r.y+.48)*22.,2.))*smoothstep(.1,.60,r.z);
+                  float whiteEdge = pow(1.-viewFacing,7.)*(.30+.7*windows);
+                  float glossLip=exp(-pow((normal.x+.46)/.075,2.))*smoothstep(.05,.46,viewFacing);
+                  float sparkle = whiteStrip*.65+whiteStripRight*.47+whiteTop*.29+whiteBase*.55+whiteEdge*.12
+                    +body*glossLip*.41;
                   ${dark ? `
-                    outgoingLight *= .69;
-                    outgoingLight += vec3(.006,.045,.30) * reflection;
-                    outgoingLight += vec3(.006,.045,.30) * topReflection * .28;
-                    outgoingLight *= mix(1.,.72,upper);
-                    outgoingLight += vec3(.012,.064,.20) * edge * lateral * windows * .40;
+                    outgoingLight *= .39;
+                    outgoingLight += vec3(.005,.112,.62)*blueBand;
+                    float kick=exp(-pow((heightOnPiece-.28)/.075,2.))*exp(-pow((normal.x+.17)/.23,2.))*smoothstep(.15,.58,viewFacing);
+                    outgoingLight += vec3(.89,.97,1.)*(sparkle*.66+kick*.19);
                   ` : `
-                    vec3 silverShade = mix(vec3(.34,.48,.68),vec3(.79,.90,1.),topReflection);
-                    outgoingLight *= mix(vec3(.74,.82,.94),silverShade,upper);
-                    outgoingLight += vec3(.16,.36,.67) * reflection;
-                    outgoingLight += vec3(.16,.36,.67) * topReflection * .24;
+                    float shaft=smoothstep(.15,.26,heightOnPiece);
+                    float centerBlue=exp(-pow((normal.x+.13)/.24,2.))*smoothstep(.09,.46,viewFacing);
+                    float silverLeft=exp(-pow((normal.x+.48)/.12,2.))*smoothstep(.03,.42,viewFacing);
+                    float silverRight=exp(-pow((normal.x-.37)/.15,2.))*smoothstep(.08,.47,viewFacing);
+                    float topSilver=crown*smoothstep(.25,.78,worldN.y);
+                    vec3 chrome=vec3(.020,.025,.033)+vec3(.055,.058,.062)*viewFacing;
+                    chrome+=vec3(.028,.22,.59)*(centerBlue*1.04+blueBand*.27);
+                    chrome+=vec3(.72,.80,.88)*(silverLeft*.82+silverRight*.79+topSilver*.65+whiteEdge*.60);
+                    chrome+=cityLight*vec3(.13,.11,.08)*windows;
+                    outgoingLight=mix(outgoingLight*.90,chrome,shaft);
+                    outgoingLight+=vec3(.91,.97,1.)*(sparkle*.82+.04*viewFacing);
                   `}
-                  // Keep the white catchlight on the head, with a side glint for the knight profile.
-                  vec3 frontReflection = reflect(-eye,normal);
-                  float crown = smoothstep(${url.includes("_knight") ? ".63,.84" : ".74,.94"},heightOnPiece);
-                  float faceGlint = pow(max(0.,dot(frontReflection,normalize(vec3(-.25,.56,.79)))),32.);
-                  float sideGlint = pow(max(0.,dot(frontReflection,normalize(vec3(.63,.39,.67)))),28.);
-                  float topGlint = pow(max(0.,dot(frontReflection,normalize(vec3(.03,.94,.33)))),36.);
-                  float edgeGlint = pow(1.-clamp(dot(normal,eye),0.,1.),9.);
-                  float crownWhite = crown * (1.45*faceGlint+.96*sideGlint+.65*topGlint+.32*edgeGlint);
-                  float baseBand = 1.-smoothstep(.20,.38,heightOnPiece);
-                  float baseWhite = baseBand * (1.85*faceGlint+.72*edgeGlint);
-                  // A white backlight catches the silhouette while preserving the face color.
-                  float grazing = 1.-clamp(dot(normal,eye),0.,1.);
-                  float backlitEdge = smoothstep(.60,.97,grazing);
-                  float upperNormal = smoothstep(-.40,.56,normal.y);
-                  float contourWhite = backlitEdge * (.48+.42*upperNormal+.25*crown);
-                  outgoingLight += vec3(1.,.992,.98) * (crownWhite+baseWhite+contourWhite);
                   #include <opaque_fragment>
                 `);
               };
-              obj.material.customProgramCacheKey = () => (dark ? "futuristic-city-cobalt" : "futuristic-city-silver") + (url.includes("_knight") ? "-knight" : "");
+              obj.material.customProgramCacheKey = () => dark ? "futuristic-cobalt-window-v9" : "futuristic-silver-window-v9";
+            } else if (city) {
+              obj.material.onBeforeCompile=shader=>{
+                shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+                  vec3 eye=normalize(vViewPosition);
+                  vec3 r=reflect(-eye,normal);
+                  float pane=exp(-pow((r.x+.46)*9.,2.))*smoothstep(.0,.68,r.z);
+                  float cap=pow(max(0.,dot(r,normalize(vec3(-.31,.72,.62)))),44.);
+                  float rim=exp(-pow((normal.x+.74)*7.,2.))*smoothstep(.09,.48,dot(normal,eye));
+                  ${dark ? `outgoingLight+=vec3(.010,.09,.43)*(pane*.35+rim*.22)+vec3(.81,.94,1.)*cap*.55;` : `outgoingLight+=vec3(.87,.95,1.)*(pane*.24+cap*.43)+vec3(.10,.24,.45)*rim*.16;`}
+                  #include <opaque_fragment>
+                `);
+              };
+              obj.material.customProgramCacheKey=()=>dark?"futuristic-pawn-black-window":"futuristic-pawn-white-window";
             }
             return;
           }
@@ -216,6 +279,63 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         }
       });
     }
+    // Give the horse a set of separated, straight reflected light planes
+    // rather than one continuous S-shaped highlight. Coordinates are attached
+    // to the original model, not to the camera or the chessboard.
+    if (url.includes("_knight_")) {
+      copy.updateMatrixWorld(true);
+      const black=url.includes("_dark");
+      const tone=crystal ? (black?"vec3(.008,.095,.48)":"vec3(.035,.22,.59)")
+        : classic ? (black?"vec3(.30,.135,.040)":"vec3(.60,.33,.13)")
+        : zen ? (black?"vec3(.20,.13,.06)":"vec3(.34,.24,.14)") : (black?"vec3(.045,.12,.24)":"vec3(.10,.24,.48)");
+      const edgeTone=crystal ? "vec3(.80,.92,1.)"
+        : classic ? "vec3(1.,.73,.42)"
+        : zen ? "vec3(.88,.76,.53)" : "vec3(.80,.91,1.)";
+      copy.traverse(obj=>{
+        if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshPhysicalMaterial)) return;
+        const mat=obj.material;
+        const before=mat.onBeforeCompile;
+        const priorKey=mat.customProgramCacheKey();
+        const transform=obj.matrixWorld.clone();
+        mat.onBeforeCompile=(shader,renderer)=>{
+          before.call(mat,shader,renderer);
+          shader.uniforms.knightTransform={value:transform};
+          shader.uniforms.knightShape={value:new THREE.Vector2(Math.max(size.x,size.z,.001),Math.max(size.y,.001))};
+          shader.vertexShader="uniform mat4 knightTransform; uniform vec2 knightShape; varying vec2 knightProfile;\n"+
+            shader.vertexShader.replace("#include <project_vertex>",`#include <project_vertex>
+              vec3 kPos=(knightTransform*vec4(transformed,1.)).xyz;
+              knightProfile=vec2(kPos.z/knightShape.x,kPos.y/knightShape.y);`);
+          shader.fragmentShader="varying vec2 knightProfile;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+            float kx=knightProfile.x;
+            float kh=knightProfile.y;
+            float kHead=smoothstep(.64,.68,kh)*(1.-smoothstep(.95,.99,kh));
+            float kNeck=smoothstep(.25,.31,kh)*(1.-smoothstep(.59,.65,kh));
+            float kFace=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+            vec3 kRay=reflect(-normalize(vViewPosition),normal);
+            float kGate=.32+.68*smoothstep(.10,.66,kFace);
+            // Polygonal cheek and neck panels; each has its own dark separator.
+            float kJaw=1.-smoothstep(.027,.047,abs(kh-(.76-.30*kx)));
+            kJaw*=kHead*smoothstep(-.02,.04,kx)*(1.-smoothstep(.35,.47,kx));
+            float kFacePlate=smoothstep(.04,.09,kx)*(1.-smoothstep(.28,.34,kx));
+            kFacePlate*=kHead*smoothstep(.70,.73,kh+.18*kx)*(1.-smoothstep(.89,.94,kh+.13*kx));
+            float kDiag=kx-(.06+.45*(kh-.44));
+            float kNeckPlate=smoothstep(-.20,-.16,kDiag)*(1.-smoothstep(.07,.10,kDiag))*kNeck;
+            float kNeckBevel=(1.-smoothstep(.012,.030,abs(kDiag-.075)))*kNeck;
+            float kManeLine=1.-smoothstep(.021,.040,abs(kx-(-.17+.28*(kh-.63))));
+            kManeLine*=smoothstep(.47,.52,kh)*(1.-smoothstep(.92,.97,kh));
+            float kHeadBevel=(1.-smoothstep(.014,.028,abs(kh-(.89-.22*kx))))*kHead;
+            kHeadBevel*=smoothstep(-.08,-.02,kx)*(1.-smoothstep(.37,.45,kx));
+            float kWindow=kGate*(.36+.64*max(0.,dot(kRay,normalize(vec3(-.25,.48,.84)))));
+            float kShape=max(kHead,kNeck);
+            outgoingLight*=mix(1.,${crystal?(black?".38":".65"):(black?".82":".91")},kShape);
+            outgoingLight+=${tone}*kWindow*(kFacePlate*${crystal?".72":".55"}+kNeckPlate*${crystal?".85":".62"}+kManeLine*.28+kJaw*.34+kHeadBevel*.30);
+            outgoingLight+=${edgeTone}*kWindow*(kJaw*.13+kHeadBevel*.17+kNeckBevel*${crystal?".28":".21"}+kManeLine*.055);
+            #include <opaque_fragment>
+          `);
+        };
+        mat.customProgramCacheKey=()=>priorKey+"-angular-horse-v3-"+(black?"black":"white");
+      });
+    }
     holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
@@ -234,7 +354,17 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
   const glassPieceWidth = .836 * ((futuristic || cosmic) ? standardBoardScale / classicBoardScale : zenCameraScale);
-  const knightYaw = futuristic && type === "n" ? (color === "w" ? Math.PI/2 : -Math.PI/2) : 0;
+  // The chosen back-rank width: two 14% increases, followed by an 8% reduction.
+  // Height and pawn scale are unchanged across every room.
+  const widthFactor = type === "p" ? 1 : 1.14 * 1.14 * .92;
+  const plainScale = styleMode === "zen" ? .836*standardBoardScale/classicBoardScale : 1;
+  const pieceScale: [number, number, number] = futuristic || cosmic
+    ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
+    : styleMode === "classic"
+      ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836, .836*standardBoardScale/(classicBoardScale*.87)*widthFactor]
+      : [plainScale*widthFactor, plainScale, plainScale*widthFactor];
+  // Both colours use the same lateral horse profile in every room.
+  const knightYaw = type === "n" ? -Math.PI/2 : 0;
   const base = CHESS_MODELS[type];
   const number = Number(base.slice(0, 2)) + (color === "b" ? 1 : 0);
   const filename = String(number).padStart(2, "0") + base.slice(2);
@@ -243,7 +373,7 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
-      scale={futuristic || cosmic ? [glassPieceWidth,.836*standardBoardScale,glassPieceWidth] : styleMode === "classic" ? [.836*standardBoardScale/classicBoardScale,.836,.836*standardBoardScale/(classicBoardScale*.87)] : styleMode==="zen" ? .836*standardBoardScale/classicBoardScale : 1}
+      scale={pieceScale}
       onClick={(event) => {
         event.stopPropagation();
         onClick();

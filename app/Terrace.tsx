@@ -72,7 +72,9 @@ export default function Terrace({angle,wide}:{angle:number;wide:boolean}){
    bg.current.uniforms.aspect.value=size.width/size.height;
  }},[angle,size.width,size.height]);
  return <group position={[0,-3.2,0]}>
-  <BoardCamera terrace={wide} angle={angle} scale={zenCameraScale}/>
+  {/* Normal Zen view: camera orbit radius 5% closer than the common room camera.
+       Keep the geometry scale and the separate full-terrace view unchanged. */}
+   <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:.95}/>
   <mesh raycast={()=>null} frustumCulled={false} renderOrder={-100}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={bg} depthWrite={false} uniforms={uniforms}
