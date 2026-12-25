@@ -125,12 +125,12 @@ function Frame() {
   </>;
 }
 
-export function Contact({radius=0.5}:{radius?:number}) {
+export function Contact({radius=0.5,neutral=false}:{radius?:number;neutral?:boolean}) {
   return <mesh rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
     <planeGeometry args={[radius*2,radius*2]}/>
     <shaderMaterial transparent depthWrite={false}
       vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
-      fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(.005,.015,.04,.62*(1.-smoothstep(.20,.5,length(v-.5))));}`}/>
+      fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(${neutral?".015,.015,.015":".005,.015,.04"},.62*(1.-smoothstep(.20,.5,length(v-.5))));}`}/>
   </mesh>;
 }
 

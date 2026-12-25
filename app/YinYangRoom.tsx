@@ -97,7 +97,7 @@ function Vase({p,variant}:{p:Palette;variant:number}){
 }
 function Pedestal({p,variant}:{p:Palette;variant:number}){
  return <group>
-  <mesh position={[0,.017,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[4.0,3.8]}/><shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(.02,.015,.007,.47*(1.-smoothstep(.20,.50,length(v-.5))));}`}/></mesh>
+  <mesh position={[0,.017,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[4.0,3.8]}/><shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(.015,.015,.015,.47*(1.-smoothstep(.20,.50,length(v-.5))));}`}/></mesh>
   <RoundedBox args={[2.8,.22,2.2]} radius={.06} position={[0,1.68,0]}><meshPhysicalMaterial color={p.wood} roughness={.24} clearcoat={.8}/></RoundedBox>
   <RoundedBox args={[2.47,.24,1.9]} radius={.05} position={[0,1.46,0]}><meshStandardMaterial color={p.accent}/></RoundedBox>
   {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={x+":"+z} position={[x*1.06,.72,z*.78]}><boxGeometry args={[.15,1.45,.16]}/><meshStandardMaterial color={p.wood}/></mesh>))}

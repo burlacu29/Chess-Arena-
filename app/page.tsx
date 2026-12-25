@@ -33,6 +33,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import BoardCamera from "./BoardCamera";
+import {pickBoardSquare} from "./BoardPicking";
 import {standardBoardScale,zenCameraScale,classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
 import { useFrame as useRoomFrame } from "@react-three/fiber";
@@ -481,12 +482,11 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
   return <primitive object={model} />;
 }
 
-function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
+function Piece({ type, color, x, z, styleMode = 'classic' }: {
   type: string;
   color: string;
   x: number;
   z: number;
-  onClick: () => void;
  styleMode?: string;
 }) {
   const futuristic = styleMode === "futuristic";
@@ -512,12 +512,8 @@ function Piece({ type, color, x, z, onClick, styleMode = 'classic' }: {
 
   return (
     <group position={[x, pieceBaseY, z]} rotation={[0, knightYaw, 0]}
-      scale={pieceScale}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}>
-      {(futuristic || cosmic || yin) && <Contact radius={.63}/>}
+      scale={pieceScale} userData={{chessPiece:true}}>
+      {(futuristic || cosmic || yin) && <Contact radius={.63} neutral={yin}/>}
       <Suspense fallback={null}>
         <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} nonPawn={type !== "p"} />
       </Suspense>
@@ -822,6 +818,8 @@ styleMode?: string;
 }) {
 
 
+const gridRef=React.useRef<THREE.Group>(null);
+const size=useThree(state=>state.size);
 const squares = [];
 for (let rank = 0; rank < 8; rank++) {
 for (let file = 0; file < 8; file++) {
@@ -831,21 +829,23 @@ for (let file = 0; file < 8; file++) {
 const z = orientation === "b" ? 3.5 - rank : rank - 3.5;
 const light = (rank + file) % 2 === 0;
 squares.push(
-<group key={square}>
-<mesh
-position={[x, 0, z]}
-onClick={(e) => { e.stopPropagation(); play(square); }}
->
+<group key={square} userData={{chessSquare:square}}>
+<mesh position={[x, 0, z]}>
 <boxGeometry args={[1, 0.16, 1]}/>
-{styleMode==="yin" && selected!==square ? <YinSquare light={light}/> : styleMode==="cosmic" && selected!==square ? <CosmicSquare light={light}/> : styleMode==="zen" && selected!==square ? <ZenSquare light={light}/> : styleMode === "futuristic" && selected !== square ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={styleMode !== "classic" && styleMode !== "futuristic" || selected === square} color={selected === square ? "#E6B66E" : styleMode === "classic" ? (light ? "#EBC587" : "#100b08") : styleMode === "zen" ? (light ? "#ebbb7e" : "#462719") : light ? "#b5d5e9" : "#112a41"} />}
+{styleMode==="yin" ? <YinSquare light={light}/> : styleMode==="cosmic" ? <CosmicSquare light={light}/> : styleMode==="zen" ? <ZenSquare light={light}/> : styleMode === "futuristic" ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>}
 </mesh>
+{/* Keep the original material and reflections visible beneath a subtle,
+    translucent blue-violet selection highlight. */}
+{selected===square&&<mesh position={[x,.089,z]} rotation={[-Math.PI/2,0,0]} raycast={()=>null} renderOrder={20}>
+  <planeGeometry args={[.975,.975]}/>
+  <meshBasicMaterial color="#6960cf" transparent opacity={.23} toneMapped={false} depthWrite={false}/>
+</mesh>}
 {piece && (
 <Piece
 type={piece.type}
 color={piece.color}
 x={x}
 z={z}
-onClick={() => play(square)}
 styleMode={styleMode}
 />
 )}
@@ -853,7 +853,13 @@ styleMode={styleMode}
 );
 }
 }
- if (styleMode === "futuristic" || styleMode === "cosmic" || styleMode==="yin") return <>{squares}</>;
+ const grid=<group ref={gridRef} name="Chess board input grid" onClick={e=>{
+    e.stopPropagation();
+    if(!gridRef.current)return;
+    const square=pickBoardSquare({grid:gridRef.current,camera:e.camera,pointer:e.pointer,ray:e.ray,direct:e.object,size,game,selected,orientation,touch:("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch")||size.width<760});
+    if(square)play(square);
+  }}>{squares}</group>;
+ if (styleMode === "futuristic" || styleMode === "cosmic" || styleMode==="yin") return grid;
  return (
 <>
       {/* royal-zen-light */}
@@ -899,13 +905,13 @@ styleMode={styleMode}
       {styleMode === "zen" || styleMode === "classic" ? (
         <group scale={styleMode==="classic"?1/1.12:.79}>
           {styleMode === "zen" ? <ZenTable angle={angle} wide={wide}>
-            <group scale={[classicBoardScale/zenCameraScale,1,classicBoardScale/zenCameraScale]}><ZenFrame/>{squares}</group>
+            <group scale={[classicBoardScale/zenCameraScale,1,classicBoardScale/zenCameraScale]}><ZenFrame/>{grid}</group>
           </ZenTable> : <>
             <ClassicStudy/>
-            <group scale={[classicBoardScale,1,classicBoardScale]}><ZenFrame classic/><ClassicReflections/>{squares}</group>
+            <group scale={[classicBoardScale,1,classicBoardScale]}><ZenFrame classic/><ClassicReflections/>{grid}</group>
           </>}
         </group>
-      ) : squares}
+      ) : grid}
 {/* Keep Royal Classic camera elevation, lens and framing fixed throughout the 360-degree orbit. */}
 {styleMode==="classic" && <BoardCamera angle={angle} scale={.95} showTableRim
   frameDrop={roundTableFrameDrop}/>}
@@ -1002,15 +1008,14 @@ fontFamily: "Arial, sans-serif"
     position: "relative",  
     height: "auto",
     aspectRatio: style === "zen" && wideZen ? "1.38" : "1.26",
-    filter: style==="yin"?"grayscale(1)":undefined,
     minHeight: 0,
     padding: 0,
-    background: style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
+    background: style === "yin" ? "#242424" : style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
     borderRadius: 18,  
     overflow: style === "zen" ? "hidden" : "visible",  
-    border: style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"  
+    border: style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
-    <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
+    <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
     {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} />}
