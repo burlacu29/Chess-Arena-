@@ -1134,7 +1134,7 @@ const {game, selected, play, reset} = match;
      };
    });
  }, [match.serial, match.watch, match.mode, match.humanSide]);
- const three=match.mode==="three";
+ const three=match.mode==="three"||match.mode==="three-ai";
  const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,playThree:match.playThree}:{};
  const boardSide=match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
@@ -1195,7 +1195,7 @@ fontFamily: "Arial, sans-serif"
     <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onTwoPlayers={()=>chooseMode("local",true)} onThreePlayers={()=>chooseMode("three",true)} modeLabel={match.mode==="ai"?"Player vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onTwoPlayers={()=>chooseMode("local",true)} onThreePlayers={()=>chooseMode("three",true)} modeLabel={match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
   <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1318,7 +1318,7 @@ fontFamily: "Arial, sans-serif"
     </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
   </section>}
   <section id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
-    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Player vs AI":three?"Three players":"Two players"}</summary>
+    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Two players"}</summary>
       <GameModeSettings m={match} onMode={chooseMode}/>
     </details>
   </section>

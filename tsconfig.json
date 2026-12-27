@@ -30,6 +30,9 @@
     "**/*.tsx"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "**/*.before-*.tsx",
+    "**/*.backup*.tsx",
+    "**/*-backup.tsx"
   ]
 }
