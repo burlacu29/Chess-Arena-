@@ -515,6 +515,11 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
                 float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
                 outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${classicProfile?(black?".28":".18"):yin?(black?".72":".52"):black?".58":".38"};
+                ${yin&&!black?`
+                  float oneWhiteSide=smoothstep(.10,.74,-nPiece.x);
+                  float sculptedRim=max(edgeCore,creasePiece*.46)*oneWhiteSide;
+                  outgoingLight+=vec3(.98,.995,1.)*(whiteLong*oneWhiteSide*.90+sculptedRim*.68);
+                `:""}
                 ${zen&&!black?`
                   // Only the downward-reflecting left bevels see the ink-brown
                   // terrace. Ivory faces and the opposite edge remain bright.
@@ -538,7 +543,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
               #include <opaque_fragment>
             `);
         };
-        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v2-":zen?"-zen-world-lantern-floor-garden-edge-shadow-v9-":"-true-sculpted-white-v4-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
+        mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v3-edge-":zen?"-zen-world-lantern-floor-garden-edge-shadow-v9-":"-true-sculpted-white-v4-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
     holder.add(copy);
