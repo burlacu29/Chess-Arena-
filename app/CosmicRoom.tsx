@@ -18,7 +18,7 @@ const tableTop=roundTableTop;
 const obsidian="#010204";
 const tableCenter=0;
 const tableRadii=[roundTableSurfaceRadius,roundTableSurfaceRadius] as const;
-const globeX=-7.02, globeZ=-.15, globeScale=1.32*1.20, globeElevation=.825, globeRadius=.61;
+const globeX=-7.02, globeZ=-.15, globeScale=1.32*1.20*.93, globeElevation=.825, globeRadius=.61;
 const globeOrientation=[0,-.83,-.18] as const;
 export const cosmicPieceReflectionLayer=7;
 export const CosmicReflection=React.createContext<T.Texture|null>(null);
@@ -62,7 +62,7 @@ function polishedTrim(color:string,planet:T.Texture,strength:number,crystalEdge=
 }
 export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
  const material=new T.MeshPhysicalMaterial({
-   color:dark?obsidian:(nonPawn?"#f5f7fb":"#929da9"),roughness:nonPawn?(dark?.11:.10):.25,metalness:nonPawn?(dark?.34:.28):.12,
+   color:dark?obsidian:(nonPawn?"#f5f7fb":"#d6dfe8"),roughness:nonPawn?(dark?.11:.10):.25,metalness:nonPawn?(dark?.34:.28):.12,
    transmission:0,thickness:dark?.68:.34,ior:1.50,specularIntensity:dark?.66:1,
    clearcoat:nonPawn?.92:.46,clearcoatRoughness:nonPawn?.044:.16,envMapIntensity:dark?1.04:1.28,
    attenuationColor:new T.Color(dark?"#102138":"#f6f7ff"),attenuationDistance:1.5
@@ -80,7 +80,7 @@ export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
      float key=pow(max(0.,dot(w,normalize(vec3(-.44,.78,.44)))),24.);
      float fill=pow(max(0.,dot(w,normalize(vec3(.58,.68,.46)))),31.);
      float warm=pow(max(0.,dot(w,normalize(vec3(.64,.48,-.59)))),27.);
-     outgoingLight*= ${dark?".58":nonPawn?".91":".76"};
+     outgoingLight*= ${dark?".58":nonPawn?".91":".84"};
      float cosmicAccent=${nonPawn?".76":".22"};
      outgoingLight+=cosmicAccent*image*${dark?"vec3(.044,.053,.066)":"vec3(.43,.48,.55)"};
      outgoingLight+=cosmicAccent*${dark?"vec3(.47,.56,.67)*band(w.x+.48*w.y,-.35,.124)*smoothstep(-.4,.4,w.y)*.13":"glints(w)*.49"};
@@ -111,10 +111,34 @@ function CosmicBackdrop({angle,planet}:{angle:number;planet:T.Texture}){
    `}
    fragmentShader={`
     uniform sampler2D horizon;uniform float angle;varying vec2 uv0;
+    float starSeed(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float stars(vec2 uv,float cells,float density){
+      vec2 grid=uv*vec2(cells,cells*.5);
+      vec2 id=floor(grid); id.x=mod(id.x,cells);
+      vec2 center=.18+.64*vec2(starSeed(id+5.),starSeed(id+17.));
+      float dist=length(fract(grid)-center);
+      float footprint=max(length(fwidth(grid))*.35,.035);
+      float radius=.045+.09*starSeed(id+11.);
+      return step(1.-density,starSeed(id))*(1.-smoothstep(max(0.,radius-footprint),radius+footprint,dist))
+        *min(1.,radius/footprint);
+    }
     void main(){
       float u=.49+.77*(uv0.x-.5)-angle/6.2831853;
       float v=.115+.68*uv0.y;
-      vec3 c=texture2D(horizon,vec2(u,v)).rgb;
+      vec2 sky=vec2(fract(u),v);
+      vec2 source=(sky-.5)/.93+.5;
+      vec3 c=texture2D(horizon,clamp(source,.001,.999)).rgb;
+      float phase=6.2831853*u;
+      float offset=v-(.78+.13*sin(phase)+.028*sin(3.*phase));
+      float band=exp(-offset*offset/.006);
+      // Keep the star field behind the planet silhouette and its rings.
+      float dx=(source.x-.45)/.53;
+      float limb=.19+.56*sqrt(max(0.,1.-dx*dx));
+      float clearSky=smoothstep(limb+.008,limb+.04,source.y)
+        *(1.-smoothstep(.008,.05,max(c.r,max(c.g,c.b))));
+      float brightStars=stars(sky,64.,.025+.055*band);
+      float starlight=1.35*brightStars+.53*stars(sky,240.,.08+.34*band)+.24*stars(sky,568.,.05+.38*band);
+      c+=clearSky*(starlight*vec3(.84,.90,1.)+band*vec3(.011,.014,.027));
       float x=abs(uv0.x-.5);
       float window=.495-.136*pow(abs(uv0.y-.43),2.);
       float border=smoothstep(window-.001,window+.004,x);

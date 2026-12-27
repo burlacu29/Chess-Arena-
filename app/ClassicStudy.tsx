@@ -372,7 +372,7 @@ function ClassicYucca(){
    geo.setAttribute("position",new T.Float32BufferAttribute(p,3));geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return geo;
  },[]);
  const pot=useMemo(()=>[[0,0],[.57,0],[.66,.08],[.70,.20],[.81,.82],[.80,1.04],[.87,1.11],[.87,1.20],[.79,1.25],[.72,1.24],[.72,1.14]].map(([x,y])=>new T.Vector2(x,y)),[]);
- const leafMats=useMemo(()=>["#0c301a","#123b20","#0a2112","#050c07"].map((color,index)=>{
+ const leafMats=useMemo(()=>["#23371b","#374723","#21311b","#1c2a17"].map((color,index)=>{
     const m=new T.MeshPhysicalMaterial({color,roughness:.72,clearcoat:.08,side:T.DoubleSide});
     m.onBeforeCompile=shader=>{
       shader.vertexShader="varying vec2 yucaUV; varying vec3 yucaWorld;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nyucaUV=uv;").replace("#include <project_vertex>","#include <project_vertex>\nyucaWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
@@ -380,13 +380,15 @@ function ClassicYucca(){
          float vein=exp(-pow((yucaUV.x-.5)*23.,2.));
          float striations=.76+.24*sin(yucaUV.x*73.+yucaUV.y*5.);
          float tip=smoothstep(.68,1.,yucaUV.y);
+         float warmEdge=smoothstep(.25,.96,yucaUV.y)*smoothstep(.1,.8,yucaUV.x);
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.128,.082,.020),.32*warmEdge);
          diffuseColor.rgb*=striations*mix(.23,1.05,smoothstep(.03,.81,yucaUV.y))*(1.-.30*tip);
          diffuseColor.rgb+=vec3(.008,.016,.005)*vein*${index===3?".12":"1."};
       `).replace("#include <opaque_fragment>",`
-         float cornerLeaf=smoothstep(13.55,15.55,yucaWorld.z);
+         float cornerLeaf=smoothstep(12.85,16.25,yucaWorld.z);
          float sideLeaf=smoothstep(9.2,11.0,-yucaWorld.x);
-         float ambientShade=(1.-.76*cornerLeaf)*(1.-.19*sideLeaf);
-         outgoingLight*=ambientShade*${index===3?".49":index===2?".70":".70"};
+         float ambientShade=(1.-.55*cornerLeaf)*(1.-.19*sideLeaf);
+         outgoingLight*=ambientShade*${index===3?".67":".73"};
          #include <opaque_fragment>
       `);
     };m.customProgramCacheKey=()=>"classic-yucca-deep-chromium-"+index;return m;
@@ -406,6 +408,10 @@ function ClassicYucca(){
           float leaves=pow(.5+.5*cos(angle*9.+potPos.y*3.),2.);
           float upperOcclusion=exp(-pow((potPos.y-1.10)*2.5,2.));
           diffuseColor.rgb*=max(.25,.87-.39*canopy*upperOcclusion-.20*leaves*upperOcclusion);
+        `).replace("#include <opaque_fragment>",`
+          float shadedSide=smoothstep(-.24,.68,potPos.x);
+          outgoingLight*=mix(1.,.32,shadedSide);
+          #include <opaque_fragment>
         `);
       }} /></mesh>
    {[.21,1.14].map(y=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}><torusGeometry args={[y>1?.84:.70,.025,8,48]}/><meshPhysicalMaterial color="#a67944" metalness={.68} roughness={.33}/></mesh>)}

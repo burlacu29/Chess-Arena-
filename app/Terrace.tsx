@@ -10,6 +10,8 @@ import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
 
+const lanternFinish = {color:"#21150f", roughness:.24, metalness:.29, clearcoat:.85, clearcoatRoughness:.10};
+
 function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
  return <group>
   {post>0 && <mesh position={[0,post/2,0]}><cylinderGeometry args={[.14,.21,post,12]}/><meshStandardMaterial color={feature?zenInkTimber:"#53220d"} roughness={.73}/></mesh>}
@@ -17,7 +19,7 @@ function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
   {feature&&post>0&&<group name="Turned dark timber lantern foot">
     <mesh castShadow receiveShadow>
       <latheGeometry args={[[[0,0],[.55,0],[.62,.045],[.62,.125],[.59,.18],[.47,.22],[.44,.28],[.51,.34],[.50,.40],[.38,.46],[.28,.54],[.23,.66],[.22,.72],[.18,.74],[0,.74]].map(([r,y])=>new T.Vector2(r,y)),64]}/>
-      <meshPhysicalMaterial color="#21150f" roughness={.24} metalness={.29} clearcoat={.85} clearcoatRoughness={.10}/>
+      <meshPhysicalMaterial {...lanternFinish}/>
     </mesh>
     {[{r:.60,y:.11},{r:.48,y:.35},{r:.25,y:.62}].map(({r,y})=><mesh key={y} rotation={[-Math.PI/2,0,0]} position={[0,y,0]}>
       <torusGeometry args={[r,.022,10,64]}/><meshPhysicalMaterial color="#1b100b" roughness={.22} metalness={.32} clearcoat={.90} clearcoatRoughness={.095}/>
@@ -31,8 +33,8 @@ function Lamp({post=0,feature=false}:{post?:number;feature?:boolean}){
    {[0,1,2,3].map(n=><group key={n} rotation={[0,n*Math.PI/2,0]}>
     {[-.5,0].map(x=><mesh key={x} position={[x,1,.5]}><boxGeometry args={[x?.112:.042,1.78,.09]}/><meshStandardMaterial color={feature?"#361a10":"#56220c"} roughness={.58}/></mesh>)}
    </group>)}
-   <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/><meshStandardMaterial color={feature?"#392318":"#55240f"} metalness={.40} roughness={.55}/></mesh>
-   <mesh position={[0,2.4,0]}><sphereGeometry args={[.115,12,10]}/><meshStandardMaterial color="#b5762b"/></mesh>
+   <mesh position={[0,2.1,0]} rotation={[0,Math.PI/4,0]}><cylinderGeometry args={[.17,1.12,.45,4]}/>{feature ? <meshPhysicalMaterial {...lanternFinish}/> : <meshStandardMaterial color="#55240f" metalness={.40} roughness={.55}/>}</mesh>
+   <mesh position={[0,2.4,0]}><sphereGeometry args={[.115,12,10]}/>{feature ? <meshPhysicalMaterial {...lanternFinish}/> : <meshStandardMaterial color="#b5762b"/>}</mesh>
    {feature && <>
     {/* Turned casing with deeply shaded panel borders. */}
     {[0,1,2,3].map(n=><group key={"shade"+n} rotation={[0,n*Math.PI/2,0]}>
@@ -728,7 +730,7 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
           float soft=pow(abs(dot(normalize(smokeNormal),normalize(smokeView))),.68);
           float strands=.24+.76*smoothstep(.16,.76,w);
           vec3 c=mix(vec3(.39,.42,.41),vec3(.76,.81,.79),.52+.32*w);
-          gl_FragColor=vec4(c,.34*fading*strands*soft);
+          gl_FragColor=vec4(c,.41*fading*strands*soft);
           #include <colorspace_fragment>
         }`});
      return {geometry,material,uniforms,tip:stick.tip};
@@ -762,7 +764,7 @@ function IncenseBowl({deck,garden}:{deck:T.Texture;garden:T.Texture}){
    <mesh position={[0,2.475,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.415,48]}/><meshStandardMaterial color="#21180f" roughness={.98}/></mesh>
    {Array.from({length:18},(_,i)=>{const a=i*2.399963,r=.06+.32*Math.sin(i*3.47)**2;return <mesh key={"ash"+i} position={[r*Math.cos(a),2.486,r*Math.sin(a)]} rotation={[.4,i,0]} scale={[.055,.019,.04]}><dodecahedronGeometry args={[1,0]}/><meshStandardMaterial color={i%3===0?"#594839":"#271d15"} roughness={1}/></mesh>})}
    {sticks.map((s,i)=><group key={i}>
-     <mesh position={s.center} quaternion={s.rotation}><cylinderGeometry args={[.026,.031,s.length,8]}/><meshStandardMaterial color="#5c3320" roughness={.85}/></mesh>
+     <mesh position={s.center} quaternion={s.rotation}><cylinderGeometry args={[.030,.036,s.length,8]}/><meshStandardMaterial color="#5c3320" roughness={.85}/></mesh>
      <mesh position={s.tip}><sphereGeometry args={[.038,10,7]}/><meshStandardMaterial color="#5c2512" emissive="#ff6a20" emissiveIntensity={1.8} roughness={.85}/></mesh>
    </group>)}
    {smoke.map((f,i)=><mesh key={i} position={f.tip} geometry={f.geometry} material={f.material} renderOrder={8+i} raycast={()=>null}/>)}

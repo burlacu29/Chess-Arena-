@@ -276,7 +276,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           if (crystal) {
             const dark=url.includes("_dark");
             obj.material=new THREE.MeshPhysicalMaterial({
-              color: dark ? (nonPawn ? "#04080f" : "#071019") : (nonPawn ? "#f5f7fb" : "#8a9ba8"),
+              color: dark ? (nonPawn ? "#04080f" : "#071019") : (nonPawn ? "#f5f7fb" : "#d2dfe9"),
               roughness: nonPawn ? .095 : .25,
               metalness: nonPawn ? (dark ? .48 : .45) : (dark ? .37 : .16),
               clearcoat: nonPawn ? 1 : .55,
