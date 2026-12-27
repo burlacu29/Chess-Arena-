@@ -2,14 +2,14 @@
 import React,{useMemo} from "react";
 import * as T from "three";
 import {useLoader} from "@react-three/fiber";
-import {RoundedBox} from "@react-three/drei";
+import {Environment,Lightformer,RoundedBox} from "@react-three/drei";
 import BoardCamera from "./BoardCamera";
 import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
 import {RoundTableBody} from "./RoundTableBody";
 import {classicBoardScale,roundTableFrameDrop,roundTableSurfaceRadius,roundTableScale} from "./RoundTable";
 
 type Palette={wall:string;wood:string;trim:string;accent:string;light:string;shade:string;ceramic:string;dark:string;ivory:string;floor:string;};
-const monochrome:Palette={wall:"#e2e2e2",wood:"#353535",trim:"#d0d0d0",accent:"#a2a2a2",light:"#ffffff",shade:"#e2e2e2",ceramic:"#f3f3f3",dark:"#0b0b0b",ivory:"#f2f2f2",floor:"#bcbcbc"};
+const monochrome:Palette={wall:"#9aaabd",wood:"#353535",trim:"#d0d0d0",accent:"#a2a2a2",light:"#ffffff",shade:"#e2e2e2",ceramic:"#f3f3f3",dark:"#0b0b0b",ivory:"#f2f2f2",floor:"#bcbcbc"};
 // Do not tint a coloured texture grey: convert independent copies to neutral
 // luminance so no Classic/Futuristic/Zen texture hue leaks into this theme.
 function neutralTexture(source:T.Texture){
@@ -56,7 +56,7 @@ function Bar({a,b,width=.105,depth=.12,color}:{a:[number,number];b:[number,numbe
 }
 function Lattice({p,variant}:{p:Palette;variant:number}){
  return <group>
-  <RoundedBox args={[5.0,8.65,.18]} radius={.07}><meshStandardMaterial color={"#bcbcbc"} roughness={.75}/></RoundedBox>
+  <RoundedBox args={[5.0,8.65,.18]} radius={.07}><meshStandardMaterial color="#e2eff8" emissive="#a6d8ff" emissiveIntensity={.28} roughness={.61}/></RoundedBox>
   {[-2.35,2.35].map(x=><mesh key={x} position={[x,0,.16]}><boxGeometry args={[.21,8.62,.24]}/><meshStandardMaterial color={p.wood}/></mesh>)}
   {[-4.22,4.22].map(y=><mesh key={y} position={[0,y,.16]}><boxGeometry args={[4.7,.21,.24]}/><meshStandardMaterial color={p.wood}/></mesh>)}
   <group position={[0,0,.15]}>
@@ -85,25 +85,39 @@ function Lantern({p,variant}:{p:Palette;variant:number}){
   <pointLight color={p.light} intensity={24} distance={13} decay={2}/>
  </group>
 }
+// The moon window is on the west wall. Its broad sky reflection wraps
+// around curved surfaces while the narrower highlight follows the viewer.
+export const yinWindowGlaze = `
+  vec3 windowNormal=inverseTransformDirection(normal,viewMatrix);
+  vec3 windowRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+  float daylight=smoothstep(-.45,.85,-windowNormal.x);
+  float glint=smoothstep(.25,.95,-windowRay.x)*(1.-smoothstep(.42,.91,abs(windowRay.y)));
+  outgoingLight*=mix(vec3(1.),vec3(.39,.75,1.),daylight*.85);
+  outgoingLight+=vec3(.048,.29,.64)*(glint+.24*daylight);
+`;
+function glazeFurniture(shader:T.WebGLProgramParametersWithUniforms){
+ shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",yinWindowGlaze+"\n#include <opaque_fragment>");
+}
+const porcelainFinish={color:"#f4f1ed",roughness:.085,metalness:.09,clearcoat:1,clearcoatRoughness:.025,onBeforeCompile:glazeFurniture};
 function Vase({p,variant}:{p:Palette;variant:number}){
  const profile=useMemo(()=>[[.30,0],[.60,.07],[.67,.24],[.79,.65],[.82,1.02],[.69,1.38],[.41,1.65],[.27,1.92],[.29,2.35],[.43,2.47],[.42,2.58],[.28,2.58],[.25,2.47]].map(([r,y])=>new T.Vector2(r,y)),[]);
- return <group>
-  <mesh><latheGeometry args={[profile,96]}/><meshPhysicalMaterial color={p.ceramic} metalness={variant===2?.21:.07} roughness={.12} clearcoat={1} clearcoatRoughness={.035}/></mesh>
-  {[.15,.32,1.48,2.39].map((y,i)=><mesh key={i} position={[0,y,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[[.65,.7,.61,.36][i],.025,8,64]}/><meshStandardMaterial color={variant===3?"#345a65":p.trim} metalness={.35}/></mesh>)}
+ return <group scale={[1.18,1.08,1.18]}>
+  <mesh><latheGeometry args={[profile,96]}/><meshPhysicalMaterial {...porcelainFinish}/></mesh>
+  {[.15,.32,1.48,2.39].map((y,i)=><mesh key={i} position={[0,y,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[[.65,.7,.61,.36][i],.025,8,64]}/><meshStandardMaterial onBeforeCompile={glazeFurniture} color={variant===3?"#345a65":p.trim} metalness={.35}/></mesh>)}
   {Array.from({length:5},(_,i)=><group key={i} rotation={[0,i*tau/5,0]}>
-    <mesh position={[0,.92,.82]}><torusGeometry args={[.22,.025,7,32]}/><meshStandardMaterial color={variant===3?"#345a65":p.trim} metalness={.3}/></mesh>
-    <mesh position={[0,1.12,.76]} rotation={[0,0,Math.PI/4]}><boxGeometry args={[.17,.17,.025]}/><meshStandardMaterial color={variant===3?"#345a65":p.trim}/></mesh>
+    <mesh position={[0,.92,.82]}><torusGeometry args={[.22,.025,7,32]}/><meshStandardMaterial onBeforeCompile={glazeFurniture} color={variant===3?"#345a65":p.trim} metalness={.3}/></mesh>
+    <mesh position={[0,1.12,.76]} rotation={[0,0,Math.PI/4]}><boxGeometry args={[.17,.17,.025]}/><meshStandardMaterial onBeforeCompile={glazeFurniture} color={variant===3?"#345a65":p.trim}/></mesh>
   </group>)}
  </group>
 }
 function Pedestal({p,variant}:{p:Palette;variant:number}){
  return <group>
   <mesh position={[0,.017,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[4.0,3.8]}/><shaderMaterial transparent depthWrite={false} vertexShader={`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`} fragmentShader={`varying vec2 v;void main(){gl_FragColor=vec4(.015,.015,.015,.47*(1.-smoothstep(.20,.50,length(v-.5))));}`}/></mesh>
-  <RoundedBox args={[2.8,.22,2.2]} radius={.06} position={[0,1.68,0]}><meshPhysicalMaterial color={p.wood} roughness={.24} clearcoat={.8}/></RoundedBox>
-  <RoundedBox args={[2.47,.24,1.9]} radius={.05} position={[0,1.46,0]}><meshStandardMaterial color={p.accent}/></RoundedBox>
-  {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={x+":"+z} position={[x*1.06,.72,z*.78]}><boxGeometry args={[.15,1.45,.16]}/><meshStandardMaterial color={p.wood}/></mesh>))}
-  <RoundedBox args={[2.5,.1,1.92]} radius={.03} position={[0,.29,0]}><meshStandardMaterial color={p.wood}/></RoundedBox>
-  <group position={[0,1.8,0]}><Vase p={p} variant={variant}/></group>
+  <RoundedBox args={[3.1,.34,2.55]} radius={.11} position={[0,1.68,0]}><meshPhysicalMaterial {...porcelainFinish}/></RoundedBox>
+  <RoundedBox args={[2.75,.28,2.2]} radius={.05} position={[0,1.46,0]}><meshPhysicalMaterial {...porcelainFinish} color="#cdd4db"/></RoundedBox>
+  {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={x+":"+z} position={[x*1.06,.72,z*.78]}><boxGeometry args={[.30,1.45,.32]}/><meshPhysicalMaterial {...porcelainFinish}/></mesh>))}
+  <RoundedBox args={[2.75,.16,2.1]} radius={.03} position={[0,.29,0]}><meshPhysicalMaterial {...porcelainFinish}/></RoundedBox>
+  <group position={[0,1.85,0]}><Vase p={p} variant={variant}/></group>
  </group>
 }
 // A single lateral moon window with real recessed frame, angular glazing
@@ -112,7 +126,7 @@ function Pedestal({p,variant}:{p:Palette;variant:number}){
 function MoonWindow({p}:{p:Palette}){
  const texture=useMemo(()=>{
   const canvas=document.createElement("canvas");canvas.width=canvas.height=1024;const c=canvas.getContext("2d")!;
-  const g=c.createLinearGradient(0,0,0,1024);g.addColorStop(0,"#eeeeee");g.addColorStop(.52,"#f8f8f8");g.addColorStop(1,"#a8a8a8");c.fillStyle=g;c.fillRect(0,0,1024,1024);
+  const g=c.createLinearGradient(0,0,0,1024);g.addColorStop(0,"#cbe8fb");g.addColorStop(.52,"#f4faff");g.addColorStop(1,"#aec5d3");c.fillStyle=g;c.fillRect(0,0,1024,1024);
   // Distant white sky and layered ink-gray mountain silhouettes.
   c.beginPath();c.arc(700,230,77,0,Math.PI*2);c.fillStyle="#ffffff";c.fill();
   for(let i=0;i<5;i++){
@@ -122,7 +136,7 @@ function MoonWindow({p}:{p:Palette}){
      c.lineTo(x,y);
    }
    c.lineTo(1024,1024);c.closePath();
-   c.fillStyle=["#d9d9d9","#bdbdbd","#a5a5a5","#8b8b8b","#636363"][i];c.globalAlpha=.80;c.fill();
+   c.fillStyle=["#d9e8ef","#bdcfd9","#a5bac6","#8b9fa9","#636f78"][i];c.globalAlpha=.80;c.fill();
   }
   c.globalAlpha=1;
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;
@@ -152,14 +166,18 @@ function Wall({turn,p,variant,wood,angle}:{turn:number;p:Palette;variant:number;
  return <group rotation={[0,turn*Math.PI/2,0]} visible={-22.11*Math.cos(angle-turn*Math.PI/2)<15.8}>
   <group position={[0,0,-16]}>
    <mesh position={[0,5.3,0]} raycast={()=>null}><planeGeometry args={[32,17]}/><meshStandardMaterial color={p.wall} roughness={.86}/></mesh>
-   <mesh position={[0,-1.72,.05]} raycast={()=>null}><planeGeometry args={[32,2.95]}/><meshPhysicalMaterial color={p.wood} map={wood} roughness={.55}/></mesh>
-   {[-13.5,-5.7,5.7,13.5].map(x=><RoundedBox key={x} args={[.44,15.2,.46]} radius={.08} position={[x,4.3,.28]}><meshPhysicalMaterial color={p.wood} map={wood} roughness={.37}/></RoundedBox>)}
+   <mesh position={[0,-1.72,.05]} raycast={()=>null}><planeGeometry args={[32,2.95]}/><meshPhysicalMaterial color="#795743" map={wood} roughness={.55}/></mesh>
+   {[-13.5,-5.7,5.7,13.5].map(x=><RoundedBox key={x} args={[.44,15.2,.46]} radius={.08} position={[x,4.3,.28]}><meshPhysicalMaterial color="#674836" map={wood} roughness={.37}/></RoundedBox>)}
    {[-.19,9.8,11.3].map(y=><RoundedBox key={y} args={[31.8,.25,.25]} radius={.04} position={[0,y,.20]}><meshStandardMaterial color={p.wood}/></RoundedBox>)}
    {[-9.55,9.55].map(x=><group key={x} position={[x,1.8,.37]} scale={[1,.78,1]}><Lattice p={p} variant={variant}/></group>)}
    <group position={[0,.62,.47]} scale={.61}>
     {turn===1?<MoonWindow p={p}/>:<>
-      <RoundedBox args={[9.9,10.05,.31]} radius={.09}><meshPhysicalMaterial color={variant===2?"#713c22":p.wall} roughness={.47} clearcoat={.32}/></RoundedBox>
-      <mesh position={[0,0,.24]}><torusGeometry args={[3.87,.14,10,96]}/><meshPhysicalMaterial color={variant===2?p.accent:p.trim} metalness={.46} roughness={.22}/></mesh>
+      <RoundedBox args={[9.9,10.05,.31]} radius={.09}><meshPhysicalMaterial color={variant===2?"#713c22":"#ad9381"} roughness={.47} clearcoat={.32}/></RoundedBox>
+      <group name="Carved ebony medallion surround">
+        {[[3.81,.16,.38],[4.02,.23,.26],[4.26,.085,.29]].map(([r,t,z])=><mesh key={r} position={[0,0,z]}>
+          <torusGeometry args={[r,t,18,144]}/><meshPhysicalMaterial color="#372a24" map={wood} bumpMap={wood} bumpScale={.045} roughness={.19} clearcoat={.95} clearcoatRoughness={.085}/>
+        </mesh>)}
+      </group>
       <group position={[0,0,.28]}><YinDisk radius={3.64} p={p}/></group>
       {[-1,1].flatMap(x=>[-1,1].map(y=><group key={x+":"+y} position={[x*4.25,y*4.33,.24]} rotation={[0,0,(x===y?1:-1)*Math.PI/4]}><mesh><boxGeometry args={[.66,.66,.07]}/><meshStandardMaterial color={p.trim} metalness={.42}/></mesh><mesh position={[0,0,.05]}><boxGeometry args={[.38,.38,.07]}/><meshStandardMaterial color={p.accent}/></mesh></group>))}
     </>}
@@ -169,10 +187,27 @@ function Wall({turn,p,variant,wood,angle}:{turn:number;p:Palette;variant:number;
   </group>
  </group>
 }
+// Project the four walls' paired lattice windows into the polished surfaces.
+function reflectLattice(shader:T.WebGLProgramParametersWithUniforms){
+ shader.vertexShader="varying vec3 lacquerWorld;\n"+shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nlacquerWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
+ shader.fragmentShader="varying vec3 lacquerWorld;\n"+shader.fragmentShader.replace("#include <opaque_fragment>", `
+   vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   vec2 wall=sign(ray.xz)*16.;
+   vec2 travel=(wall-lacquerWorld.xz)/(ray.xz+vec2(.00001));
+   vec3 hit=lacquerWorld+ray*min(travel.x,travel.y);
+   float horizontal=travel.x<travel.y?hit.z:hit.x;
+   float dx=abs(abs(horizontal)-9.55);
+   float pane=(1.-smoothstep(2.1,2.9,dx))*(1.-smoothstep(3.2,6.8,abs(hit.y-1.8)));
+   float bars=smoothstep(.02,.09,abs(fract((horizontal+.79)/1.58)-.5));
+   outgoingLight+=vec3(.18,.48,.86)*pane*(.32+.68*bars);
+   #include <opaque_fragment>
+ `);
+}
 function YinSurface({p,stone}:{p:Palette;stone:T.Texture}){
- return <meshPhysicalMaterial color="#ffffff" roughness={.12} clearcoat={1} clearcoatRoughness={.033} metalness={.17}
+ return <meshPhysicalMaterial color="#ffffff" roughness={.085} clearcoat={1} clearcoatRoughness={.022} metalness={.17}
   customProgramCacheKey={()=>"yin-stone-"+p.dark}
   onBeforeCompile={shader=>{
+   reflectLattice(shader);
    shader.uniforms.stoneMap={value:stone};shader.uniforms.yinDark={value:new T.Color(p.dark)};shader.uniforms.yinIvory={value:new T.Color(p.ivory)};
    shader.vertexShader="varying vec2 yinV;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nyinV=position.xy/"+(roundTableSurfaceRadius/roundTableScale).toFixed(5)+";");
    shader.fragmentShader="varying vec2 yinV;uniform sampler2D stoneMap;uniform vec3 yinDark,yinIvory;\n"+taijiGLSL+"\n"+shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
@@ -181,13 +216,14 @@ function YinSurface({p,stone}:{p:Palette;stone:T.Texture}){
     float lum=dot(vein,vec3(.2126,.7152,.0722));
     vec3 dark=yinDark*(.75+.25*lum)+vein*.25;
     vec3 pale=yinIvory*(.96-.34*smoothstep(.04,.31,lum));
+    pale*=mix(vec3(1.),vec3(.74,.90,1.),smoothstep(-.25,.78,-yinV.x)*.70);
     diffuseColor.rgb=mix(pale,dark,yshape);
    `);
   }}/>
 }
 function YinFrame({p}:{p:Palette}){
  return <>
-  <RoundedBox args={[9.58,.73,9.58]} position={[0,-.30,0]} radius={.056}><meshPhysicalMaterial color={p.wood} roughness={.11} clearcoat={.9} metalness={.21}/></RoundedBox>
+  <RoundedBox args={[9.58,.73,9.58]} position={[0,-.30,0]} radius={.056}><meshPhysicalMaterial color={p.wood} roughness={.075} clearcoat={1} metalness={.32}/></RoundedBox>
   {[0,1,2,3].map(i=><group key={i} rotation={[0,i*Math.PI/2,0]}>
     {[4.03,4.55,4.72].map(r=><mesh key={r} position={[0,.071,r]}><boxGeometry args={[r*2,.008,.027]}/><meshStandardMaterial color={p.trim} metalness={.54} roughness={.2}/></mesh>)}
     <mesh position={[4.32,.074,4.32]} rotation={[0,Math.PI/4,0]}><boxGeometry args={[.84,.012,.030]}/><meshStandardMaterial color={p.trim}/></mesh>
@@ -197,7 +233,7 @@ function YinFrame({p}:{p:Palette}){
  </>;
 }
 export function YinSquare({light}:{light:boolean}){
- return <meshPhysicalMaterial color={light?"#e1e1e1":"#111111"} roughness={.18} clearcoat={.90} clearcoatRoughness={.045} metalness={.10}/>;
+ return <meshPhysicalMaterial color={light?"#e1e1e1":"#111111"} roughness={.045} clearcoat={1} clearcoatRoughness={.012} metalness={light?.23:.42} envMapIntensity={1.5} onBeforeCompile={reflectLattice}/>;
 }
 export default function YinYangRoom({angle,children,three=false}:{angle:number;children:React.ReactNode;three?:boolean}){
  const variant=1;
@@ -207,7 +243,14 @@ export default function YinYangRoom({angle,children,three=false}:{angle:number;c
  React.useEffect(()=>()=>{wood.dispose();stone.dispose();},[wood,stone]);
  return <>
   <BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
-  <hemisphereLight args={["#ffffff","#666666",1.38]}/>
+  <Environment frames={1} resolution={256}>
+    <Lightformer form="circle" position={[-15.5,.62,0]} rotation={[0,Math.PI/2,0]} scale={4.4} color="#87c7ff" intensity={4}/>
+    {[0,1,2,3].map(turn=><group key={turn} rotation={[0,turn*Math.PI/2,0]}>
+      {[-9.55,9.55].map(x=><Lightformer key={x} position={[x,1.8,-15.6]} scale={[4.7,6.6,1]} color="#a4d5ff" intensity={2.2}/>)}
+    </group>)}
+  </Environment>
+  <directionalLight position={[-15,5,0]} intensity={1.22} color="#99cfff"/>
+  <hemisphereLight args={["#e8f5ff","#666666",1.38]}/>
   <directionalLight position={[4,10,6]} intensity={1.86} color="#ffffff"/>
   <directionalLight position={[-6,7,-4]} intensity={1.2} color={p.light}/>
   <ambientLight intensity={.288}/>
@@ -226,8 +269,8 @@ export default function YinYangRoom({angle,children,three=false}:{angle:number;c
         diffuseColor.rgb*=(.73+.27*seam)*(.95-.23*smoothstep(.04,.38,lum));
        `);
       }}/></mesh>
-  <RoundTableBody slab={<meshPhysicalMaterial color={p.wood} roughness={.13} metalness={.19} clearcoat={.93} map={stone}/>}
-    support={<meshStandardMaterial color={p.wood} roughness={.42}/>} foot={<meshPhysicalMaterial color={p.trim} metalness={.57} roughness={.24}/>}
+  <RoundTableBody slab={<meshPhysicalMaterial {...porcelainFinish}/>}
+    support={<meshPhysicalMaterial {...porcelainFinish} color="#e0e1e2"/>} foot={<meshPhysicalMaterial color={p.trim} metalness={.57} roughness={.24}/>}
     surface={<YinSurface p={p} stone={stone}/>} >
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.995,0]}><torusGeometry args={[roundTableSurfaceRadius/roundTableScale-.045,.035,8,160]}/><meshPhysicalMaterial color={p.trim} roughness={.2} metalness={.56}/></mesh>
   </RoundTableBody>

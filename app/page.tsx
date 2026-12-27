@@ -3,7 +3,7 @@ import "./royal-library.css";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
-import YinYangRoom, {YinSquare} from "./YinYangRoom";
+import YinYangRoom, {YinSquare,yinWindowGlaze} from "./YinYangRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
 import MatchMenu, { useMatch, GameModeSettings, type GameMode } from "./MatchMenu";
 import { ThreeChess, type ThreeCell } from "./ThreeChess";
@@ -199,17 +199,20 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
           if(yin){
             const dark=url.includes("_dark");
             object.material=new THREE.MeshPhysicalMaterial({
-              color:dark?(pawn?"#111111":"#070707"):(pawn?"#979797":"#f2f2f2"),metalness:pawn?.06:dark?.36:.15,
-              roughness:pawn?.28:.095,clearcoat:pawn?.26:1,clearcoatRoughness:pawn?.20:.045
+              color:dark?(pawn?"#111111":"#070707"):(pawn?"#e9edf0":"#f2f2f2"),metalness:pawn?.06:dark?.36:.15,
+              roughness:pawn?(dark?.28:.19):.095,clearcoat:pawn?(dark?.26:.67):1,clearcoatRoughness:pawn?.20:.045
             });
             if(pawn){
               const pawnMat=object.material as THREE.MeshPhysicalMaterial;
-              pawnMat.customProgramCacheKey=()=>dark?"yin-pawn-shaded-black":"yin-pawn-shaded-gray";
+              pawnMat.customProgramCacheKey=()=>dark?"yin-pawn-shaded-black":"yin-pawn-window-white";
               pawnMat.onBeforeCompile=shader=>{
                 shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
                   vec3 yinPawnN=inverseTransformDirection(normal,viewMatrix);
                   float upper=smoothstep(-.40,.73,yinPawnN.y);
-                  outgoingLight*=(.58+.42*upper)*.833333;
+                  ${dark ? "outgoingLight*=(.58+.42*upper)*.833333;" : `
+                    float away=smoothstep(-.28,.78,yinPawnN.x-.46*yinPawnN.y);
+                    outgoingLight*=mix(1.,.34,away)*mix(.83,1.,upper);
+                  `}
                   #include <opaque_fragment>
                 `);
               };
@@ -473,6 +476,7 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   outgoingLight+=roomLight*${black?".045":".18"}*(.30+.70*max(leftKey,upperKey));
                 `:""}
                 outgoingLight*=${yin?(black?".75":".80"):black?".90":classic?".87":".96"};
+                ${yin&&!black?yinWindowGlaze:""}
                 ${zen&&!black?`
                   vec3 ivoryN=inverseTransformDirection(nPiece,viewMatrix);
                   float ivoryKey=smoothstep(-.30,.72,dot(ivoryN,normalize(vec3(-.44,.78,.44))));
