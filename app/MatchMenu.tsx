@@ -10,6 +10,7 @@ import { createThreeLine, resolveThreeLines, type ThreeConditionalLine } from ".
 import { createConditionalLine, conditionalReply, retainConditionalLines, type ConditionalLine } from "./ConditionalMoves";
 
 import {isThreeMode,isThreeAI,isThreeAITurn,validMode,type GameMode} from "./GameModes";
+import {MATCH_SESSION_KEY,restoreMatch,type SavedMatch} from "./MatchPersistence";
 export {isThreeMode,type GameMode} from "./GameModes";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
 type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
@@ -73,8 +74,17 @@ export function useMatch() {
   useEffect(()=>{
     const id = new URLSearchParams(location.search).get("watch");
     setWatch(!!id);
+    let savedRoom="";
     if(!id){
       try{
+        const restored=restoreMatch(sessionStorage.getItem(MATCH_SESSION_KEY));
+        if(restored){
+          const {saved,game:restoredGame,threeGame:restoredThree}=restored;
+          savedRoom=saved.room;setGame(restoredGame);setThreeGame(restoredThree);
+          setMode(saved.mode);setSerial(saved.serial);setResult(saved.result);setTimeControl(saved.timeControl);
+          setHumanSide(saved.humanSide);setThreeHumanSide(saved.threeHumanSide);setAIRandom(saved.aiRandom);
+          setDifficulty(saved.difficulty);setThreeDifficulty(saved.threeDifficulty);updateClock(saved.clock);
+        }else{
         const control=localStorage.getItem("arena-time-control");
         if(control==="2d"||control==="3d"){
           setTimeControl(control);updateClock(newChessClock(control));
@@ -83,9 +93,10 @@ export function useMatch() {
             setGame(replay(saved.moves));updateClock(saved.clock);setResult(saved.result||"");setSerial(saved.serial||1);
           }
         }
+        }
       }catch{ /* Storage unavailable or an invalid snapshot; start fresh. */ }
     }
-    setRoom(id || crypto.getRandomValues(new Uint32Array(4)).join("-"));
+    setRoom(id || savedRoom || crypto.getRandomValues(new Uint32Array(4)).join("-"));
   },[]);
   useEffect(()=>{
     snapshot.current = {moves:game.history(),result,serial,mode,humanSide,threeHumanSide,clock,
@@ -127,12 +138,19 @@ export function useMatch() {
   useEffect(()=>{
     if(!room||watch)return;
     try{
+      const data:SavedMatch={version:1,room,mode,serial,result,
+        moves:isThreeMode(mode)?[]:game.history(),
+        threeMoves:isThreeMode(mode)?threeGame.history({verbose:true}).map(({from,to})=>({from,to})):[],
+        clock,timeControl,humanSide,threeHumanSide,aiRandom,difficulty,threeDifficulty};
+      sessionStorage.setItem(MATCH_SESSION_KEY,JSON.stringify(data));
+    }catch{ /* Refresh persistence may be unavailable in private browsing. */ }
+    try{
       localStorage.setItem("arena-time-control",timeControl);
       if(mode==="local"&&timeControl!=="10m"){
         localStorage.setItem("arena-correspondence",JSON.stringify({mode,moves:game.history(),clock,result,serial}));
       }else localStorage.removeItem("arena-correspondence");
     }catch{ /* A private browsing session may not support persistence. */ }
-  },[room,watch,mode,timeControl,game,clock,result,serial]);
+  },[room,watch,mode,timeControl,game,threeGame,clock,result,serial,humanSide,threeHumanSide,aiRandom,difficulty,threeDifficulty]);
   function chooseTimeControl(control:TimeControl){
     if(watch||mode!=="local"||game.history().length>0)return;
     setTimeControl(control);updateClock(newChessClock(control));
@@ -308,13 +326,13 @@ export function useMatch() {
   }
   function rematch(){
     if(watch||!room||!outcome)return false;
-    if(mode==="ai"&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
+    if((mode==="ai"||mode==="local")&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
     clearGame();return true;
   }
   function reset() {
     if (watch || !room) return;
     if (!window.confirm("Start a new local game? This clears the current game and notes.")) return;
-    if(mode==="ai"&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
+    if((mode==="ai"||mode==="local")&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
     clearGame();
   }
   function finish(label:string,value:Result) {
@@ -331,7 +349,7 @@ export function useMatch() {
       replaceRules([...rulesRef.current,line]);setRuleStatus("Conditional reply saved.");setError("");return true;
     }catch(e){setRuleStatus(e instanceof Error?e.message:"Invalid conditional line.");return false;}
   }
-  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
+  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,aiRandom,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
     rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
     selected,play,message,reset,rematch,serial,room,watch,connected,locked,turn,move,outcome,offer,
     clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
