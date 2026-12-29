@@ -2,7 +2,7 @@
 import {createContext,useContext,useLayoutEffect} from "react";
 export type BoardPan={x:number;y:number};
 export const BoardZoomContext=createContext<{zoom:number;pan:BoardPan}>({zoom:1,pan:{x:0,y:0}});
-export const MAX_BOARD_ZOOM=1.8;
+export const MAX_BOARD_ZOOM=2.2;
 export function clampBoardPan(value:BoardPan,zoom:number):BoardPan{
   if(zoom<=1.2)return {x:0,y:0};
   const limit=.55*(zoom-1);

@@ -149,3 +149,16 @@
 /* Hide only the overlay while the Guest menu or its nested panels are open.
    The zoom/pan state remains intact and reappears when the menu closes. */
 .classic-stage:has(.arena-nav-panel) .arena-zoom{display:none!important;}
+
+/* Cinematic idle mode: hide controls without resizing the board or creating
+   a permanent reveal tab. A real click/tap on the image reveals them. */
+.arena-main[data-chrome-visible="false"] .arena-toolbar,
+.arena-main[data-chrome-visible="false"] .arena-zoom,
+.arena-main[data-chrome-visible="false"] .arena-overhead,
+.arena-main[data-chrome-visible="false"] .arena-details-link,
+.arena-main[data-chrome-visible="false"] .arena-orbit-popup {display:none!important;pointer-events:none!important;}
+.arena-main[data-chrome-visible="false"] .arena-header,
+.arena-main[data-chrome-visible="false"] .arena-return,
+.arena-main[data-chrome-visible="false"] >.match,
+.arena-main[data-chrome-visible="false"] >section:not(.classic-stage) {visibility:hidden!important;pointer-events:none!important;}
+.arena-scene:focus-visible {outline:2px solid #e8bb67;outline-offset:-2px;}

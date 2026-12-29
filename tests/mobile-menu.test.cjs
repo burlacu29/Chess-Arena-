@@ -48,3 +48,14 @@ test("guest menu hides zoom overlay without clearing zoom state",()=>{
  assert.match(page,/disabled=\{zoom>=MAX_BOARD_ZOOM\}/);
  assert.match(page,/panning:zoom>1\.2/);
 });
+test("idle chrome hides every overlay and lower match chrome without removing the stage or clocks",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ for(const name of ["arena-toolbar","arena-zoom","arena-overhead","arena-details-link","arena-header","arena-return","arena-orbit-popup"])assert.ok(css.includes('[data-chrome-visible="false"] .'+name));
+ assert.match(css,/\[data-chrome-visible="false"\] >section:not\(\.classic-stage\)/);
+ assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
+ const hook=fs.readFileSync(path.join(app,"ArenaChrome.ts"),"utf8");
+ assert.match(hook,/CHROME_IDLE_MS=4000/);assert.match(hook,/setVisible\(false\)/);assert.doesNotMatch(hook,/arena-nav-panel/);
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/onClickCapture=\{e=>\{\s*if\(drag\.current\?\.moved\|\|blockSceneClick\.current\)/);
+ assert.match(page,/twoFinger\.current=\{ids,midX/);
+});

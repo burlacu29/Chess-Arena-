@@ -12,6 +12,7 @@ import { threeCells, hexVertex, THREE_BOARD_RADIUS, THREE_FRAME_RADIUS, THREE_CA
 import ChessArenaMenu from "./ChessArenaMenu";
 import InstallPwa from "./InstallPwa";
 import ArenaClocks from "./ArenaClocks";
+import {useArenaChrome} from "./ArenaChrome";
 
 import ClassicStudy, {classicHearth} from "./ClassicStudy";
 
@@ -1153,6 +1154,10 @@ function TacticalBoard({game,selected,play}:{game:ThreeChess;selected:ThreeCell|
 }
 export default function Home() {
 const [angle, setAngle] = useState(0);
+const chrome=useArenaChrome();
+const touches=React.useRef(new Map<number,{x:number;y:number}>());
+const twoFinger=React.useRef<{ids:[number,number];midX:number;angle:number}|null>(null);
+const blockSceneClick=React.useRef(false);
 const [zoom, setZoom] = useState(1);
 const [pan,setPan]=useState<BoardPan>({x:0,y:0});
 function resetZoom(){setZoom(1);setPan({x:0,y:0});}
@@ -1244,7 +1249,13 @@ return (
 <>
 
 
-<main className="arena-main" style={{
+<main ref={chrome.mainRef} className="arena-main" data-chrome-visible={chrome.visible}
+  onPointerDownCapture={e=>{if(!(e.target as Element).closest(".arena-scene")){chrome.controlHeld.current=true;chrome.reveal();}}}
+  onPointerMoveCapture={e=>{if(chrome.controlHeld.current&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
+  onWheelCapture={e=>{if(chrome.visible&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
+  onFocusCapture={e=>{if(!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
+  onKeyDownCapture={e=>{if(chrome.visible&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
+  style={{
 maxWidth: 998,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
 color: "#edf3f8", padding: "18px",
@@ -1313,18 +1324,50 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-      <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y} aria-label={zoom>1.2?"Drag to pan zoomed board; tap to move a piece":style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+      <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y}
+        tabIndex={0} aria-label={topView?"Chess board. Tap to show menus; press M for controls.":zoom>1.2?"Chess arena. Tap to show menus or move pieces. One finger pans; two fingers rotate. Press M for controls, arrow keys to rotate.":"Chess arena. Tap to show menus or move pieces. Drag to rotate; press M for controls, arrow keys to rotate."}
+        style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+        onKeyDown={e=>{
+          if(e.key==="m"||e.key==="M"||e.key==="Escape"||e.key==="Enter"){if(e.target===e.currentTarget){e.preventDefault();chrome.reveal();}return;}
+          if(!topView&&(e.key==="ArrowLeft"||e.key==="ArrowRight")&&e.target===e.currentTarget){e.preventDefault();setAutoOrbit(false);setAngle(a=>a+(e.key==="ArrowLeft"?-1:1)*Math.PI/4);}
+        }}
         onContextMenu={e=>{
           e.preventDefault();e.stopPropagation();drag.current=null;
+          chrome.reveal();
           const rect=e.currentTarget.getBoundingClientRect();
           setOrbitMenu({x:Math.min(Math.max(4,e.clientX-rect.left),Math.max(4,rect.width-220)),y:Math.min(Math.max(4,e.clientY-rect.top),Math.max(4,rect.height-60))});
         }}
         onPointerDown={e=>{
-          if (topView||!e.isPrimary || e.button!==0) return;
+          if(topView){blockSceneClick.current=false;return;}
+          if(e.pointerType==="touch"){
+            if(touches.current.size===0)blockSceneClick.current=false;
+            touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+            if(touches.current.size>=2){
+              blockSceneClick.current=true;drag.current=null;
+              if(!twoFinger.current){
+                const ids=[...touches.current.keys()].slice(0,2) as [number,number];
+                const a=touches.current.get(ids[0])!,b=touches.current.get(ids[1])!;
+                twoFinger.current={ids,midX:(a.x+b.x)/2,angle};setAutoOrbit(false);setOrbitMenu(null);
+              }
+              for(const id of twoFinger.current.ids){try{e.currentTarget.setPointerCapture(id);}catch{ /* Pointer may have ended */ }}
+              return;
+            }
+          }else blockSceneClick.current=false;
+          if (!e.isPrimary || e.button!==0) return;
           setOrbitMenu(null);
           drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pan,panning:zoom>1.2,moved:false};
         }}
         onPointerMove={e=>{
+          if(e.pointerType==="touch"&&touches.current.has(e.pointerId)){
+            touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+            const gesture=twoFinger.current;
+            if(gesture){
+              const a=touches.current.get(gesture.ids[0]),b=touches.current.get(gesture.ids[1]);
+              if(a&&b&&e.currentTarget.clientWidth>0)setAngle(gesture.angle-((a.x+b.x)/2-gesture.midX)*Math.PI*2/e.currentTarget.clientWidth);
+              return;
+            }
+            if(blockSceneClick.current)return;
+          }
           const d=drag.current;
           if (!d || d.id!==e.pointerId || (e.pointerType!=="touch" && !(e.buttons&1))) return;
           const dx=e.clientX-d.x,dy=e.clientY-d.y;
@@ -1337,11 +1380,22 @@ fontFamily: "Arial, sans-serif"
             if(width&&height)setPan(clampBoardPan({x:d.pan.x-dx/width,y:d.pan.y-dy/height},zoom));
           }else setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
         }}
-        onPointerCancel={()=>{drag.current=null;}}
-        onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.moved) drag.current.id=-1;}}
-        onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
-        onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
-      {orbitMenu&&<div role="menu" aria-label="3D camera menu"
+        onPointerCancel={e=>{
+          touches.current.delete(e.pointerId);twoFinger.current=null;drag.current=null;blockSceneClick.current=true;
+        }}
+        onLostPointerCapture={e=>{
+          if(e.target===e.currentTarget){if(drag.current?.moved)drag.current.id=-1;}
+        }}
+        onPointerUp={e=>{
+          touches.current.delete(e.pointerId);
+          if(twoFinger.current){twoFinger.current=null;blockSceneClick.current=true;}
+          if(!drag.current?.moved)drag.current=null;
+        }}
+        onClickCapture={e=>{
+          if(drag.current?.moved||blockSceneClick.current){e.stopPropagation();drag.current=null;if(touches.current.size===0)blockSceneClick.current=false;return;}
+          chrome.reveal();
+        }}>
+      {orbitMenu&&<div className="arena-orbit-popup" role="menu" aria-label="3D camera menu"
           style={{position:"absolute",left:orbitMenu.x,top:orbitMenu.y,zIndex:15,width:210,padding:5,borderRadius:8,border:"1px solid #79758f",background:"rgba(20,18,29,.96)",boxShadow:"0 5px 16px #0008"}}
           onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
         <button type="button" role="menuitem" onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}

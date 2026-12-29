@@ -60,7 +60,21 @@ test("180% zoom retains lens, orbit and isotropic projection and pans without ch
 });
 test("pan is zero at normal zoom and bounded at extended zoom",()=>{
  const {MAX_BOARD_ZOOM,clampBoardPan}=require("../app/BoardCamera.tsx");
- assert.equal(MAX_BOARD_ZOOM,1.8);
+ assert.equal(MAX_BOARD_ZOOM,2.2);
  assert.deepEqual(clampBoardPan({x:1,y:-1},1.2),{x:0,y:0});
  const p=clampBoardPan({x:1,y:-1},1.8);near(p.x,.44);near(p.y,-.44);
+});
+
+test("220% lens remains isotropic, pannable and does not change orbital position",()=>{
+ const w=873,h=393,base=cameraAt(0,w,h),zoomed=new T.PerspectiveCamera(),panned=new T.PerspectiveCamera();
+ positionBoardCamera(zoomed,0,w,h,{...options,zoom:2.2});
+ positionBoardCamera(panned,0,w,h,{...options,zoom:2.2,pan:{x:.13,y:-.18}});
+ near(zoomed.position.distanceTo(base.position),0);near(zoomed.fov,base.fov);
+ near(projectedBoard(zoomed,w,h)[0]/projectedBoard(base,w,h)[0],2.2);
+ near(projectedBoard(panned,w,h)[0],projectedBoard(zoomed,w,h)[0]);
+ near(projectedBoard(panned,w,h)[1],projectedBoard(zoomed,w,h)[1]);
+ const center=new T.Vector3(0,.08,0),z=center.clone().project(zoomed),p=center.clone().project(panned);
+ near((p.x-z.x)*w/2,-.13*w);near((p.y-z.y)*h/2,-.18*h);
+ const {clampBoardPan}=require("../app/BoardCamera.tsx");
+ const bound=clampBoardPan({x:1,y:-1},2.2);near(bound.x,.66);near(bound.y,-.66);
 });
