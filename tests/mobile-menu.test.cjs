@@ -79,5 +79,6 @@ test("portrait canvas occupies vertical screen space without changing landscape"
  const portrait=css.split("@media (orientation:portrait) and (max-width:760px)")[1];
  assert.match(portrait,/height:clamp\(360px,78dvh,760px\)/);
  assert.match(portrait,/aspect-ratio:auto!important/);
- assert.match(portrait,/background-size:cover!important/);
+ assert.match(portrait,/background-size:100% calc/);
+ assert.match(portrait,/background-position:center!important/);
 });

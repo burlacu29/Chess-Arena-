@@ -31,8 +31,12 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
 }:BoardCameraOptions={}) {
   if(width<1||height<1)return;
   const r=(terrace?78:distance)*scale;
-  const baselineHeight=showTableRim?Math.min(height,standardBoardHeight(width)):height;
-  const lens=terrace?78/Math.max(21,26*height/width):focal*baselineHeight/height*(1-.25*orbitClearance);
+  // In a tall phone viewport, render the exact original camera composition
+  // in the central area, extending the visible scene above and below it.
+  // Never stretch the lens or offset the board toward the top of the screen.
+  const framingHeight=width<=760&&height>width?Math.min(height,width/(terrace?1.38:1.26)):height;
+  const baselineHeight=showTableRim?Math.min(framingHeight,standardBoardHeight(width)):framingHeight;
+  const lens=terrace?78/Math.max(21,26*framingHeight/width)*framingHeight/height:focal*baselineHeight/height*(1-.25*orbitClearance);
   // A higher, wider view on the diagonals reveals the floor between the
   // far armchair and the marble rim without moving any of the furniture.
   const orbitElevation=elevation+Math.PI/15*orbitClearance;
@@ -41,13 +45,13 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
   camera.fov=360/Math.PI*Math.atan(.5/lens);
   camera.zoom=zoom;
   const offset=terrace?-.012:.011;
-  const baseOffset=-(frameDrop+offset)*baselineHeight+(height-baselineHeight)/2;
+  const baseOffset=-(frameDrop+offset)*baselineHeight+(framingHeight-baselineHeight)/2;
   // Preserve the approved 100–120% framing. Above 120%, ease toward a
   // centered board so the lens can zoom without the original lower framing
   // moving the playing surface off-screen. Pan shifts only the view window.
   const blend=Math.max(0,Math.min(1,(zoom-1.2)/.6));
-  const framed=baseOffset+height*.68*(Math.min(zoom,1.2)-1);
-  const recentered=framed*(1-blend)+height*.035*blend;
+  const framed=baseOffset+framingHeight*.68*(Math.min(zoom,1.2)-1);
+  const recentered=framed*(1-blend)+framingHeight*.035*blend;
   const clamped=clampBoardPan(pan,zoom);
   camera.setViewOffset(width,height,clamped.x*width,recentered+clamped.y*height,width,height);
   camera.updateMatrixWorld();

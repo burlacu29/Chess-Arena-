@@ -166,7 +166,7 @@
 
 /* Portrait uses the vertical space for the scene, without stretching 3D geometry. */
 @media (orientation:portrait) and (max-width:760px){
-  .classic-stage{height:clamp(360px,78dvh,760px)!important;aspect-ratio:auto!important;padding:0!important;box-sizing:border-box;overflow:hidden!important;background-size:cover!important;}
+  .classic-stage{height:clamp(360px,78dvh,760px)!important;aspect-ratio:auto!important;padding:0!important;box-sizing:border-box;overflow:hidden!important;background-size:100% calc((100vw - 18px) / 1.26)!important;background-position:center!important;background-repeat:no-repeat!important;}
   .arena-scene{height:100%!important;}
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}

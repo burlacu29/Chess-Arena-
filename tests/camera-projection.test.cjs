@@ -80,11 +80,26 @@ test("220% lens remains isotropic, pannable and does not change orbital position
 });
 
 test("taller phone portrait view retains square-pixel grid and keeps the board inside the viewport",()=>{
- const w=375,short=cameraAt(0,w,298),tall=cameraAt(0,w,665);
- const a=projectedBoard(short,w,298),b=projectedBoard(tall,w,665);
+ const w=375,referenceHeight=w/1.26,short=cameraAt(0,w,referenceHeight),tall=cameraAt(0,w,665);
+ const a=projectedBoard(short,w,referenceHeight),b=projectedBoard(tall,w,665);
  near(a[0],b[0]);near(a[1],b[1]);
  for(const x of [-4,4])for(const z of [-4,4]){
    const p=new T.Vector3(x*classicBoardScale,.08,z*classicBoardScale).project(tall);
    assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1);
+ }
+});
+
+
+test("portrait preserves exact centered pixel positions of the original scene at all zoom levels",()=>{
+ const w=375,h=665,ref=w/1.26;
+ for(const angle of [0,45,90,180])for(const zoom of [1,1.2,2.2]){
+  const original=new T.PerspectiveCamera(),portrait=new T.PerspectiveCamera();
+  positionBoardCamera(original,angle*Math.PI/180,w,ref,{...options,zoom});
+  positionBoardCamera(portrait,angle*Math.PI/180,w,h,{...options,zoom});
+  for(const x of [-4,0,4])for(const z of [-4,0,4]){
+   const point=new T.Vector3(x*classicBoardScale,.08,z*classicBoardScale);
+   const p=point.clone().project(original),q=point.clone().project(portrait);
+   near(p.x*w,q.x*w);near(p.y*ref,q.y*h);
+  }
  }
 });
