@@ -1,0 +1,40 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs");
+const ts = require("typescript");
+const T = require("three");
+for (const ext of [".ts",".tsx"]) require.extensions[ext] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX }
+}).outputText, filename);
+const {positionBoardCamera} = require("../app/BoardCamera.tsx");
+const {classicBoardScale,roundTableFrameDrop} = require("../app/RoundTable.ts");
+const near = (a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`);
+const options={scale:.95,showTableRim:true,frameDrop:roundTableFrameDrop};
+function cameraAt(degrees,width,height){
+ const camera=new T.PerspectiveCamera();
+ positionBoardCamera(camera,degrees*Math.PI/180,width,height,options);
+ return camera;
+}
+function projectedBoard(camera,width,height){
+ const p=[[-4,-4],[-4,4],[4,-4],[4,4]].map(([x,z])=>new T.Vector3(x*classicBoardScale,.08,z*classicBoardScale).project(camera));
+ return [(Math.max(...p.map(v=>v.x))-Math.min(...p.map(v=>v.x)))*width/2,
+         (Math.max(...p.map(v=>v.y))-Math.min(...p.map(v=>v.y)))*height/2];
+}
+test("shared orbital perspective has a square-pixel, isotropic projection at every angle and viewport",()=>{
+ for(const [w,h] of [[960,762],[1440,810],[390,310]])for(const angle of [0,45,90,135,180,270]){
+   const c=cameraAt(angle,w,h),e=c.projectionMatrix.elements;
+   near(c.aspect,w/h);
+   near(e[0]*w/2,e[5]*h/2);
+ }
+});
+test("orbit preserves camera radius, elevation and focal length; the diagonal is naturally wider, not stretched",()=>{
+ const w=960,h=762,front=cameraAt(0,w,h),diag=cameraAt(45,w,h),side=cameraAt(90,w,h);
+ for(const c of [diag,side]){
+   near(c.position.length(),front.position.length());
+   near(c.position.y,front.position.y);
+   near(c.fov,front.fov);
+ }
+ const f=projectedBoard(front,w,h),d=projectedBoard(diag,w,h),s=projectedBoard(side,w,h);
+ near(f[0],s[0]);near(f[1],s[1]);
+ assert.ok(d[0]>f[0]&&d[1]>f[1],"Diamond perspective must increase both projected extents");
+});

@@ -1,5 +1,6 @@
 "use client";
 import "./royal-library.css";
+import ArabicRoom,{ArabicSquare} from "./ArabicRoom";
 import Terrace, {LowTableBase} from "./Terrace";
 import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
@@ -9,6 +10,8 @@ import MatchMenu, { useMatch, GameModeSettings, type GameMode } from "./MatchMen
 import { ThreeChess, type ThreeCell } from "./ThreeChess";
 import { threeCells, hexVertex, THREE_BOARD_RADIUS, THREE_FRAME_RADIUS, THREE_CAMERA_SCALE, THREE_FRAME_DROP, pointInCell, type PointXZ } from "./ThreeBoardLayout";
 import ChessArenaMenu from "./ChessArenaMenu";
+import InstallPwa from "./InstallPwa";
+import ArenaClocks from "./ArenaClocks";
 
 import ClassicStudy, {classicHearth} from "./ClassicStudy";
 
@@ -115,7 +118,7 @@ function geometryWithSculptedEdges(source:THREE.BufferGeometry){
   return geometry;
 }
 
-function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, yin = false, nonPawn = false, third = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; yin?:boolean; nonPawn?:boolean; third?:boolean }) {
+function PremiumModel({ url, zen = false, classic = false, crystal = false, cosmic = false, yin = false, arabic = false, nonPawn = false, third = false }: { url: string; zen?:boolean; classic?: boolean; crystal?: boolean; cosmic?:boolean; yin?:boolean; arabic?:boolean; nonPawn?:boolean; third?:boolean }) {
   const pawn=url.includes("_pawn_");
   const city=React.useContext(CityReflection);
   const planet=React.useContext(CosmicReflection);
@@ -155,6 +158,25 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
             `);
           };
           return;
+        }
+        if(arabic){
+          const dark=url.includes("_dark");
+          object.material=new THREE.MeshPhysicalMaterial({color:dark?"#21130d":pawn?"#f0d7b1":"#fff0d5",roughness:pawn?.22:.12,metalness:dark?.17:.04,clearcoat:pawn?.48:.76,clearcoatRoughness:.07,envMapIntensity:1.35});
+          object.material.customProgramCacheKey=()=>dark?"arabic-ebony":pawn?"arabic-ivory-pawn-one-edge-v3":"arabic-ivory";
+          if(pawn&&!dark){
+            // A single soft shaded flank follows the physical room light, not
+            // a painted stripe or a blanket darkening of the ivory pawn.
+            object.material.onBeforeCompile=shader=>{
+              shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+                vec3 arabicPawnWorldN=inverseTransformDirection(normalize(normal),viewMatrix);
+                float arabicPawnFacing=max(0.,dot(normalize(normal),normalize(vViewPosition)));
+                float arabicPawnShade=smoothstep(.15,.82,-arabicPawnWorldN.x)*(1.-smoothstep(.28,.92,arabicPawnFacing));
+                outgoingLight*=mix(1.,.47,arabicPawnShade);
+                #include <opaque_fragment>
+              `);
+            };
+          }
+          object.castShadow=true;object.receiveShadow=true;return;
         }
         if (classic) {
             object.material = new THREE.MeshPhysicalMaterial({
@@ -415,11 +437,11 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
     if (!pawn && !third) {
       const black=url.includes("_dark"), horse=url.includes("_knight_"), bishop=url.includes("_bishop_"), rook=url.includes("_rook_");
       const classicProfile=classic&&(horse||rook);
-      const tone=yin ? (black?"vec3(.31)":"vec3(.45)") : crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
+      const tone=arabic?(black?"vec3(.29,.16,.065)":"vec3(.37,.28,.14)"):yin ? (black?"vec3(.31)":"vec3(.45)") : crystal ? (black?"vec3(.008,.20,.63)":"vec3(.065,.30,.64)")
         : classic ? (black?"vec3(.43,.11,.015)":"vec3(.47,.22,.07)")
         : zen ? (black?"vec3(.24,.13,.042)":"vec3(.32,.23,.11)")
         : (black?"vec3(.53,.19,.025)":"vec3(.72,.34,.075)");
-      const edge=yin ? (black?"vec3(.98)":"vec3(1.)") : crystal ? (black?"vec3(.12,.48,.96)":"vec3(.62,.85,1.)")
+      const edge=arabic?(black?"vec3(.76,.52,.24)":"vec3(.99,.88,.68)"):yin ? (black?"vec3(.98)":"vec3(1.)") : crystal ? (black?"vec3(.12,.48,.96)":"vec3(.62,.85,1.)")
         : classic ? (black?"vec3(.92,.33,.06)":"vec3(1.,.66,.25)")
         : zen ? (black?"vec3(.57,.33,.12)":"vec3(.89,.73,.44)")
         : (black?"vec3(1.,.45,.08)":"vec3(1.,.74,.35)");
@@ -546,10 +568,23 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         mat.customProgramCacheKey=()=>priorKey+(yin?"-yin-neutral-v3-edge-":zen?"-zen-world-lantern-floor-garden-edge-shadow-v9-":"-true-sculpted-white-v4-")+(horse||bishop?"profile":"crown")+(classicProfile?"-classic-single-outline-v1":"")+(classicBlackRank?"-top-single-amber-"+url:"")+(black?"-black":"-white");
       });
     }
-    holder.add(copy);
+    if(arabic&&!pawn){
+      // Increase visible back-rank volume only in Royal Arabic. Retain the
+      // exact original normalized geometry as an invisible picking proxy:
+      // center, base origin and interactive size remain unchanged.
+      const pickingProxy=copy.clone(true);
+      const pickMaterial=new THREE.MeshBasicMaterial({visible:false});
+      pickingProxy.traverse(obj=>{
+        if(obj instanceof THREE.Mesh){obj.material=pickMaterial;obj.castShadow=false;obj.receiveShadow=false;}
+      });
+      copy.traverse(obj=>{if(obj instanceof THREE.Mesh)obj.raycast=()=>{};});
+      const visibleRank=new THREE.Group();
+      visibleRank.scale.set(1.12,1.12,1.12);
+      visibleRank.add(copy);holder.add(pickingProxy,visibleRank);
+    }else holder.add(copy);
     holder.scale.setScalar(scale);
     return holder;
-  }, [scene, classic, crystal, zen, cosmic, yin, planet, gardenMaps, nonPawn, city, third]);
+  }, [scene, classic, crystal, zen, cosmic, yin, arabic, planet, gardenMaps, nonPawn, city, third]);
   return <primitive object={model} />;
 }
 
@@ -563,12 +598,13 @@ function Piece({ type, color, x, z, styleMode = 'classic', sizeMultiplier=1, sec
   const futuristic = styleMode === "futuristic";
   const cosmic = styleMode === "cosmic";
   const yin = styleMode === "yin";
-  const glassPieceWidth = .836 * ((futuristic || cosmic || yin) ? standardBoardScale / classicBoardScale : zenCameraScale);
+  const arabic=styleMode==="arabic";
+  const glassPieceWidth = .836 * ((futuristic || cosmic || yin || arabic) ? standardBoardScale / classicBoardScale : zenCameraScale);
   // The chosen back-rank width: two 14% increases, followed by an 8% reduction.
   // Keep back-rank world-space height aligned to Futuristic for Zen; pawn scale remains unchanged.
   const widthFactor = type === "p" ? 1 : 1.14 * 1.14 * .92;
   const plainScale = styleMode === "zen" ? .836*standardBoardScale/classicBoardScale : 1;
-  const pieceScale: [number, number, number] = futuristic || cosmic || yin
+  const pieceScale: [number, number, number] = futuristic || cosmic || yin || arabic
     ? [glassPieceWidth*widthFactor, .836*standardBoardScale, glassPieceWidth*widthFactor]
     : styleMode === "classic"
       ? [.836*standardBoardScale/classicBoardScale*widthFactor, .836*standardBoardScale, .836*standardBoardScale/(classicBoardScale*((type==="n"||type==="r")?1:.87))*widthFactor]
@@ -586,7 +622,7 @@ function Piece({ type, color, x, z, styleMode = 'classic', sizeMultiplier=1, sec
       scale={pieceScale.map(v=>v*sizeMultiplier) as [number,number,number]} userData={{chessPiece:true}}>
       {(futuristic || cosmic || yin) && <Contact radius={.63} neutral={yin}/>}
       <Suspense fallback={null}>
-        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} nonPawn={type !== "p"} third={color==="g"} />
+        <PremiumModel url={url} classic={styleMode==="classic"} zen={styleMode==="zen"} crystal={futuristic} cosmic={cosmic} yin={yin} arabic={arabic} nonPawn={type !== "p"} third={color==="g"} />
       </Suspense>
     </group>
   );
@@ -899,7 +935,7 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
 }
 
 function ThreeSquareFinish({styleMode,light}:{styleMode:string;light:boolean}){
- return styleMode==="yin"?<YinSquare light={light}/>:styleMode==="cosmic"?<CosmicSquare light={light}/>:styleMode==="zen"?<ZenSquare light={light}/>:styleMode==="futuristic"?<GlassFinish light={light}/>:<meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>;
+ return styleMode==="arabic"?<ArabicSquare light={light}/>:styleMode==="yin"?<YinSquare light={light}/>:styleMode==="cosmic"?<CosmicSquare light={light}/>:styleMode==="zen"?<ZenSquare light={light}/>:styleMode==="futuristic"?<GlassFinish light={light}/>:<meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>;
 }
 function ThreeBoardSurface({game,selected,play,styleMode}:{game:ThreeChess;selected:ThreeCell|null;play:(cell:ThreeCell)=>void;styleMode:string}){
  const ref=React.useRef<THREE.Group>(null);
@@ -983,7 +1019,7 @@ squares.push(
 <group key={square} userData={{chessSquare:square}}>
 <mesh position={[x, 0, z]}>
 <boxGeometry args={[1, 0.16, 1]}/>
-{styleMode==="yin" ? <YinSquare light={light}/> : styleMode==="cosmic" ? <CosmicSquare light={light}/> : styleMode==="zen" ? <ZenSquare light={light}/> : styleMode === "futuristic" ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>}
+{styleMode==="arabic" ? <ArabicSquare light={light}/> : styleMode==="yin" ? <YinSquare light={light}/> : styleMode==="cosmic" ? <CosmicSquare light={light}/> : styleMode==="zen" ? <ZenSquare light={light}/> : styleMode === "futuristic" ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>}
 </mesh>
 {/* Keep the original material and reflections visible beneath a subtle,
     translucent blue-violet selection highlight. */}
@@ -1010,7 +1046,7 @@ styleMode={styleMode}
     const square=pickBoardSquare({grid:gridRef.current,camera:e.camera,pointer:e.pointer,ray:e.ray,direct:e.object,size,game,selected,orientation,touch:("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch")||size.width<760});
     if(square)play(square);
   }}>{squares}</group>;
- if (styleMode === "futuristic" || styleMode === "cosmic" || styleMode==="yin") return grid;
+ if (styleMode === "futuristic" || styleMode === "cosmic" || styleMode==="yin" || styleMode==="arabic") return grid;
  return (
 <>
       {/* royal-zen-light */}
@@ -1154,6 +1190,16 @@ const platformRate = stakeAmount > 2000 ? 0.03 : stakeAmount > 1000 ? 0.04 : 0.0
 const platformFee = validStake ? Math.round(stakeAmount * platformRate * 100) / 100 : 0;
 const euro = (amount: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(amount);
 const [style, setStyle] = useState("classic");
+// Lower raster workload on phone-class touch screens, never alter scene
+// position, lens, geometry, material, lighting or the desktop DPR.
+const [phoneRendering,setPhoneRendering]=useState(false);
+React.useEffect(()=>{
+  const media=window.matchMedia("(pointer: coarse) and (max-width: 1100px)");
+  const sync=()=>setPhoneRendering(media.matches);
+  sync();media.addEventListener("change",sync);
+  return()=>media.removeEventListener("change",sync);
+},[]);
+
 
 const panel: React.CSSProperties = {
 background: "rgba(39,25,52,.9)",
@@ -1167,48 +1213,43 @@ return (
 <>
 
 
-<main style={{
+<main className="arena-main" style={{
 maxWidth: 998,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
 color: "#edf3f8", padding: "18px",
 fontFamily: "Arial, sans-serif"
 }}>
-<header style={{ textAlign: "center", marginBottom: 14 }}>
+<header className="arena-header" style={{ textAlign: "center", marginBottom: 14 }}>
 <h1 style={{ color: "#e2bb70", marginBottom: 5 }}>
 ♛ CHESS ARENA
 </h1>
 <p style={{ color: "#c1a9d7" }}>
 3D Chess • Tournaments • Competition
 </p>
+<InstallPwa/>
 </header>
 
-<style>{`
-  @media (max-width: 760px) {
-    .classic-stage { padding-top: 68px !important; box-sizing: content-box; background-origin: content-box !important; }
-    .classic-stage > div:first-child { top: 4px !important; left: 3px !important; right: 3px !important; }
-    .classic-stage > div:first-child > div { flex-wrap: nowrap !important; gap: 4px !important; }
-    .classic-stage button, .classic-stage select { padding: 6px !important; font-size: 12px !important; }
-  }
-`}</style>
-<section className="classic-stage" style={{
+
+<section id="arena-board" className="classic-stage" style={{
     position: "relative",  
     height: "auto",
     aspectRatio: style === "zen" && wideZen ? "1.38" : "1.26",
     minHeight: 0,
     padding: 0,
-    background: style === "yin" ? "#242424" : style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
+    background: style === "arabic" ? "#483c2b" : style === "yin" ? "#242424" : style === "zen" ? "#20150d" : style === "classic" ? "url('/backgrounds/1000004265.png') center center / 100% 100% no-repeat" : "#081929",
     borderRadius: 18,  
     overflow: style === "zen" ? "hidden" : "visible",  
-    border: style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
+    border: style === "arabic" ? "1px solid #a68d58" : style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
-    <div style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
-<div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
-  <div style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
+    <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
+<div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
+  <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
     {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onTwoPlayers={()=>chooseMode("local",true)} onThreePlayers={()=>chooseMode("three",true)} modeLabel={match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
-  <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
+  <div className="arena-style-slot" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
         id="chess-board-style"
+        aria-label="Royal board style"
         value={style}
         onChange={(e) => {setWideZen(false);setOrbitMenu(null);setStyle(e.target.value);}}
         style={{
@@ -1224,13 +1265,14 @@ fontFamily: "Arial, sans-serif"
         <option value="cosmic">Royal Cosmic</option>
         <option value="zen">Royal Zen</option>
         <option value="yin">Royal Yin &amp; Yang</option>
+        <option value="arabic">Royal Arabic</option>
       </select>
   </div>
 </div>
 
 
 </div>
-      <div aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+      <div className="arena-scene" data-orbit-angle={angle} aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onContextMenu={e=>{
           e.preventDefault();e.stopPropagation();drag.current=null;
           const rect=e.currentTarget.getBoundingClientRect();
@@ -1243,15 +1285,15 @@ fontFamily: "Arial, sans-serif"
         }}
         onPointerMove={e=>{
           const d=drag.current;
-          if (!d || d.id!==e.pointerId || !(e.buttons&1)) return;
+          if (!d || d.id!==e.pointerId || (e.pointerType!=="touch" && !(e.buttons&1))) return;
           const dx=e.clientX-d.x;
-          if (!d.moved && Math.abs(dx)<5) return;
+          if (!d.moved && Math.abs(dx)<(e.pointerType==="touch"?9:5)) return;
           d.moved=true;setAutoOrbit(false);
           e.currentTarget.setPointerCapture(e.pointerId);
           setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
         }}
         onPointerCancel={()=>{drag.current=null;}}
-        onLostPointerCapture={()=>{if(drag.current?.moved) drag.current.id=-1;}}
+        onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.moved) drag.current.id=-1;}}
         onPointerUp={e=>{if(!drag.current?.moved) drag.current=null;}}
         onClickCapture={e=>{if(drag.current?.moved){e.stopPropagation();drag.current=null;}}}>
       {orbitMenu&&<div role="menu" aria-label="3D camera menu"
@@ -1262,8 +1304,12 @@ fontFamily: "Arial, sans-serif"
           {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
         </button>
       </div>}
-      {style === "yin" ? (
-        <Canvas key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+      {style === "arabic" ? (
+        <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+          <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} {...threeProps}/></ArabicRoom></Suspense>
+        </Canvas>
+      ) : style === "yin" ? (
+        <Canvas shadows key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><YinYangRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={boardSide} {...threeProps}/></YinYangRoom></Suspense>
         </Canvas>
       ) : style === "cosmic" ? (
@@ -1283,7 +1329,7 @@ fontFamily: "Arial, sans-serif"
           </Suspense>
         </Canvas>
     ) : (
- <Canvas dpr={style === "classic" ? 2 : [1, 2]} frameloop="demand" onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
+ <Canvas dpr={phoneRendering ? [1, 1.5] : style === "classic" ? 2 : [1, 2]} frameloop="demand" onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
     style={{background:"transparent",width:"100%",height:"100%"}} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
       
  
@@ -1297,16 +1343,19 @@ fontFamily: "Arial, sans-serif"
  {/* RoyalClassicCameraDepth dezactivat temporar */}
 </Canvas>)}
       </div>
+      <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
   </section>
-  <div role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
-    {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
+  <div className="arena-rotate" role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
+    {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}><span className="arena-rotate-icon" aria-hidden="true">◫</span><span className="arena-control-label">{wideZen?"Board view":"Full view"}</span></button>}
     <button aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
-    <button onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);}}>Reset view</button>
-    <button type="button" aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}</button>
+    <button aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);}}><span className="arena-rotate-icon" aria-hidden="true">↺</span><span className="arena-control-label">Reset view</span></button>
+    <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}><span className="arena-rotate-icon" aria-hidden="true">{autoOrbit?"⏸":"⟳"}</span><span className="arena-control-label">{autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}</span></button>
     <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
   </div>
 
-  {!three?<section aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+  <button type="button" className="arena-details-link" aria-label="Match controls and settings" onClick={()=>document.getElementById("arena-match-controls")?.scrollIntoView({block:"start"})}>☷</button>
+  <div id="arena-match-controls" className="arena-return"><button type="button" onClick={()=>document.getElementById("arena-board")?.scrollIntoView({block:"start"})}>↑ Back to board</button></div>
+  {!three?<section className="arena-perspective" aria-label={match.watch ? "Spectator board perspective" : "Choose your color"} style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
       <strong style={{font:"600 12px Arial,sans-serif",letterSpacing:1.2,textTransform:"uppercase",color:"#dcaf65"}}>{match.watch ? "Board perspective" : "Choose your color"}</strong>
       <span role="status" style={{fontSize:13}}>{perspective.side==="w"?"White":"Black"} side facing you{perspective.choice==="random"?" · Random":""}</span>
@@ -1320,13 +1369,13 @@ fontFamily: "Arial, sans-serif"
       )}
     </div>
     <p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>{match.watch?"Read-only view.":match.mode==="ai"?"You play the chosen side; the AI automatically plays the other.":"Local match · both sides remain playable. Random is drawn again for each new game."}</p>
-  </section>:<section aria-label="Three-player perspective" style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+  </section>:<section className="arena-perspective" aria-label="Three-player perspective" style={{margin:"12px auto",padding:"12px 14px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <strong>Three-player board perspective</strong>
     <div role="group" aria-label="Three-player side" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
       {["White","Black",style==="yin"?"Pewter":"Walnut"].map((label,i)=><button type="button" key={i} onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(i*2*Math.PI/3);}}>{label}</button>)}
     </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
   </section>}
-  <section id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
+  <section className="arena-settings" id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
     <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Two players"}</summary>
       <GameModeSettings m={match} onMode={chooseMode}/>
     </details>

@@ -1,0 +1,102 @@
+/* Mobile shell only: keep the original scene aspect ratio, board geometry,
+   lens, orbit center, elevation, piece sizing and game logic unchanged. */
+.pwa-install { position: relative; }
+.pwa-install-button {
+  background: #261b12; color: #f3ca79; border: 1px solid #b98a38;
+  min-height: 44px; font-size: 13px;
+}
+.pwa-install-help {
+  position: absolute; right: 0; top: 100%; z-index: 20;
+  width: min(250px, 85vw); margin: 4px 0 0; padding: 12px;
+  background: #20150d; color: #f6e5c4; border: 1px solid #b98a38;
+  border-radius: 9px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 16px #0009;
+}
+
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
+  main.arena-main {
+    max-width: 100% !important;
+    min-height: 100svh !important;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+    background-attachment: scroll !important;
+  }
+  .arena-header { margin-bottom: 6px !important; gap: 5px !important; }
+  .arena-header h1 { font-size: clamp(20px, 4vw, 30px); margin: 1px 0 !important; }
+  .arena-header > p { font-size: 11px; margin: 3px 0; }
+  /* Padding reserves a dedicated toolbar above the scene. The aspect ratio
+     belongs to the content box, so the 3D projection matches the laptop. */
+  .classic-stage {
+    padding: 56px 0 0 !important;
+    box-sizing: content-box;
+    background-origin: content-box !important;
+    background-clip: content-box !important;
+    isolation: isolate;
+    overflow: visible !important;
+  }
+  .arena-toolbar { top: 4px !important; left: 3px !important; right: 3px !important; }
+  .arena-toolbar-row { flex-wrap: nowrap !important; gap: 6px !important; align-items: flex-start !important; }
+  .arena-menu-slot { min-width: 0; flex: 1 1 52% !important; }
+  .arena-style-slot { min-width: 0; flex: 1 1 48%; margin-left: 0 !important; gap: 0 !important; }
+  .arena-menu-slot nav { margin: 0 !important; max-width: 100% !important; min-width: 0; }
+  .arena-menu-slot nav > button, #chess-board-style {
+    font-size: 13px !important; min-height: 44px; padding: 6px 7px !important;
+  }
+  #chess-board-style { min-width: 0; width: 100%; max-width: 100%; }
+  .arena-menu-slot nav > div {
+    position: absolute; top: 46px; left: 0;
+    width: min(320px, 100%); max-height: min(55svh, 420px) !important;
+    overscroll-behavior: contain;
+  }
+  .arena-menu-slot nav > div button { min-height: 44px; }
+  .arena-scene { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  .arena-rotate button { min-height: 44px; font-size: 13px; padding: 8px 10px; }
+  .arena-settings summary { min-height: 44px; display: flex; align-items: center; }
+  .arena-settings button, .arena-perspective button { min-height: 44px; }
+  .arena-main input, .arena-main select { font-size: 16px; max-width: 100%; }
+  .arena-main section, .arena-main article { min-width: 0; overflow-wrap: anywhere; }
+  .pwa-install-button { padding: 5px 8px; }
+}
+
+/* Shared menu: modes are only listed in the New Game submenu. */
+.arena-submenu-heading {display:flex;align-items:center;gap:8px;padding:4px 8px;color:#f3ca79;}
+.arena-submenu-heading button {min-width:36px;padding:5px 10px;background:#302419;color:#f3ca79;}
+.arena-new-arrow {margin-left:auto;font-size:20px;}
+.arena-menu {position:relative;margin:0;}
+.arena-menu > button {padding:7px 10px !important;}
+.arena-nav-panel {position:absolute;top:100%;left:0;min-width:180px;width:100%;z-index:20;}
+.arena-rotate-icon,.arena-details-link,.arena-return {display:none;}
+.arena-clocks {position:absolute;inset:auto 10px 10px;display:flex;justify-content:center;gap:8px;z-index:4;pointer-events:none;}
+.arena-clock {display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:6px;background:#100e11d9;color:#ecd9b1;border:1px solid #6c604f;font-size:12px;}
+.arena-clock[data-active="true"] {border-color:#e4b85d;color:#ffe1a0;box-shadow:0 0 8px #caa25155;}
+.arena-clock time {font-variant-numeric:tabular-nums;font-weight:700;}
+
+/* Landscape uses the entire viewport as the 3D canvas, not two columns.
+   The same perspective camera renders the wider frustum naturally. Compact
+   controls and clocks occupy the outer edges; all other controls stay below. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  main.arena-main {position:relative;display:block;padding:0 !important;width:100%;max-width:none !important;min-height:100dvh !important;overflow-x:clip;}
+  .arena-header {display:none !important;}
+  .arena-header h1,.arena-header > p {display:none;}
+  .arena-header .pwa-install-button {min-height:36px;font-size:11px;padding:3px 8px;}
+  .arena-header .pwa-install-help {left:50%;right:auto;transform:translateX(-50%);}
+  .classic-stage {width:100%;height:100dvh !important;min-height:100dvh !important;aspect-ratio:auto !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:0 !important;overflow:hidden !important;box-sizing:border-box;}
+  .arena-scene {border-radius:0 !important;}
+  .arena-toolbar {top:max(5px,env(safe-area-inset-top)) !important;left:max(5px,env(safe-area-inset-left)) !important;right:max(5px,env(safe-area-inset-right)) !important;pointer-events:none;z-index:20 !important;}
+  .arena-toolbar-row {width:100%;justify-content:space-between !important;gap:8px !important;}
+  .arena-menu-slot,.arena-style-slot {flex:0 1 auto !important;pointer-events:auto;}
+  .arena-menu-slot nav {width:132px !important;max-width:132px !important;}
+  .arena-menu-slot nav > button {min-height:44px;font-size:12px !important;padding:6px 8px !important;background:#140c08e8 !important;}
+  .arena-menu-mode {font-size:10px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .arena-menu-slot nav > div {width:min(230px,44vw);top:45px;max-height:calc(100dvh - 60px) !important;}
+  .arena-style-slot {max-width:168px;}
+  #chess-board-style {min-height:44px;font-size:12px !important;max-width:168px;background:#17121ee8 !important;}
+  .arena-rotate {position:absolute;right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 52px);z-index:9;display:flex !important;flex-direction:column;align-items:flex-end;gap:4px !important;margin:0 !important;}
+  .arena-rotate button,.arena-details-link {width:44px;min-width:44px;height:44px;min-height:44px;padding:0 !important;font-size:12px;border:1px solid #9a8055;border-radius:8px;background:#1a1620d9;color:#f5ddb0;}
+  .arena-rotate-icon {display:inline;font-size:24px;line-height:1;}
+  .arena-control-label {display:none;}
+  .arena-details-link {display:block;position:absolute;left:max(5px,env(safe-area-inset-left));top:calc(max(5px,env(safe-area-inset-top)) + 52px);z-index:9;font-size:24px;}
+  .arena-clocks {inset:auto max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));justify-content:space-between;gap:5px;}
+  .arena-clock {font-size:11px;padding:5px 8px;}
+  .arena-return {display:block;padding:8px;text-align:center;background:#17121c;}
+  .arena-return button {min-height:44px;}
+  .arena-perspective,.arena-settings,.arena-main > .match,.arena-main > section:not(.classic-stage) {margin:8px !important;}
+}

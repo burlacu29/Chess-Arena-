@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
+import {newChessClock,elapsedClock,switchChessClock,stopChessClock,flagSide,type ChessClock} from "./ChessClock";
 
 import { ThreeChess, type ThreeCell, type ThreeSide } from "./ThreeChess";
 import { type AIDifficulty } from "./ChessAI";
@@ -12,7 +13,7 @@ export type GameMode = "local" | "ai" | "three" | "three-ai";
 export const isThreeMode=(mode:GameMode)=>mode==="three"||mode==="three-ai";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
 type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
-  threeMoves?:{from:ThreeCell,to:ThreeCell}[], humanSide?:"w"|"b", threeHumanSide?:ThreeSide };
+  clock?:ChessClock, threeMoves?:{from:ThreeCell,to:ThreeCell}[], humanSide?:"w"|"b", threeHumanSide?:ThreeSide };
 type MoveInput={from:string,to:string,promotion?:string};
 const names:Record<ThreeSide,string>={w:"White",b:"Black",g:"Third"};
 function replay(moves:string[]) {
@@ -49,6 +50,10 @@ export function useMatch() {
   const [selected,setSelected] = useState<Square|null>(null);
   const [threeSelected,setThreeSelected]=useState<ThreeCell|null>(null);
   const [result,setResult] = useState<Result>("");
+  const [clock,setClock]=useState<ChessClock>(newChessClock);
+  const [clockNow,setClockNow]=useState(0);
+  const clockRef=useRef(clock);
+  function updateClock(next:ChessClock){clockRef.current=next;setClock(next);setClockNow(Date.now());}
   const [serial,setSerial] = useState(0);
   const [offer,setOffer] = useState(false);
   const [room,setRoom] = useState("");
@@ -70,10 +75,10 @@ export function useMatch() {
     setRoom(id || crypto.getRandomValues(new Uint32Array(4)).join("-"));
   },[]);
   useEffect(()=>{
-    snapshot.current = {moves:game.history(),result,serial,mode,humanSide,threeHumanSide,
+    snapshot.current = {moves:game.history(),result,serial,mode,humanSide,threeHumanSide,clock,
       ...(isThreeMode(mode)?{threeMoves:threeGame.history({verbose:true}).map(h=>({from:h.from,to:h.to}))}:{})};
     if (!watch) channel.current?.postMessage(snapshot.current);
-  },[game,threeGame,result,serial,mode,humanSide,threeHumanSide,watch]);
+  },[game,threeGame,result,serial,mode,humanSide,threeHumanSide,watch,clock]);
   useEffect(()=>{
     if (!room || !window.BroadcastChannel) return;
     const link = new BroadcastChannel("chess-arena-"+room);
@@ -95,6 +100,7 @@ export function useMatch() {
         setThreeHumanSide(data.threeHumanSide==="b"||data.threeHumanSide==="g"?data.threeHumanSide:"w");
         setHumanSide(data.humanSide==="b"?"b":"w");
         setResult(data.result);setSerial(data.serial);
+        if(data.clock && typeof data.clock.w==="number"&&typeof data.clock.b==="number")updateClock(data.clock);
       } catch{setError("Could not replay the spectator update.");}
     };
     if (watch) link.postMessage("sync");
@@ -118,10 +124,22 @@ export function useMatch() {
     outcome ? (!isThreeMode(mode)&&game.isCheckmate()?"Checkmate · ":"")+outcome :
     isThreeMode(mode)?(threeAITurn?"AI ("+turn+") "+(threeEditing?"paused for conditional moves":thinking?"is thinking…":"to move"):turn+" to move")+(threeGame.isCheck()?" · Check":""):
     aiTurn?"AI ("+turn+") "+(thinking?"is thinking…":"to move"):turn+" to move";
+  function flagClock(now:number){
+    const flagged=flagSide(clockRef.current,now);if(!flagged)return false;
+    updateClock(stopChessClock(clockRef.current,now));aiRequest.current++;setThinking(false);setSelected(null);setOffer(false);
+    const value:Result=flagged==="w"?"0-1":"1-0";resultRef.current=value;setResult(value);setError((flagged==="w"?"White":"Black")+" ran out of time.");replaceRules([]);setRuleStatus("");return true;
+  }
+  useEffect(()=>{
+    if(isThreeMode(mode)||!clock.active)return;
+    if(outcome&&!watch){updateClock(stopChessClock(clockRef.current,Date.now()));return;}
+    const timer=window.setInterval(()=>{const now=Date.now();if(!watch&&flagClock(now))return;setClockNow(previous=>{const a=clockRef.current.active;return a&&Math.ceil(elapsedClock(clockRef.current,previous)[a]/1000)===Math.ceil(elapsedClock(clockRef.current,now)[a]/1000)?previous:now;});},250);
+    return()=>clearInterval(timer);
+  },[mode,clock.active,clock.since,watch,outcome]);
   function applyMove(input:MoveInput,source:"human"|"ai"="human",expectedFen?:string) {
     const current=gameRef.current;
     if(!room||watch||isThreeMode(modeRef.current)||resultRef.current||current.isCheckmate()||current.isStalemate()||current.isInsufficientMaterial())return false;
     if(expectedFen&&current.fen()!==expectedFen)return false;
+    if(flagClock(Date.now()))return false;
     if(modeRef.current==="ai"){
       if(current.isGameOver())return false;
       const isAI=current.turn()!==humanRef.current;
@@ -140,6 +158,8 @@ export function useMatch() {
         if(remaining.length<rulesRef.current.length)setRuleStatus("Unmatched conditional line cleared.");
         replaceRules(remaining);
       }
+      const now=Date.now();
+      updateClock(next.isGameOver()?stopChessClock(clockRef.current,now):switchChessClock(clockRef.current,next.turn(),now));
       gameRef.current=next;setGame(next);setSelected(null);setError("");setOffer(false);
       return true;
     }catch{if(source==="human")setError("Choose a legal move for "+(current.turn()==="w"?"White":"Black")+".");return false;}
@@ -250,6 +270,7 @@ export function useMatch() {
   function clearGame(){
     aiRequest.current++;const start=new Chess();gameRef.current=start;setGame(start);
     const startThree=new ThreeChess();threeGameRef.current=startThree;setThreeGame(startThree);replaceThreeRules([]);setThreeRuleStatus("");setThreeEdit(false);setSelected(null);setThreeSelected(null);setResult("");resultRef.current="";
+    updateClock(newChessClock());
     setOffer(false);setError("");replaceRules([]);setRuleStatus("");setThinking(false);setSerial(x=>x+1);
   }
   function startMode(next:GameMode,side:"w"|"b"=humanSide,force=false,random=false,threeSide:ThreeSide=threeHumanSide){
@@ -267,6 +288,7 @@ export function useMatch() {
   }
   function finish(label:string,value:Result) {
     if (locked || isThreeMode(mode) || !window.confirm(label+"? This ends the local game.")) return;
+    updateClock(stopChessClock(clockRef.current,Date.now()));
     aiRequest.current++;setThinking(false);resultRef.current=value;setResult(value);setSelected(null);setOffer(false);setError("");replaceRules([]);setRuleStatus("");
   }
   function addRule(expected:string,reply:string,prep?:string){
@@ -281,14 +303,15 @@ export function useMatch() {
   return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
     rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
     selected,play,message,reset,serial,room,watch,connected,locked,turn,move,outcome,offer,
-    error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
+    clock:elapsedClock(clock,clockNow||clock.since),error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
 }
 type Match = ReturnType<typeof useMatch>;
-export function GameModeSettings({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
+export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean}) {
   const buttonStyle=(active:boolean):React.CSSProperties=>({width:"100%",textAlign:"left",display:"block",padding:"9px 10px",margin:"5px 0",borderRadius:7,border:"1px solid "+(active?"#e8bc78":"#806440"),background:active?"#53391e":"#211a15",color:"#f5d69c",cursor:m.watch?"default":"pointer",font:"inherit"});
   return <section aria-label="Game mode settings" style={{padding:8,color:"#f3d9aa"}}>
-    <strong style={{display:"block",fontSize:13}}>Game mode</strong>
-    {([{id:"local",text:"♔ Two players · Local"},{id:"three",text:"♚ Three players · Local"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).map(o=>
+    {!showModes&&m.mode==="local"&&<p>Both sides are playable. New game: 10:00 each.</p>}
+    {showModes&&<strong style={{display:"block",fontSize:13}}>Game mode</strong>}
+    {showModes&&([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ Player vs AI"},{id:"three",text:"♚ Three players · Local"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).map(o=>
       <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}
     {m.mode==="ai"&&<label style={{display:"block",fontSize:13,marginTop:8}}>AI difficulty
       <select aria-label="AI difficulty" value={m.difficulty} disabled={m.watch} onChange={e=>m.setDifficulty(e.target.value as AIDifficulty)}
@@ -432,7 +455,7 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
       </>}
       {open==="Captures" && ["White","Black"].map((side,i)=><p key={side}>{side} captured　{history.filter(h=>h.color===(i?"b":"w")&&h.captured).map(h=>symbols[h.captured!]).join(" ")||"—"}</p>)}
       {open==="Game Info" && <>
-        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · No clock · {count} half-moves</p>
+        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · 10+0 clock · {count} half-moves</p>
         {watch ? <p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p> :
           <>{typeof BroadcastChannel!=="undefined" && m.room && <a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a>}<p>Live in another tab of this browser only.</p></>}
       </>}
