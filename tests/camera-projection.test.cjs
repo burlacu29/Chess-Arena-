@@ -78,3 +78,13 @@ test("220% lens remains isotropic, pannable and does not change orbital position
  const {clampBoardPan}=require("../app/BoardCamera.tsx");
  const bound=clampBoardPan({x:1,y:-1},2.2);near(bound.x,.66);near(bound.y,-.66);
 });
+
+test("taller phone portrait view retains square-pixel grid and keeps the board inside the viewport",()=>{
+ const w=375,short=cameraAt(0,w,298),tall=cameraAt(0,w,665);
+ const a=projectedBoard(short,w,298),b=projectedBoard(tall,w,665);
+ near(a[0],b[0]);near(a[1],b[1]);
+ for(const x of [-4,4])for(const z of [-4,4]){
+   const p=new T.Vector3(x*classicBoardScale,.08,z*classicBoardScale).project(tall);
+   assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1);
+ }
+});

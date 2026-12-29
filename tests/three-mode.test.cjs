@@ -16,3 +16,11 @@ test("existing human-vs-two AI selection and local mode remain valid",()=>{
   assert.equal(isThreeAITurn("three-ai","b","b"),false);
   assert.equal(isThreeAITurn("three","g","w"),false);
 });
+
+test("explicit colors never draw randomness; Random resolves to either legal side",()=>{
+ const {resolveGameColor}=require("../app/GameModes.ts");
+ assert.equal(resolveGameColor("w",()=>{throw Error("must not draw")}),"w");
+ assert.equal(resolveGameColor("b",()=>{throw Error("must not draw")}),"b");
+ assert.equal(resolveGameColor("random",()=>.1),"w");
+ assert.equal(resolveGameColor("random",()=>.9),"b");
+});

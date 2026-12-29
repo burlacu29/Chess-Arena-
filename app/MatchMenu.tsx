@@ -354,7 +354,7 @@ export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode
         style={{display:"block",width:"100%",color:"#f5d69c",background:"#211a15",border:"1px solid #806440",padding:7,borderRadius:6,marginTop:5}}>
         <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
       </select>
-      <small style={{display:"block",marginTop:5}}>You play {m.humanSide==="w"?"White":"Black"}. Choose your color below the board.</small>
+      <small style={{display:"block",marginTop:5}}>You play {m.humanSide==="w"?"White":"Black"}. Choose your color in New Game.</small>
     </label>}
     {isThreeAI(m.mode)&&<div style={{marginTop:8}}>
       <label style={{display:"block",fontSize:13}}>Three-player AI difficulty
@@ -420,7 +420,7 @@ const groups = [
   ["Share & help","PGN","Printer friendly","How to move?"]
 ];
 const symbols:Record<string,string> = {p:"♟",r:"♜",b:"♝",n:"♞",q:"♛"};
-export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
+export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:GameMode)=>void;onNewGame?:()=>void}) {
   const {game,watch,locked,turn,outcome} = m;
   const [open,setOpen]=useState("");
   const [detail,setDetail]=useState("");
@@ -469,7 +469,7 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
   return <div className="match" onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");}}}>
     <style>{css}</style>
     <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
-      {!watch && <button onClick={m.reset}>New Game</button>}</div>
+      {!watch && <button onClick={onNewGame??m.reset}>New Game</button>}</div>
     {!watch && m.offer && !outcome && <div className="row">{turn} offers a draw. {turn==="White"?"Black":"White"}, accept?
       <button onClick={()=>m.finish("Accept draw","1/2-1/2")}>Accept</button>
       <button onClick={()=>m.setOffer(false)}>Decline</button></div>}
@@ -484,7 +484,7 @@ export default function MatchMenu({m,onMode}:{m:Match;onMode:(mode:GameMode)=>vo
           <span>→</span>
           <input disabled={m.playerLocked} aria-label="To" placeholder="e4" maxLength={2} value={to} onChange={e=>setTo(e.target.value)}/>
           <button disabled={m.playerLocked||!from||!to}>Move</button>
-          <button type="button" onClick={()=>{setFrom("");setTo("");m.clear();}}>Reset</button>
+          <button type="button" onClick={()=>{setFrom("");setTo("");m.clear();}}>Clear</button>
           <button type="button" disabled title="No other games waiting">Skip</button>
         </form>}
         <p>{!count?"No moves yet.":history.map((h,i)=><span key={i}>{i%2===0?Math.floor(i/2+1)+". ":""}{notation?h.from+"–"+h.to:h.san}{comments[i+1]?" ✎":""}　</span>)}</p>

@@ -36,8 +36,9 @@ test("camera controls are collapsed under model selector and mobile zoom remains
   const styleSlot=page.split('<div className="arena-style-slot"')[1].split('</details>')[0];
   assert.match(styleSlot,/<select\s+id="chess-board-style"/);
   assert.match(styleSlot,/<\/select>\s*<details className="arena-camera-test">/);
-  for(const name of ["360 degree rotation","Reset view","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
-  assert.equal((page.match(/aria-label="Reset view"/g)||[]).length,1);
+  for(const name of ["360 degree rotation","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
+  assert.doesNotMatch(page,/aria-label="Reset view"|aria-label="Reset board zoom"|45°/);
+  assert.match(page,/<output className="arena-zoom-value" aria-label="Current board zoom">/);
   assert.match(page,/aria-label="Zoom in on pieces"/);
 });
 
@@ -60,4 +61,23 @@ test("idle chrome hides every overlay and lower match chrome without removing th
  assert.match(page,/twoFinger\.current=\{ids,start:fingerGeometry/);
  assert.doesNotMatch(page,/aria-label="Rotate (left|right)"|45°/);
  assert.match(page,/rotateAfterTap\.current=true;\s*chrome\.reveal/);
+});
+
+test("two-player New Game opens the color picker before starting the match",()=>{
+ const menu=fs.readFileSync(path.join(app,"ChessArenaMenu.tsx"),"utf8");
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(menu,/if\(action==="player-ai"\|\|action==="two-players"\)\{setColorMode/);
+ for(const label of ["White","Black","Random"])assert.ok(menu.includes('label:"'+label+'"'));
+ assert.match(menu,/onClick=\{\(\)=>startWithColor\(option.id\)\}/);
+ assert.match(page,/match.startMode\(mode,side,true,choice==="random"\)/);
+ assert.match(page,/setPerspective\(\{choice,side,serial:match.serial\+1\}\)/);
+ assert.match(page,/!three&&match.watch\?<section className="arena-perspective"/);
+ assert.match(page,/onNewGame=\{openNewGame\}/);
+});
+test("portrait canvas occupies vertical screen space without changing landscape",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ const portrait=css.split("@media (orientation:portrait) and (max-width:760px)")[1];
+ assert.match(portrait,/height:clamp\(360px,78dvh,760px\)/);
+ assert.match(portrait,/aspect-ratio:auto!important/);
+ assert.match(portrait,/background-size:cover!important/);
 });

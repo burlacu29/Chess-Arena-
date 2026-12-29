@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onTwoPlayers?:()=>void; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; settings?:ReactNode; modeLabel?:string };
+import type {ColorChoice} from "./GameModes";
+type MenuProps = { newGameRequest?:number; onPlayAI?:(color:ColorChoice)=>boolean; onTwoPlayers?:(color:ColorChoice)=>boolean; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
@@ -19,23 +20,28 @@ const gameEntries = [
   { icon: "♜", title: "Play for Money (preview)", action: "money" },
 ];
 
-export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,settings,modeLabel }: MenuProps) {
+export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [showSettings,setShowSettings]=useState(false);
 
   const [newGameOpen,setNewGameOpen]=useState(false);
   const [moneyOpen,setMoneyOpen]=useState(false);
+  const [colorMode,setColorMode]=useState<"local"|"ai"|null>(null);
+  useEffect(()=>{if(newGameRequest>0){setExpanded(true);setNewGameOpen(true);setMoneyOpen(false);setColorMode(null);setShowSettings(false);}},[newGameRequest]);
+  function startWithColor(color:ColorChoice){
+    const started=colorMode==="ai"?onPlayAI?.(color):onTwoPlayers?.(color);
+    if(started){setColorMode(null);setNewGameOpen(false);setExpanded(false);setNotice("");}
+  }
   function select(action: string) {
-    if(action==="new"){setNewGameOpen(true);setMoneyOpen(false);setNotice("");return;}
+    if(action==="new"){setNewGameOpen(true);setMoneyOpen(false);setColorMode(null);setNotice("");return;}
     if(action==="money"){setMoneyOpen(true);return;}
+    if(action==="player-ai"||action==="two-players"){setColorMode(action==="player-ai"?"ai":"local");setNotice("");return;}
     setNewGameOpen(false);setMoneyOpen(false);
     setExpanded(false);
     if(action==="settings"){setShowSettings(v=>!v);setNotice("");return;}
     setShowSettings(false);
-    if (action === "player-ai") { onPlayAI?.(); setNotice(""); return; }
     if (action === "two-human-ai") { onTwoHumansAI?.(); setNotice(""); return; }
-    if (action === "two-players") { onTwoPlayers?.(); setNotice(""); return; }
     if (action === "three-players") { onThreePlayers?.(); setNotice(""); return; }
     if(action==="money-human"||action==="money-ai"){onMoneyPreview?.(action==="money-ai"?"ai":"human");document.getElementById("play-for-money")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
     const ids: Record<string, string> = {
@@ -50,10 +56,10 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,on
   }
 
   return (
-    <nav className="arena-menu" aria-label="Chess Arena menu" onKeyDown={e=>{if(e.key==="Escape"){setExpanded(false);setNewGameOpen(false);setMoneyOpen(false);setShowSettings(false);}}} style={{ width: "100%", maxWidth: 250, color: "#f6e5c4", fontFamily: "Arial, sans-serif" }}>
+    <nav className="arena-menu" aria-label="Chess Arena menu" onKeyDown={e=>{if(e.key==="Escape"){setExpanded(false);setNewGameOpen(false);setMoneyOpen(false);setColorMode(null);setShowSettings(false);}}} style={{ width: "100%", maxWidth: 250, color: "#f6e5c4", fontFamily: "Arial, sans-serif" }}>
       <button
         type="button"
-        onClick={() => {setShowSettings(false);setNewGameOpen(false);setMoneyOpen(false);setExpanded(!expanded);}}
+        onClick={() => {setShowSettings(false);setNewGameOpen(false);setMoneyOpen(false);setColorMode(null);setExpanded(!expanded);}}
         aria-expanded={expanded}
         style={{
           display: "block", width: "100%", textAlign: "left", cursor: "pointer",
@@ -66,16 +72,20 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,on
         <span className="arena-menu-mode" style={{ display: "block", fontSize: 11, fontWeight: 400, color: "#bba98e", marginTop: 3 }}>● {modeLabel||"Offline"} · Menu</span>
       </button>
       {expanded && (
-        <div className="arena-nav-panel" aria-label={moneyOpen?"Money format preview":newGameOpen?"New Game options":"Main menu"} style={{
+        <div className="arena-nav-panel" aria-label={colorMode?"Choose your color":moneyOpen?"Money format preview":newGameOpen?"New Game options":"Main menu"} style={{
           marginTop: 5, padding: "8px 0", border: "1px solid #b98a38",
           borderRadius: 12, background: "rgba(17,11,8,.97)",
           boxShadow: "0 12px 32px #000c", maxHeight: "min(68vh, 480px)", overflowY: "auto",
         }}>
           {newGameOpen && <div className="arena-submenu-heading">
-            <button type="button" aria-label={moneyOpen?"Back to New Game":"Back to main menu"} onClick={()=>moneyOpen?setMoneyOpen(false):setNewGameOpen(false)}>‹</button><strong>{moneyOpen?"Play for Money · preview":"New Game"}</strong>
+            <button type="button" aria-label={colorMode||moneyOpen?"Back to New Game":"Back to main menu"} onClick={()=>colorMode?setColorMode(null):moneyOpen?setMoneyOpen(false):setNewGameOpen(false)}>‹</button><strong>{colorMode?"Choose your color":moneyOpen?"Play for Money · preview":"New Game"}</strong>
           </div>}
-          {(moneyOpen?moneyEntries:newGameOpen?gameEntries:entries).map((item, index) => (
-            <button key={item.action} type="button" onClick={() => select(item.action)} aria-haspopup={item.action==="new"||item.action==="money"?"true":undefined}
+          {colorMode?<div className="arena-color-picker" role="group" aria-label="Player color">
+            <p>{colorMode==="ai"?"You play the selected color; AI plays the other.":"Choose the side facing you. Both players can move."}</p>
+            {([{id:"w",label:"White",symbol:"♔"},{id:"b",label:"Black",symbol:"♚"},{id:"random",label:"Random",symbol:"↔"}] as const).map(option=>
+              <button type="button" key={option.id} onClick={()=>startWithColor(option.id)}><span aria-hidden="true">{option.symbol}</span> {option.label}</button>)}
+          </div>:(moneyOpen?moneyEntries:newGameOpen?gameEntries:entries).map((item, index) => (
+            <button key={item.action} type="button" onClick={() => select(item.action)} aria-haspopup={["new","money","two-players","player-ai"].includes(item.action)?"true":undefined}
               style={{
                 display: "flex", alignItems: "center", gap: 12, width: "100%",
                 padding: "11px 15px", textAlign: "left", cursor: "pointer",
@@ -85,7 +95,7 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,on
                 fontSize: 14, fontWeight: index === 0 ? 700 : 500,
               }}>
               <span aria-hidden="true" style={{ width: 23, fontSize: 19, textAlign: "center", color: "#e5b34f" }}>{item.icon}</span>
-              {item.title}{(item.action==="new"||item.action==="money")&&<span className="arena-new-arrow" aria-hidden="true">›</span>}
+              {item.title}{(["new","money","two-players","player-ai"].includes(item.action))&&<span className="arena-new-arrow" aria-hidden="true">›</span>}
             </button>
           ))}
         </div>
