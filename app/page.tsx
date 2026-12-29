@@ -1346,10 +1346,11 @@ fontFamily: "Arial, sans-serif"
 
 </div>
       <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y}
-        tabIndex={0} aria-label={topView?"Chess board. Tap to show menus; press M for controls.":"Chess arena. Pinch to zoom. Two fingers swipe together to rotate. After zooming, one finger pans; tap the scene to restore 360-degree drag rotation and menus. Press M for controls, arrow keys to rotate."}
+        tabIndex={0} aria-label={topView?"Chess board. Tap to show or hide menus; press M to toggle controls.":"Chess arena. Pinch to zoom. Two fingers swipe together to rotate. After zooming, one finger pans; tap the scene to restore 360-degree drag rotation and toggle menus. Press M to toggle controls, arrow keys to rotate."}
         style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onKeyDown={e=>{
-          if(e.key==="m"||e.key==="M"||e.key==="Escape"||e.key==="Enter"){if(e.target===e.currentTarget){e.preventDefault();chrome.reveal();}return;}
+          if(e.key==="m"||e.key==="M"||e.key==="Enter"){if(e.target===e.currentTarget){e.preventDefault();chrome.toggle();}return;}
+          if(e.key==="Escape"&&e.target===e.currentTarget){e.preventDefault();chrome.hide();return;}
           if(!topView&&(e.key==="ArrowLeft"||e.key==="ArrowRight")&&e.target===e.currentTarget){e.preventDefault();setAutoOrbit(false);setAngle(a=>a+(e.key==="ArrowLeft"?-1:1)*Math.PI/4);}
         }}
         onContextMenu={e=>{
@@ -1422,8 +1423,9 @@ fontFamily: "Arial, sans-serif"
         }}
         onClickCapture={e=>{
           if(drag.current?.moved||blockSceneClick.current){e.stopPropagation();drag.current=null;if(touches.current.size===0)blockSceneClick.current=false;return;}
+          if((e.target as Element).closest(".arena-orbit-popup"))return;
           rotateAfterTap.current=true;
-          chrome.reveal();
+          chrome.toggle();
         }}>
       {orbitMenu&&<div className="arena-orbit-popup" role="menu" aria-label="3D camera menu"
           style={{position:"absolute",left:orbitMenu.x,top:orbitMenu.y,zIndex:15,width:210,padding:5,borderRadius:8,border:"1px solid #79758f",background:"rgba(20,18,29,.96)",boxShadow:"0 5px 16px #0008"}}

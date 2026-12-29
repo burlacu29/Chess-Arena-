@@ -6,8 +6,13 @@ export const CHROME_IDLE_MS=4000;
 export function useArenaChrome(){
  const mainRef=useRef<HTMLElement|null>(null);
  const [visible,setVisible]=useState(true);
+ const visibleRef=useRef(true);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const controlHeld=useRef(false);
+ const hide=useCallback(()=>{
+  if(timer.current!==null)clearTimeout(timer.current);
+  timer.current=null;visibleRef.current=false;setVisible(false);
+ },[]);
  const schedule=useCallback(()=>{
   if(timer.current!==null)clearTimeout(timer.current);
   function expire(){
@@ -20,11 +25,12 @@ export function useArenaChrome(){
    try{nativeOpen=!!root?.querySelector("select:open");}catch{ /* Older browsers */ }
    const modal=!!root?.querySelector("dialog[open],[role=dialog][aria-modal=true]");
    if(controlHeld.current||editing||nativeOpen||modal){timer.current=setTimeout(expire,CHROME_IDLE_MS);return;}
-   timer.current=null;setVisible(false);
+   hide();
   }
   timer.current=setTimeout(expire,CHROME_IDLE_MS);
- },[]);
- const reveal=useCallback(()=>{setVisible(true);schedule();},[schedule]);
+ },[hide]);
+ const reveal=useCallback(()=>{visibleRef.current=true;setVisible(true);schedule();},[schedule]);
+ const toggle=useCallback(()=>{if(visibleRef.current)hide();else reveal();},[hide,reveal]);
  useEffect(()=>{
    schedule();
    const release=()=>{if(controlHeld.current){controlHeld.current=false;schedule();}};
@@ -32,5 +38,5 @@ export function useArenaChrome(){
    window.addEventListener("pointercancel",release);
    return()=>{if(timer.current!==null)clearTimeout(timer.current);window.removeEventListener("pointerup",release);window.removeEventListener("pointercancel",release);};
  },[schedule]);
- return {mainRef,visible,reveal,schedule,controlHeld};
+ return {mainRef,visible,reveal,hide,toggle,schedule,controlHeld};
 }

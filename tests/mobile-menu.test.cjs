@@ -60,7 +60,7 @@ test("idle chrome hides every overlay and lower match chrome without removing th
  assert.match(page,/onClickCapture=\{e=>\{\s*if\(drag\.current\?\.moved\|\|blockSceneClick\.current\)/);
  assert.match(page,/twoFinger\.current=\{ids,start:fingerGeometry/);
  assert.doesNotMatch(page,/aria-label="Rotate (left|right)"|45°/);
- assert.match(page,/rotateAfterTap\.current=true;\s*chrome\.reveal/);
+ assert.match(page,/rotateAfterTap\.current=true;\s*chrome\.toggle/);
 });
 
 test("two-player New Game opens the color picker before starting the match",()=>{
