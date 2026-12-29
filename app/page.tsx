@@ -6,7 +6,7 @@ import {usePanorama} from "./Panorama";
 import FutureRoom, { Contact, GlassFinish, CityReflection } from "./FutureRoom";
 import YinYangRoom, {YinSquare,yinWindowGlaze} from "./YinYangRoom";
 import CosmicRoom, { CosmicReflection, CosmicSquare, cosmicPieceMaterial, cosmicPieceReflectionLayer } from "./CosmicRoom";
-import MatchMenu, { useMatch, GameModeSettings, type GameMode } from "./MatchMenu";
+import MatchMenu, { useMatch, GameModeSettings, isThreeMode, type GameMode } from "./MatchMenu";
 import { ThreeChess, type ThreeCell } from "./ThreeChess";
 import { threeCells, hexVertex, THREE_BOARD_RADIUS, THREE_FRAME_RADIUS, THREE_CAMERA_SCALE, THREE_FRAME_DROP, pointInCell, type PointXZ } from "./ThreeBoardLayout";
 import ChessArenaMenu from "./ChessArenaMenu";
@@ -37,7 +37,7 @@ import { royalZen } from "./styles/royalZen";
 import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
-import BoardCamera from "./BoardCamera";
+import BoardCamera,{BoardZoomContext} from "./BoardCamera";
 import {pickBoardSquare} from "./BoardPicking";
 import {standardBoardScale,zenCameraScale,classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
@@ -1127,8 +1127,34 @@ function ChessArenaStyleSelector() {
   );
 }
 
+/** Optional tactical map uses the same legal move engine and exact sector cells. */
+function TacticalBoard({game,selected,play}:{game:ThreeChess;selected:ThreeCell|null;play:(cell:ThreeCell)=>void}){
+  const legal=new Set(selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]);
+  const glyph:Record<string,string>={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+  const colors:Record<string,string>={w:"#fff4d8",b:"#343945",g:"#c98249"};
+  const outlines:Record<string,string>={w:"#362f25",b:"#fff6dc",g:"#341f07"};
+  return <div className="arena-tactical" aria-label="Three-player overhead tactical board">
+    <svg viewBox="-5.7 -5.2 11.4 10.4" role="group" aria-label="Overhead board">
+      <polygon points={Array.from({length:6},(_,i)=>hexVertex(i,5.48)).map(v=>v.x+","+v.z).join(" ")} fill="#35261c" stroke="#d3a761" strokeWidth=".055"/>
+      {threeCells().map(d=>{
+        const piece=game.get(d.cell),isSelected=d.cell===selected;
+        return <g role="button" aria-label={d.cell+(piece?" "+piece.color+" "+piece.type:" empty")} tabIndex={0} key={d.cell} data-cell={d.cell} onClick={(e)=>{e.stopPropagation();play(d.cell);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play(d.cell);}}}>
+          <polygon points={d.polygon.map(v=>v.x+","+v.z).join(" ")} fill={isSelected?"#8290ee":d.light?"#d6b787":"#654e39"} stroke="#372d23" strokeWidth=".025"/>
+          {legal.has(d.cell)&&!piece&&<circle cx={d.center.x} cy={d.center.z} r=".085" fill="#227b5d" stroke="#e1ffcd" strokeWidth=".025" pointerEvents="none"/>}
+          {legal.has(d.cell)&&piece&&<circle cx={d.center.x} cy={d.center.z} r=".25" fill="none" stroke="#77f6ab" strokeWidth=".06" pointerEvents="none"/>}
+          {piece&&<text x={d.center.x} y={d.center.z+.12} fontSize=".48" textAnchor="middle" fill={colors[piece.color]} stroke={outlines[piece.color]} strokeWidth=".025" paintOrder="stroke" fontFamily="Arial, DejaVu Sans, sans-serif" pointerEvents="none">{glyph[piece.type]}</text>}
+        </g>;
+      })}
+      <text x="0" y="5.05" fontSize=".25" fill="#fff4d8" textAnchor="middle">WHITE</text>
+      <text x="-4.45" y="-2.5" fontSize=".25" fill="#e2a56b" textAnchor="middle" transform="rotate(-60 -4.45 -2.5)">THIRD</text>
+      <text x="4.45" y="-2.5" fontSize=".25" fill="#f3f5ff" textAnchor="middle" transform="rotate(60 4.45 -2.5)">BLACK</text>
+    </svg>
+  </div>;
+}
 export default function Home() {
 const [angle, setAngle] = useState(0);
+const [zoom, setZoom] = useState(1);
+const [topView,setTopView]=useState(false);
 const [autoOrbit,setAutoOrbit]=useState(false);
 const [orbitMenu,setOrbitMenu]=useState<{x:number;y:number}|null>(null);
 // The same slow, continuous camera orbit applies to all five scenes.
@@ -1166,7 +1192,7 @@ const {game, selected, play, reset} = match;
  }
  function chooseMode(mode:GameMode,force=false){
    if(match.startMode(mode,perspective.side,force,perspective.choice==="random")){
-     setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
+     setTopView(false);setAutoOrbit(false);setOrbitMenu(null);setAngle(0);
    }
  }
  React.useEffect(() => {
@@ -1179,10 +1205,11 @@ const {game, selected, play, reset} = match;
      };
    });
  }, [match.serial, match.watch, match.mode, match.humanSide]);
- const three=match.mode==="three"||match.mode==="three-ai";
+ const three=isThreeMode(match.mode);
  const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,playThree:match.playThree}:{};
  const boardSide=match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
+const [moneyFormat,setMoneyFormat]=useState<"human"|"ai">("human");
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
 const validStake = stake.trim() !== "" && Number.isFinite(stakeAmount) && stakeAmount > 0;
@@ -1244,7 +1271,7 @@ fontFamily: "Arial, sans-serif"
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onTwoPlayers={()=>chooseMode("local",true)} onThreePlayers={()=>chooseMode("three",true)} modeLabel={match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu onNewGame={reset} onPlayAI={()=>chooseMode("ai",true)} onTwoPlayers={()=>chooseMode("local",true)} onThreePlayers={()=>chooseMode("three",true)} onTwoHumansAI={()=>chooseMode("three-coop-ai",true)} onMoneyPreview={setMoneyFormat} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
   <div className="arena-style-slot" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1279,7 +1306,7 @@ fontFamily: "Arial, sans-serif"
           setOrbitMenu({x:Math.min(Math.max(4,e.clientX-rect.left),Math.max(4,rect.width-220)),y:Math.min(Math.max(4,e.clientY-rect.top),Math.max(4,rect.height-60))});
         }}
         onPointerDown={e=>{
-          if (!e.isPrimary || e.button!==0) return;
+          if (topView||!e.isPrimary || e.button!==0) return;
           setOrbitMenu(null);
           drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
         }}
@@ -1304,7 +1331,7 @@ fontFamily: "Arial, sans-serif"
           {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
         </button>
       </div>}
-      {style === "arabic" ? (
+      <BoardZoomContext.Provider value={zoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} play={match.playThree}/>:style === "arabic" ? (
         <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} {...threeProps}/></ArabicRoom></Suspense>
         </Canvas>
@@ -1341,14 +1368,20 @@ fontFamily: "Arial, sans-serif"
      {/* ROYAL_ROOM_ACTIVE_V2 */}
  
  {/* RoyalClassicCameraDepth dezactivat temporar */}
-</Canvas>)}
+</Canvas>)}</BoardZoomContext.Provider>
       </div>
+      {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
+      {!topView&&<div className="arena-zoom" role="group" aria-label="Board zoom">
+        <button type="button" aria-label="Zoom in on pieces" disabled={zoom>=1.2} onClick={()=>setZoom(z=>Math.min(1.2,Math.round((z+.1)*10)/10))}>+</button>
+        <button type="button" aria-label="Reset board zoom" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
+        <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,Math.round((z-.1)*10)/10))}>−</button>
+      </div>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
   </section>
   <div className="arena-rotate" role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
     {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}><span className="arena-rotate-icon" aria-hidden="true">◫</span><span className="arena-control-label">{wideZen?"Board view":"Full view"}</span></button>}
     <button aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
-    <button aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);}}><span className="arena-rotate-icon" aria-hidden="true">↺</span><span className="arena-control-label">Reset view</span></button>
+    <button aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setZoom(1);setTopView(false);}}><span className="arena-rotate-icon" aria-hidden="true">↺</span><span className="arena-control-label">Reset view</span></button>
     <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}><span className="arena-rotate-icon" aria-hidden="true">{autoOrbit?"⏸":"⟳"}</span><span className="arena-control-label">{autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}</span></button>
     <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
   </div>
@@ -1376,7 +1409,7 @@ fontFamily: "Arial, sans-serif"
     </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
   </section>}
   <section className="arena-settings" id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
-    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"Player vs AI":match.mode==="three-ai"?"Human vs 2 AI":three?"Three players":"Two players"}</summary>
+    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Two players"}</summary>
       <GameModeSettings m={match} onMode={chooseMode}/>
     </details>
   </section>
@@ -1385,6 +1418,7 @@ fontFamily: "Arial, sans-serif"
   <section id="play-for-money" style={panel}>
     <h2>♟ Play for Money</h2>
     <p style={{ color: "#c1a9d7" }}>Preview only — real-money matches and payments are not enabled.</p>
+    <p>Selected format: {moneyFormat==="ai"?"Human vs AI":"Human vs Human"}. Concept preview only; ordinary games remain completely free.</p>
     <label htmlFor="money-stake">Match amount (€)</label>
     <input
       id="money-stake"
@@ -1425,12 +1459,6 @@ fontFamily: "Arial, sans-serif"
     </p>  
   </section>  
 
-  <section id="chess-prizes" style={panel}>  
-    <h2>🥇 Prizes</h2>  
-    <p style={{ color: "#c1a9d7" }}>  
-      Prize structure to be announced.  
-    </p>  
-  </section>  
 </main>
 
 

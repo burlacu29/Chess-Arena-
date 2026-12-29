@@ -2,58 +2,60 @@
 
 import { useState, type ReactNode } from "react";
 
-type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onTwoPlayers?:()=>void; onThreePlayers?:()=>void; settings?:ReactNode; modeLabel?:string };
+type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onTwoPlayers?:()=>void; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
-  { icon: "♙", title: "Play Online", action: "online" },
   { icon: "🏆", title: "Tournaments", action: "tournaments" },
   { icon: "♙", title: "Player Accounts", action: "accounts" },
   { icon: "⚙", title: "Settings", action: "settings" },
-  { icon: "♜", title: "Play for Money", action: "money" },
-  { icon: "♛", title: "Prizes", action: "prizes" },
 ];
 
+const moneyEntries=[{icon:"♔",title:"Human vs Human · preview",action:"money-human"},{icon:"♞",title:"Human vs AI · preview",action:"money-ai"}];
 const gameEntries = [
   { icon: "♔", title: "Two players", action: "two-players" },
   { icon: "♚", title: "Three players", action: "three-players" },
-  { icon: "♞", title: "Player vs AI", action: "player-ai" },
+  { icon: "♞", title: "1 Human vs AI", action: "player-ai" },
+  { icon: "♞", title: "2 Humans vs AI", action: "two-human-ai" },
+  { icon: "♜", title: "Play for Money (preview)", action: "money" },
 ];
 
-export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,settings,modeLabel }: MenuProps) {
+export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [showSettings,setShowSettings]=useState(false);
 
   const [newGameOpen,setNewGameOpen]=useState(false);
+  const [moneyOpen,setMoneyOpen]=useState(false);
   function select(action: string) {
-    if(action==="new"){setNewGameOpen(true);setNotice("");return;}
-    setNewGameOpen(false);
+    if(action==="new"){setNewGameOpen(true);setMoneyOpen(false);setNotice("");return;}
+    if(action==="money"){setMoneyOpen(true);return;}
+    setNewGameOpen(false);setMoneyOpen(false);
     setExpanded(false);
     if(action==="settings"){setShowSettings(v=>!v);setNotice("");return;}
     setShowSettings(false);
     if (action === "player-ai") { onPlayAI?.(); setNotice(""); return; }
+    if (action === "two-human-ai") { onTwoHumansAI?.(); setNotice(""); return; }
     if (action === "two-players") { onTwoPlayers?.(); setNotice(""); return; }
     if (action === "three-players") { onThreePlayers?.(); setNotice(""); return; }
+    if(action==="money-human"||action==="money-ai"){onMoneyPreview?.(action==="money-ai"?"ai":"human");document.getElementById("play-for-money")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
     const ids: Record<string, string> = {
       tournaments: "chess-tournaments",
-      prizes: "chess-prizes",
       accounts: "chess-accounts",
-      money: "play-for-money",
     };
     if (ids[action]) {
       document.getElementById(ids[action])?.scrollIntoView({ behavior: "smooth", block: "start" });
       setNotice("");
     } else {
-      setNotice(action === "online" ? "Play Online — coming soon" : "Settings — coming soon");
+      setNotice("Settings — coming soon");
     }
   }
 
   return (
-    <nav className="arena-menu" aria-label="Chess Arena menu" onKeyDown={e=>{if(e.key==="Escape"){setExpanded(false);setNewGameOpen(false);setShowSettings(false);}}} style={{ width: "100%", maxWidth: 250, color: "#f6e5c4", fontFamily: "Arial, sans-serif" }}>
+    <nav className="arena-menu" aria-label="Chess Arena menu" onKeyDown={e=>{if(e.key==="Escape"){setExpanded(false);setNewGameOpen(false);setMoneyOpen(false);setShowSettings(false);}}} style={{ width: "100%", maxWidth: 250, color: "#f6e5c4", fontFamily: "Arial, sans-serif" }}>
       <button
         type="button"
-        onClick={() => {setShowSettings(false);setNewGameOpen(false);setExpanded(!expanded);}}
+        onClick={() => {setShowSettings(false);setNewGameOpen(false);setMoneyOpen(false);setExpanded(!expanded);}}
         aria-expanded={expanded}
         style={{
           display: "block", width: "100%", textAlign: "left", cursor: "pointer",
@@ -66,16 +68,16 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,se
         <span className="arena-menu-mode" style={{ display: "block", fontSize: 11, fontWeight: 400, color: "#bba98e", marginTop: 3 }}>● {modeLabel||"Offline"} · Menu</span>
       </button>
       {expanded && (
-        <div className="arena-nav-panel" aria-label={newGameOpen?"New Game options":"Main menu"} style={{
+        <div className="arena-nav-panel" aria-label={moneyOpen?"Money format preview":newGameOpen?"New Game options":"Main menu"} style={{
           marginTop: 5, padding: "8px 0", border: "1px solid #b98a38",
           borderRadius: 12, background: "rgba(17,11,8,.97)",
           boxShadow: "0 12px 32px #000c", maxHeight: "min(68vh, 480px)", overflowY: "auto",
         }}>
           {newGameOpen && <div className="arena-submenu-heading">
-            <button type="button" aria-label="Back to main menu" onClick={()=>setNewGameOpen(false)}>‹</button><strong>New Game</strong>
+            <button type="button" aria-label={moneyOpen?"Back to New Game":"Back to main menu"} onClick={()=>moneyOpen?setMoneyOpen(false):setNewGameOpen(false)}>‹</button><strong>{moneyOpen?"Play for Money · preview":"New Game"}</strong>
           </div>}
-          {(newGameOpen?gameEntries:entries).map((item, index) => (
-            <button key={item.action} type="button" onClick={() => select(item.action)} aria-haspopup={item.action==="new"?"true":undefined}
+          {(moneyOpen?moneyEntries:newGameOpen?gameEntries:entries).map((item, index) => (
+            <button key={item.action} type="button" onClick={() => select(item.action)} aria-haspopup={item.action==="new"||item.action==="money"?"true":undefined}
               style={{
                 display: "flex", alignItems: "center", gap: 12, width: "100%",
                 padding: "11px 15px", textAlign: "left", cursor: "pointer",
@@ -85,7 +87,7 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,se
                 fontSize: 14, fontWeight: index === 0 ? 700 : 500,
               }}>
               <span aria-hidden="true" style={{ width: 23, fontSize: 19, textAlign: "center", color: "#e5b34f" }}>{item.icon}</span>
-              {item.title}{item.action==="new"&&<span className="arena-new-arrow" aria-hidden="true">›</span>}
+              {item.title}{(item.action==="new"||item.action==="money")&&<span className="arena-new-arrow" aria-hidden="true">›</span>}
             </button>
           ))}
         </div>

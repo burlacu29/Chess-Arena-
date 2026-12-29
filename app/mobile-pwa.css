@@ -100,3 +100,30 @@
   .arena-return button {min-height:44px;}
   .arena-perspective,.arena-settings,.arena-main > .match,.arena-main > section:not(.classic-stage) {margin:8px !important;}
 }
+
+/* Zoom changes only the lens; default board, angle and geometry remain intact. */
+.arena-zoom {display:none;}
+@media (max-width:760px), (pointer:coarse) and (max-width:1100px){
+  .arena-zoom {position:absolute;left:5px;bottom:45px;z-index:9;display:flex;flex-direction:column;gap:3px;}
+  .arena-zoom button {width:44px;min-width:44px;height:44px;padding:0;border:1px solid #9a8055;border-radius:8px;background:#1a1620e8;color:#f5ddb0;font-size:17px;}
+  .arena-zoom button:nth-child(2){font-size:11px;}
+  .arena-zoom button:disabled{opacity:.55;}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+  .arena-zoom{left:max(5px,env(safe-area-inset-left));top:calc(max(5px,env(safe-area-inset-top)) + 102px);bottom:auto;}
+}
+
+.arena-tactical {width:100%;height:100%;background:#151312;display:flex;justify-content:center;align-items:center;}
+.arena-tactical svg {width:100%;height:100%;max-width:100%;max-height:100%;}
+.arena-tactical [role=button] {cursor:pointer;}
+.arena-tactical [role=button]:focus-visible {outline:none;filter:brightness(1.3);}
+.arena-overhead {position:absolute;z-index:9;right:5px;bottom:45px;width:44px;min-height:44px;border:1px solid #9a8055;border-radius:8px;background:#1a1620e8;color:#f5ddb0;}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+  .arena-overhead{left:max(5px,env(safe-area-inset-left));right:auto;top:calc(max(5px,env(safe-area-inset-top)) + 246px);bottom:auto;}
+  .arena-tactical svg {max-width:calc(100% - 96px);}
+}
+
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+  main:has(.arena-nav-panel) .arena-details-link {visibility:hidden;}
+  .arena-overhead {white-space:nowrap;padding:0;min-width:44px;}
+}

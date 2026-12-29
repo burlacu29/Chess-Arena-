@@ -38,3 +38,11 @@ test("orbit preserves camera radius, elevation and focal length; the diagonal is
  near(f[0],s[0]);near(f[1],s[1]);
  assert.ok(d[0]>f[0]&&d[1]>f[1],"Diamond perspective must increase both projected extents");
 });
+test("mobile zoom enlarges the board lens and shifts it up, preserving default orbit",()=>{
+ const w=873,h=393,base=cameraAt(0,w,h),zoomed=new T.PerspectiveCamera();
+ positionBoardCamera(zoomed,0,w,h,{...options,zoom:1.2});
+ near(zoomed.position.distanceTo(base.position),0);near(zoomed.fov,base.fov);
+ near(projectedBoard(zoomed,w,h)[0]/projectedBoard(base,w,h)[0],1.2);
+ const point=new T.Vector3(0,.08,4*classicBoardScale);
+ assert.ok(point.clone().project(zoomed).y>point.clone().project(base).y,"front rank shifts upward instead of being clipped");
+});

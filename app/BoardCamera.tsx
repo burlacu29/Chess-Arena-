@@ -1,5 +1,6 @@
 "use client";
-import {useLayoutEffect} from "react";
+import {createContext,useContext,useLayoutEffect} from "react";
+export const BoardZoomContext=createContext(1);
 import {useThree} from "@react-three/fiber";
 import {PerspectiveCamera} from "three";
 import {standardBoardHeight} from "./RoundTable";
@@ -16,10 +17,10 @@ const radius=depth/(unit*.87*Math.cos(tilt));
 const distance=radius*Math.cos(elevation);
 const focal=.90*1.0323*distance*unit/(2*Math.tan(27.1*Math.PI/360)*depth);
 
-type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number; verticalShift?:number};
+type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number; verticalShift?:number;zoom?:number};
 
 export function positionBoardCamera(camera:PerspectiveCamera, angle:number, width:number, height:number, {
-  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0, verticalShift=0,
+  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0, verticalShift=0, zoom=1,
 }:BoardCameraOptions={}) {
   if(width<1||height<1)return;
   const r=(terrace?78:distance)*scale;
@@ -31,17 +32,19 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
   camera.position.set(r*Math.cos(orbitElevation)*Math.sin(angle),.08*scale+verticalShift+r*Math.sin(orbitElevation),r*Math.cos(orbitElevation)*Math.cos(angle));
   camera.lookAt(0,.08*scale+verticalShift,0);
   camera.fov=360/Math.PI*Math.atan(.5/lens);
+  camera.zoom=zoom;
   const offset=terrace?-.012:.011;
-  camera.setViewOffset(width,height,0,-(frameDrop+offset)*baselineHeight+(height-baselineHeight)/2,width,height);
+  camera.setViewOffset(width,height,0,-(frameDrop+offset)*baselineHeight+(height-baselineHeight)/2+height*.68*(zoom-1),width,height);
   camera.updateMatrixWorld();
 }
 
 export default function BoardCamera({angle,scale=1,terrace=false,showTableRim=false,frameDrop=0,orbitClearance=0,verticalShift=0}:BoardCameraOptions&{angle:number}){
   const {camera,size,invalidate}=useThree();
+  const zoom=useContext(BoardZoomContext);
   useLayoutEffect(()=>{
     if(!(camera instanceof PerspectiveCamera))return;
-    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift});
+    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom});
     invalidate();
-  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,camera,size,invalidate]);
+  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom,camera,size,invalidate]);
   return null;
 }
