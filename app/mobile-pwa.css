@@ -48,7 +48,6 @@
   }
   .arena-menu-slot nav > div button { min-height: 44px; }
   .arena-scene { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
-  .arena-rotate button { min-height: 44px; font-size: 13px; padding: 8px 10px; }
   .arena-settings summary { min-height: 44px; display: flex; align-items: center; }
   .arena-settings button, .arena-perspective button { min-height: 44px; }
   .arena-main input, .arena-main select { font-size: 16px; max-width: 100%; }
@@ -63,7 +62,7 @@
 .arena-menu {position:relative;margin:0;}
 .arena-menu > button {padding:7px 10px !important;}
 .arena-nav-panel {position:absolute;top:100%;left:0;min-width:180px;width:100%;z-index:20;}
-.arena-rotate-icon,.arena-details-link,.arena-return {display:none;}
+.arena-details-link,.arena-return {display:none;}
 .arena-clocks {position:absolute;inset:auto 10px 10px;display:flex;justify-content:center;gap:8px;z-index:4;pointer-events:none;}
 .arena-clock {display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:6px;background:#100e11d9;color:#ecd9b1;border:1px solid #6c604f;font-size:12px;}
 .arena-clock[data-active="true"] {border-color:#e4b85d;color:#ffe1a0;box-shadow:0 0 8px #caa25155;}
@@ -89,10 +88,7 @@
   .arena-menu-slot nav > div {width:min(230px,44vw);top:45px;max-height:calc(100dvh - 60px) !important;}
   .arena-style-slot {max-width:168px;}
   #chess-board-style {min-height:44px;font-size:12px !important;max-width:168px;background:#17121ee8 !important;}
-  .arena-rotate {position:absolute;right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 52px);z-index:9;display:flex !important;flex-direction:column;align-items:flex-end;gap:4px !important;margin:0 !important;}
-  .arena-rotate button,.arena-details-link {width:44px;min-width:44px;height:44px;min-height:44px;padding:0 !important;font-size:12px;border:1px solid #9a8055;border-radius:8px;background:#1a1620d9;color:#f5ddb0;}
-  .arena-rotate-icon {display:inline;font-size:24px;line-height:1;}
-  .arena-control-label {display:none;}
+  .arena-details-link {width:44px;min-width:44px;height:44px;min-height:44px;padding:0 !important;font-size:12px;border:1px solid #9a8055;border-radius:8px;background:#1a1620d9;color:#f5ddb0;}
   .arena-details-link {display:block;position:absolute;left:max(5px,env(safe-area-inset-left));top:calc(max(5px,env(safe-area-inset-top)) + 52px);z-index:9;font-size:24px;}
   .arena-clocks {inset:auto max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));justify-content:space-between;gap:5px;}
   .arena-clock {font-size:11px;padding:5px 8px;}
@@ -126,4 +122,26 @@
 @media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
   main:has(.arena-nav-panel) .arena-details-link {visibility:hidden;}
   .arena-overhead {white-space:nowrap;padding:0;min-width:44px;}
+}
+
+/* Temporary test-only camera disclosure immediately below Royal board style.
+   A closed menu takes one short row and leaves the existing board projection and zoom untouched. */
+.arena-style-slot {flex-direction:column;align-items:stretch !important;gap:4px !important;}
+.arena-camera-test {width:100%;max-width:180px;position:relative;color:#f5ddb0;z-index:6;}
+.arena-camera-test summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:36px;padding:6px 9px;border:1px solid #9872bd;border-radius:8px;background:#1a1620e8;font-size:12px;box-sizing:border-box;list-style:none;}
+.arena-camera-test summary::-webkit-details-marker {display:none;}
+.arena-camera-test summary::after {content:"▾";margin-left:6px;}
+.arena-camera-test[open] summary::after {content:"▴";}
+.arena-camera-test .arena-rotate {display:flex;flex-wrap:wrap;gap:4px;box-sizing:border-box;position:absolute;top:calc(100% + 4px);right:0;width:100%;max-width:180px;padding:4px;border:1px solid #9872bd;border-radius:8px;background:#141019f5;box-shadow:0 6px 14px #0006;}
+.arena-camera-test:not([open]) .arena-rotate {display:none;}
+.arena-camera-test .arena-rotate button {flex:1 1 calc(50% - 4px);min-width:0;min-height:36px;padding:3px 4px;border:1px solid #9a8055;border-radius:6px;background:#1a1620;color:#f5ddb0;font-size:11px;white-space:nowrap;box-sizing:border-box;}
+.arena-camera-test .arena-rotate .arena-camera-wide{flex-basis:100%;}
+.arena-camera-test .arena-rotate button[aria-pressed=true]{border-color:#f5ddb0;background:#49321b;}
+.arena-account-settings{margin:0 0 10px;padding:4px 8px;border:1px solid #806440;border-radius:7px;background:#211a15;color:#f5d69c;}
+.arena-account-settings summary{cursor:pointer;min-height:36px;line-height:36px;font-size:13px;}
+.arena-account-settings p{font-size:12px;line-height:1.4;margin:0 0 8px;}
+@media (max-width:760px), (pointer:coarse) and (max-width:1100px){
+  .arena-camera-test {max-width:none;}
+  .arena-camera-test summary,.arena-camera-test .arena-rotate button{min-height:44px;}
+  .arena-account-settings summary{min-height:44px;line-height:44px;}
 }

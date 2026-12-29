@@ -336,6 +336,10 @@ export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode
   const buttonStyle=(active:boolean):React.CSSProperties=>({width:"100%",textAlign:"left",display:"block",padding:"9px 10px",margin:"5px 0",borderRadius:7,border:"1px solid "+(active?"#e8bc78":"#806440"),background:active?"#53391e":"#211a15",color:"#f5d69c",cursor:m.watch?"default":"pointer",font:"inherit"});
   return <section aria-label="Game mode settings" style={{padding:8,color:"#f3d9aa"}}>
     {!showModes&&m.mode==="local"&&<p>Both sides are playable. The first move starts the clock.</p>}
+    {showModes&&<details className="arena-account-settings">
+      <summary>♙ Player Accounts</summary>
+      <p>Registration and login — coming soon. Guest play remains available.</p>
+    </details>}
     {showModes&&<strong style={{display:"block",fontSize:13}}>Game mode</strong>}
     {showModes&&([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ 1 Human vs AI"},{id:"three",text:"♚ Three players · Local"},{id:"three-coop-ai",text:"♚ 2 Humans vs AI · Three players"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).map(o=>
       <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}

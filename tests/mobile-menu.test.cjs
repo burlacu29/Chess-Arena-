@@ -22,3 +22,21 @@ test("landscape layout fills viewport with no broad sidebar or title",()=>{
   assert.match(landscape,/\.arena-clocks \{inset:auto/);
   assert.doesNotMatch(landscape,/grid-template-columns/);
 });
+test("player accounts are only inside Settings, not the primary menu",()=>{
+  const text=fs.readFileSync(path.join(app,"ChessArenaMenu.tsx"),"utf8");
+  const primary=text.split("const entries = [")[1].split("];")[0];
+  const settings=fs.readFileSync(path.join(app,"MatchMenu.tsx"),"utf8");
+  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+  assert.doesNotMatch(primary,/Player Accounts/);
+  assert.match(settings,/<details className="arena-account-settings">\s*<summary>♙ Player Accounts<\/summary>/);
+  assert.doesNotMatch(page,/id="chess-accounts"/);
+});
+test("camera controls are collapsed under model selector and mobile zoom remains separate",()=>{
+  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+  const styleSlot=page.split('<div className="arena-style-slot"')[1].split('</details>')[0];
+  assert.match(styleSlot,/<select\s+id="chess-board-style"/);
+  assert.match(styleSlot,/<\/select>\s*<details className="arena-camera-test">/);
+  for(const name of ["Rotate left","Rotate right","Reset view","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
+  assert.equal((page.match(/aria-label="Reset view"/g)||[]).length,1);
+  assert.match(page,/aria-label="Zoom in on pieces"/);
+});

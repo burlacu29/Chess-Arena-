@@ -1294,6 +1294,16 @@ fontFamily: "Arial, sans-serif"
         <option value="yin">Royal Yin &amp; Yang</option>
         <option value="arabic">Royal Arabic</option>
       </select>
+      <details className="arena-camera-test">
+        <summary aria-label="Camera test controls"><span>Camera test</span></summary>
+        <div className="arena-rotate" role="group" aria-label="Rotate view">
+          <button type="button" aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
+          <button type="button" aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
+          <button type="button" aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setZoom(1);setTopView(false);}}>↺ Reset</button>
+          <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop":"⟳ Auto"}</button>
+          {style==="zen"&&<button type="button" className="arena-camera-wide" onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
+        </div>
+      </details>
   </div>
 </div>
 
@@ -1378,13 +1388,7 @@ fontFamily: "Arial, sans-serif"
       </div>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
   </section>
-  <div className="arena-rotate" role="group" aria-label="Rotate view" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:6,marginTop:10}}>
-    {style==="zen" && <button onClick={()=>setWideZen(v=>!v)}><span className="arena-rotate-icon" aria-hidden="true">◫</span><span className="arena-control-label">{wideZen?"Board view":"Full view"}</span></button>}
-    <button aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
-    <button aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setZoom(1);setTopView(false);}}><span className="arena-rotate-icon" aria-hidden="true">↺</span><span className="arena-control-label">Reset view</span></button>
-    <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}><span className="arena-rotate-icon" aria-hidden="true">{autoOrbit?"⏸":"⟳"}</span><span className="arena-control-label">{autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}</span></button>
-    <button aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
-  </div>
+
 
   <button type="button" className="arena-details-link" aria-label="Match controls and settings" onClick={()=>document.getElementById("arena-match-controls")?.scrollIntoView({block:"start"})}>☷</button>
   <div id="arena-match-controls" className="arena-return"><button type="button" onClick={()=>document.getElementById("arena-board")?.scrollIntoView({block:"start"})}>↑ Back to board</button></div>
@@ -1434,10 +1438,6 @@ fontFamily: "Arial, sans-serif"
     <p style={{ color: "#c1a9d7", fontSize: 13 }}>The fee is calculated separately for each player on their entered amount, not progressively by bracket. No funds are collected.</p>
   </section>
 
-  <section id="chess-accounts" style={panel}>  
-    <h2>♟ Player Accounts</h2>  
-    <p>Registration and login — coming soon</p>  
-  </section>  
 
   <section id="chess-tournaments" style={panel}>  
     <h2>🏆 Tournaments</h2>  

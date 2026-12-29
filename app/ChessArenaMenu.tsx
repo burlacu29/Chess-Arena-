@@ -7,7 +7,6 @@ type MenuProps = { onNewGame?: () => void; onPlayAI?:()=>void; onTwoPlayers?:()=
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
   { icon: "🏆", title: "Tournaments", action: "tournaments" },
-  { icon: "♙", title: "Player Accounts", action: "accounts" },
   { icon: "⚙", title: "Settings", action: "settings" },
 ];
 
@@ -41,7 +40,6 @@ export default function ChessArenaMenu({ onPlayAI,onTwoPlayers,onThreePlayers,on
     if(action==="money-human"||action==="money-ai"){onMoneyPreview?.(action==="money-ai"?"ai":"human");document.getElementById("play-for-money")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
     const ids: Record<string, string> = {
       tournaments: "chess-tournaments",
-      accounts: "chess-accounts",
     };
     if (ids[action]) {
       document.getElementById(ids[action])?.scrollIntoView({ behavior: "smooth", block: "start" });
