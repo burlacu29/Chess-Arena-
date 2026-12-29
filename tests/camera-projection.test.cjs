@@ -58,10 +58,10 @@ test("180% zoom retains lens, orbit and isotropic projection and pans without ch
  const center=new T.Vector3(0,.08,0),z=center.clone().project(zoomed),p=center.clone().project(panned);
  near((p.x-z.x)*w/2,-.08*w);near((p.y-z.y)*h/2,-.09*h);
 });
-test("normal zoom permits bounded vertical pan, and extended zoom permits both axes",()=>{
+test("normal and extended zoom permit bounded pan in both axes",()=>{
  const {MAX_BOARD_ZOOM,clampBoardPan}=require("../app/BoardCamera.tsx");
  assert.equal(MAX_BOARD_ZOOM,2.2);
- assert.deepEqual(clampBoardPan({x:1,y:-1},1.2),{x:0,y:-.15});
+ assert.deepEqual(clampBoardPan({x:1,y:-1},1.2),{x:.15,y:-.15});
  const p=clampBoardPan({x:1,y:-1},1.8);near(p.x,.44);near(p.y,-.44);
 });
 
@@ -112,5 +112,16 @@ test("vertical slide at 100% moves the entire view without rotating or enlarging
  const point=new T.Vector3(0,.08,0),b=point.clone().project(base),p=point.clone().project(panned);
  near((p.y-b.y)*h/2,-.1*h);
  near(p.x,b.x);near(base.position.distanceTo(panned.position),0);
+ near(projectedBoard(base,w,h)[0],projectedBoard(panned,w,h)[0]);
+});
+
+
+test("horizontal and diagonal slides at 100% move the view with no angle or zoom change",()=>{
+ const w=375,h=665,base=new T.PerspectiveCamera(),panned=new T.PerspectiveCamera();
+ positionBoardCamera(base,0,w,h,{...options,zoom:1});
+ positionBoardCamera(panned,0,w,h,{...options,zoom:1,pan:{x:-.1,y:.12}});
+ const point=new T.Vector3(0,.08,0),b=point.clone().project(base),p=point.clone().project(panned);
+ near((p.x-b.x)*w/2,.1*w);near((p.y-b.y)*h/2,.12*h);
+ near(base.position.distanceTo(panned.position),0);
  near(projectedBoard(base,w,h)[0],projectedBoard(panned,w,h)[0]);
 });

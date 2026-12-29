@@ -13,20 +13,28 @@ test("pinch expands and contracts smoothly and clamps at 100–220%",()=>{
  assert.equal(zoomForPinch(2,100,70,2.2),1.4);
  assert.equal(zoomForPinch(2,100,10,2.2),1);
 });
-test("parallel horizontal fingers rotate instead of zooming and mode remains locked",()=>{
+test("parallel horizontal fingers pan instead of zooming and mode remains locked",()=>{
  const start=g(100,200),moved=g(180,280);
- assert.equal(classifyBoardGesture(start,moved,"pending"),"orbit");
- assert.equal(classifyBoardGesture(start,g(0,400),"orbit"),"orbit");
+ assert.equal(classifyBoardGesture(start,moved,"pending"),"pan");
+ assert.equal(classifyBoardGesture(start,g(0,400),"pan"),"pan");
  assert.equal(classifyBoardGesture(start,moved,"pinch"),"pinch");
  assert.equal(classifyBoardGesture(start,g(102,202),"pending"),"pending");
 });
 
 
-test("parallel vertical fingers pan rather than pinching or orbiting",()=>{
+test("parallel vertical fingers pan rather than pinching",()=>{
  const start=fingerGeometry({x:70,y:120},{x:170,y:120});
  const down=fingerGeometry({x:72,y:170},{x:172,y:170});
  const up=fingerGeometry({x:68,y:50},{x:168,y:50});
- assert.equal(classifyBoardGesture(start,down,"pending"),"pan-y");
- assert.equal(classifyBoardGesture(start,up,"pending"),"pan-y");
- assert.equal(classifyBoardGesture(start,g(250,350),"pan-y"),"pan-y");
+ assert.equal(classifyBoardGesture(start,down,"pending"),"pan");
+ assert.equal(classifyBoardGesture(start,up,"pending"),"pan");
+ assert.equal(classifyBoardGesture(start,g(250,350),"pan"),"pan");
+});
+
+
+test("two fingers sliding diagonally pan rather than pinch",()=>{
+ const a=fingerGeometry({x:100,y:100},{x:200,y:100});
+ const b=fingerGeometry({x:60,y:160},{x:160,y:160});
+ assert.equal(classifyBoardGesture(a,b,"pending"),"pan");
+ assert.equal(b.midX-a.midX,-40);assert.equal(b.midY-a.midY,60);
 });
