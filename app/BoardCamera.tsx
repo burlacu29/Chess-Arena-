@@ -4,9 +4,11 @@ export type BoardPan={x:number;y:number};
 export const BoardZoomContext=createContext<{zoom:number;pan:BoardPan}>({zoom:1,pan:{x:0,y:0}});
 export const MAX_BOARD_ZOOM=2.2;
 export function clampBoardPan(value:BoardPan,zoom:number):BoardPan{
-  if(zoom<=1.2)return {x:0,y:0};
-  const limit=.55*(zoom-1);
-  return {x:Math.max(-limit,Math.min(limit,value.x)),y:Math.max(-limit,Math.min(limit,value.y))};
+  // Vertical two-finger panning is usable even at the normal zoom;
+  // the small limit keeps the board close to the approved framing.
+  const limit=zoom<=1.2?0:.55*(zoom-1);
+  const verticalLimit=Math.max(.15,limit);
+  return {x:limit===0?0:Math.max(-limit,Math.min(limit,value.x)),y:Math.max(-verticalLimit,Math.min(verticalLimit,value.y))};
 }
 import {useThree} from "@react-three/fiber";
 import {PerspectiveCamera} from "three";

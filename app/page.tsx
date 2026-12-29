@@ -1158,7 +1158,7 @@ export default function Home() {
 const [angle, setAngle] = useState(0);
 const chrome=useArenaChrome();
 const touches=React.useRef(new Map<number,{x:number;y:number}>());
-const twoFinger=React.useRef<{ids:[number,number];start:ReturnType<typeof fingerGeometry>;angle:number;zoom:number;mode:BoardGestureMode}|null>(null);
+const twoFinger=React.useRef<{ids:[number,number];start:ReturnType<typeof fingerGeometry>;angle:number;zoom:number;pan:BoardPan;mode:BoardGestureMode}|null>(null);
 const gestureFrame=React.useRef(0);
 const rotateAfterTap=React.useRef(false);
 function cancelGestureFrame(){if(gestureFrame.current){cancelAnimationFrame(gestureFrame.current);gestureFrame.current=0;}}
@@ -1167,7 +1167,7 @@ const blockSceneClick=React.useRef(false);
 const [zoom, setZoom] = useState(1);
 const [pan,setPan]=useState<BoardPan>({x:0,y:0});
 function changeZoom(next:number){setZoom(next);setPan(p=>clampBoardPan(p,next));rotateAfterTap.current=false;}
-function applyFingerGesture(width:number){
+function applyFingerGesture(width:number,height:number){
   const gesture=twoFinger.current;
   if(!gesture||width<=0)return;
   const a=touches.current.get(gesture.ids[0]),b=touches.current.get(gesture.ids[1]);
@@ -1176,6 +1176,7 @@ function applyFingerGesture(width:number){
   gesture.mode=classifyBoardGesture(gesture.start,now,gesture.mode);
   if(gesture.mode==="pinch")changeZoom(zoomForPinch(gesture.zoom,gesture.start.distance,now.distance,MAX_BOARD_ZOOM));
   else if(gesture.mode==="orbit")setAngle(gesture.angle-(now.midX-gesture.start.midX)*Math.PI*2/width);
+  else if(gesture.mode==="pan-y"&&height>0)setPan(clampBoardPan({x:gesture.pan.x,y:gesture.pan.y-(now.midY-gesture.start.midY)/height},gesture.zoom));
 }
 const viewZoom=React.useMemo(()=>({zoom,pan}),[zoom,pan]);
 const [topView,setTopView]=useState(false);
@@ -1346,7 +1347,7 @@ fontFamily: "Arial, sans-serif"
 
 </div>
       <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y}
-        tabIndex={0} aria-label={topView?"Chess board. Tap to show or hide menus; press M to toggle controls.":"Chess arena. Pinch to zoom. Two fingers swipe together to rotate. After zooming, one finger pans; tap the scene to restore 360-degree drag rotation and toggle menus. Press M to toggle controls, arrow keys to rotate."}
+        tabIndex={0} aria-label={topView?"Chess board. Tap to show or hide menus; press M to toggle controls.":"Chess arena. Pinch to zoom. Swipe two fingers vertically to pan, horizontally to rotate. After zooming, one finger pans; tap the scene to restore 360-degree drag rotation and toggle menus. Press M to toggle controls, arrow keys to rotate."}
         style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onKeyDown={e=>{
           if(e.key==="m"||e.key==="M"||e.key==="Enter"){if(e.target===e.currentTarget){e.preventDefault();chrome.toggle();}return;}
@@ -1369,7 +1370,7 @@ fontFamily: "Arial, sans-serif"
               if(!twoFinger.current){
                 const ids=[...touches.current.keys()].slice(0,2) as [number,number];
                 const a=touches.current.get(ids[0])!,b=touches.current.get(ids[1])!;
-                twoFinger.current={ids,start:fingerGeometry(a,b),angle,zoom,mode:"pending"};setAutoOrbit(false);setOrbitMenu(null);
+                twoFinger.current={ids,start:fingerGeometry(a,b),angle,zoom,pan,mode:"pending"};setAutoOrbit(false);setOrbitMenu(null);
               }
               for(const id of twoFinger.current.ids){try{e.currentTarget.setPointerCapture(id);}catch{ /* Pointer may have ended */ }}
               return;
@@ -1386,10 +1387,10 @@ fontFamily: "Arial, sans-serif"
             if(gesture){
               // Combine both pointer updates in a frame, so a parallel two-finger
               // swipe is not mistaken for a pinch when the events arrive separately.
-              const width=e.currentTarget.clientWidth;
+              const width=e.currentTarget.clientWidth,height=e.currentTarget.clientHeight;
               if(!gestureFrame.current)gestureFrame.current=requestAnimationFrame(()=>{
                 gestureFrame.current=0;
-                if(twoFinger.current===gesture)applyFingerGesture(width);
+                if(twoFinger.current===gesture)applyFingerGesture(width,height);
               });
               return;
             }
@@ -1415,7 +1416,7 @@ fontFamily: "Arial, sans-serif"
         }}
         onPointerUp={e=>{
           if(twoFinger.current){
-            cancelGestureFrame();applyFingerGesture(e.currentTarget.clientWidth);
+            cancelGestureFrame();applyFingerGesture(e.currentTarget.clientWidth,e.currentTarget.clientHeight);
             twoFinger.current=null;blockSceneClick.current=true;
           }
           touches.current.delete(e.pointerId);
