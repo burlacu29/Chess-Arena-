@@ -818,7 +818,7 @@ export default function Terrace({angle,wide,three=false}:{angle:number;wide:bool
        difference in the grid plane height. Leave the full terrace view intact. */}
    <BoardCamera terrace={wide} angle={angle} scale={wide?zenCameraScale:three?THREE_CAMERA_SCALE:.95}
      showTableRim={!wide} frameDrop={wide?0:three?THREE_FRAME_DROP:roundTableFrameDrop}
-     verticalShift={wide?0:.08*(zenCameraScale-1)}/>
+     verticalShift={wide?0:.08*(zenCameraScale-1)} lockZoomFraming/>
   {/* The distant garden is a fixed world-space cylinder. We trace camera
       rays to its far boundary, so no panorama UV is animated by the orbit.
       The terrace, grass, hedge, foliage and path remain stationary. */}

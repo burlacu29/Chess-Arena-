@@ -125,3 +125,47 @@ test("horizontal and diagonal slides at 100% move the view with no angle or zoom
  near(base.position.distanceTo(panned.position),0);
  near(projectedBoard(base,w,h)[0],projectedBoard(panned,w,h)[0]);
 });
+
+// The Zen garden traces a world-space camera ray with the very same inverse
+// projection used here. If its screen ray matches at corresponding zoomed
+// pixels, the garden cannot move or scale independently of the 3D chessboard.
+test("Zen zoom is one registered optical transform of the board and garden on desktop and phones",()=>{
+ const {zenCameraScale}=require("../app/RoundTable.ts");
+ const {THREE_CAMERA_SCALE,THREE_FRAME_DROP}=require("../app/ThreeBoardLayout.ts");
+ for(const [w,h] of [[1440,810],[873,393],[393,873],[375,665]]) {
+  for(const angle of [0,45,90,180,270]) for(const mode of ["board","wide","three"]) {
+   const wide=mode==="wide",three=mode==="three";
+   const cfg={scale:wide?zenCameraScale:three?THREE_CAMERA_SCALE:.95,terrace:wide,
+    showTableRim:!wide,frameDrop:wide?0:three?THREE_FRAME_DROP:roundTableFrameDrop,
+    verticalShift:wide?0:.08*(zenCameraScale-1),lockZoomFraming:true};
+   const at=(zoom,pan={x:0,y:0})=>{
+    const c=new T.PerspectiveCamera();
+    positionBoardCamera(c,angle*Math.PI/180,w,h,{...cfg,zoom,pan});return c;
+   };
+   const base=at(1), old=new T.PerspectiveCamera();
+   positionBoardCamera(old,angle*Math.PI/180,w,h,{...cfg,lockZoomFraming:false});
+   // The approved unzoomed image/scene stays identical.
+   old.projectionMatrix.elements.forEach((v,i)=>near(v,base.projectionMatrix.elements[i]));
+   const target=new T.Vector3(0,.08*cfg.scale+cfg.verticalShift,0).project(base);
+   for(const zoom of [1,1.1,1.2,1.5,1.8,2.2]){
+    const c=at(zoom);
+    near(c.position.distanceTo(base.position),0);
+    for(const worldPoint of [new T.Vector3(0,.08,0),new T.Vector3(-4,.08,4),new T.Vector3(4,1,-4),new T.Vector3(8,-3.2,-12),new T.Vector3(15,1,-22),new T.Vector3(-11,6,-24)]){
+     const a=worldPoint.clone().project(base),b=worldPoint.clone().project(c);
+     near(b.x-target.x,(a.x-target.x)*zoom);
+     near(b.y-target.y,(a.y-target.y)*zoom);
+    }
+    // Same physical garden ray for a scene point at all zoom levels.
+    for(const [x,y] of [[-.8,.67],[0,.8],[.8,-.4],[.2,.3]]){
+     const q=new T.Vector3(x,y,-1).unproject(base).sub(base.position).normalize();
+     const mapped=new T.Vector3(target.x+zoom*(x-target.x),target.y+zoom*(y-target.y),-1);
+     const z=mapped.unproject(c).sub(c.position).normalize();
+     near(q.distanceTo(z),0);
+    }
+    const p=at(zoom,{x:.1,y:-.09});
+    const v=new T.Vector3(0,.08,0),a=v.clone().project(c),b=v.clone().project(p);
+    near((b.x-a.x)*w/2,-.1*w);near((b.y-a.y)*h/2,-.09*h);
+   }
+  }
+ }
+});

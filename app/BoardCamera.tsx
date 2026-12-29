@@ -25,10 +25,10 @@ const radius=depth/(unit*.87*Math.cos(tilt));
 const distance=radius*Math.cos(elevation);
 const focal=.90*1.0323*distance*unit/(2*Math.tan(27.1*Math.PI/360)*depth);
 
-type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number; verticalShift?:number;zoom?:number;pan?:BoardPan};
+type BoardCameraOptions = {scale?:number; terrace?:boolean; showTableRim?:boolean; frameDrop?:number; orbitClearance?:number; verticalShift?:number;zoom?:number;pan?:BoardPan;lockZoomFraming?:boolean};
 
 export function positionBoardCamera(camera:PerspectiveCamera, angle:number, width:number, height:number, {
-  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0, verticalShift=0, zoom=1,pan={x:0,y:0},
+  scale=1, terrace=false, showTableRim=false, frameDrop=0, orbitClearance=0, verticalShift=0, zoom=1,pan={x:0,y:0},lockZoomFraming=false,
 }:BoardCameraOptions={}) {
   if(width<1||height<1)return;
   const r=(terrace?78:distance)*scale;
@@ -52,19 +52,23 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
   // moving the playing surface off-screen. Pan shifts only the view window.
   const blend=Math.max(0,Math.min(1,(zoom-1.2)/.6));
   const framed=baseOffset+framingHeight*.68*(Math.min(zoom,1.2)-1);
-  const recentered=framed*(1-blend)+framingHeight*.035*blend;
+  // Zen has a world-registered garden rendered from the same camera rays.
+  // Keep the 100% projected look-at point fixed, so magnifying or shrinking
+  // is a single optical transform of the table, terrace and distant garden.
+  // The other rooms retain their approved recentering behavior.
+  const recentered=lockZoomFraming?baseOffset:framed*(1-blend)+framingHeight*.035*blend;
   const clamped=clampBoardPan(pan,zoom);
   camera.setViewOffset(width,height,clamped.x*width,recentered+clamped.y*height,width,height);
   camera.updateMatrixWorld();
 }
 
-export default function BoardCamera({angle,scale=1,terrace=false,showTableRim=false,frameDrop=0,orbitClearance=0,verticalShift=0}:BoardCameraOptions&{angle:number}){
+export default function BoardCamera({angle,scale=1,terrace=false,showTableRim=false,frameDrop=0,orbitClearance=0,verticalShift=0,lockZoomFraming=false}:BoardCameraOptions&{angle:number}){
   const {camera,size,invalidate}=useThree();
   const {zoom,pan}=useContext(BoardZoomContext);
   useLayoutEffect(()=>{
     if(!(camera instanceof PerspectiveCamera))return;
-    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom,pan});
+    positionBoardCamera(camera,angle,size.width,size.height,{scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom,pan,lockZoomFraming});
     invalidate();
-  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom,pan,camera,size,invalidate]);
+  },[angle,scale,terrace,showTableRim,frameDrop,orbitClearance,verticalShift,zoom,pan,lockZoomFraming,camera,size,invalidate]);
   return null;
 }
