@@ -40,3 +40,11 @@ test("camera controls are collapsed under model selector and mobile zoom remains
   assert.equal((page.match(/aria-label="Reset view"/g)||[]).length,1);
   assert.match(page,/aria-label="Zoom in on pieces"/);
 });
+
+test("guest menu hides zoom overlay without clearing zoom state",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ assert.match(css,/\.classic-stage:has\(\.arena-nav-panel\) \.arena-zoom\{display:none!important;\}/);
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/disabled=\{zoom>=MAX_BOARD_ZOOM\}/);
+ assert.match(page,/panning:zoom>1\.2/);
+});

@@ -145,3 +145,7 @@
   .arena-camera-test summary,.arena-camera-test .arena-rotate button{min-height:44px;}
   .arena-account-settings summary{min-height:44px;line-height:44px;}
 }
+
+/* Hide only the overlay while the Guest menu or its nested panels are open.
+   The zoom/pan state remains intact and reappears when the menu closes. */
+.classic-stage:has(.arena-nav-panel) .arena-zoom{display:none!important;}

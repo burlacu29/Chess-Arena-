@@ -46,3 +46,21 @@ test("mobile zoom enlarges the board lens and shifts it up, preserving default o
  const point=new T.Vector3(0,.08,4*classicBoardScale);
  assert.ok(point.clone().project(zoomed).y>point.clone().project(base).y,"front rank shifts upward instead of being clipped");
 });
+
+test("180% zoom retains lens, orbit and isotropic projection and pans without changing extent",()=>{
+ const w=873,h=393,base=cameraAt(0,w,h),zoomed=new T.PerspectiveCamera(),panned=new T.PerspectiveCamera();
+ positionBoardCamera(zoomed,0,w,h,{...options,zoom:1.8});
+ positionBoardCamera(panned,0,w,h,{...options,zoom:1.8,pan:{x:.08,y:-.09}});
+ near(zoomed.position.distanceTo(base.position),0);near(zoomed.fov,base.fov);
+ near(projectedBoard(zoomed,w,h)[0]/projectedBoard(base,w,h)[0],1.8);
+ near(projectedBoard(panned,w,h)[0],projectedBoard(zoomed,w,h)[0]);
+ near(projectedBoard(panned,w,h)[1],projectedBoard(zoomed,w,h)[1]);
+ const center=new T.Vector3(0,.08,0),z=center.clone().project(zoomed),p=center.clone().project(panned);
+ near((p.x-z.x)*w/2,-.08*w);near((p.y-z.y)*h/2,-.09*h);
+});
+test("pan is zero at normal zoom and bounded at extended zoom",()=>{
+ const {MAX_BOARD_ZOOM,clampBoardPan}=require("../app/BoardCamera.tsx");
+ assert.equal(MAX_BOARD_ZOOM,1.8);
+ assert.deepEqual(clampBoardPan({x:1,y:-1},1.2),{x:0,y:0});
+ const p=clampBoardPan({x:1,y:-1},1.8);near(p.x,.44);near(p.y,-.44);
+});

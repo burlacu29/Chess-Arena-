@@ -37,7 +37,7 @@ import { royalZen } from "./styles/royalZen";
 import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
-import BoardCamera,{BoardZoomContext} from "./BoardCamera";
+import BoardCamera,{BoardZoomContext,clampBoardPan,MAX_BOARD_ZOOM,type BoardPan} from "./BoardCamera";
 import {pickBoardSquare} from "./BoardPicking";
 import {standardBoardScale,zenCameraScale,classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
@@ -1154,6 +1154,10 @@ function TacticalBoard({game,selected,play}:{game:ThreeChess;selected:ThreeCell|
 export default function Home() {
 const [angle, setAngle] = useState(0);
 const [zoom, setZoom] = useState(1);
+const [pan,setPan]=useState<BoardPan>({x:0,y:0});
+function resetZoom(){setZoom(1);setPan({x:0,y:0});}
+function changeZoom(next:number){setZoom(next);setPan(p=>clampBoardPan(p,next));}
+const viewZoom=React.useMemo(()=>({zoom,pan}),[zoom,pan]);
 const [topView,setTopView]=useState(false);
 const [autoOrbit,setAutoOrbit]=useState(false);
 const [orbitMenu,setOrbitMenu]=useState<{x:number;y:number}|null>(null);
@@ -1179,7 +1183,7 @@ React.useEffect(()=>{
   window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);
 },[orbitMenu]);
 const [wideZen,setWideZen]=useState(false);
-const drag = React.useRef<{id:number;x:number;angle:number;moved:boolean}|null>(null);
+const drag = React.useRef<{id:number;x:number;y:number;angle:number;pan:BoardPan;panning:boolean;moved:boolean}|null>(null);
 const match = useMatch();
 const {game, selected, play, reset} = match;
  type ColorChoice = "w" | "b" | "random";
@@ -1299,7 +1303,7 @@ fontFamily: "Arial, sans-serif"
         <div className="arena-rotate" role="group" aria-label="Rotate view">
           <button type="button" aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
           <button type="button" aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
-          <button type="button" aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setZoom(1);setTopView(false);}}>↺ Reset</button>
+          <button type="button" aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);resetZoom();setTopView(false);}}>↺ Reset</button>
           <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop":"⟳ Auto"}</button>
           {style==="zen"&&<button type="button" className="arena-camera-wide" onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
         </div>
@@ -1309,7 +1313,7 @@ fontFamily: "Arial, sans-serif"
 
 
 </div>
-      <div className="arena-scene" data-orbit-angle={angle} aria-label={style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
+      <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y} aria-label={zoom>1.2?"Drag to pan zoomed board; tap to move a piece":style==="zen"?"Drag horizontally to orbit the table":"Drag horizontally to rotate the room"} style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onContextMenu={e=>{
           e.preventDefault();e.stopPropagation();drag.current=null;
           const rect=e.currentTarget.getBoundingClientRect();
@@ -1318,16 +1322,20 @@ fontFamily: "Arial, sans-serif"
         onPointerDown={e=>{
           if (topView||!e.isPrimary || e.button!==0) return;
           setOrbitMenu(null);
-          drag.current={id:e.pointerId,x:e.clientX,angle,moved:false};
+          drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pan,panning:zoom>1.2,moved:false};
         }}
         onPointerMove={e=>{
           const d=drag.current;
           if (!d || d.id!==e.pointerId || (e.pointerType!=="touch" && !(e.buttons&1))) return;
-          const dx=e.clientX-d.x;
-          if (!d.moved && Math.abs(dx)<(e.pointerType==="touch"?9:5)) return;
+          const dx=e.clientX-d.x,dy=e.clientY-d.y;
+          const movement=d.panning?Math.hypot(dx,dy):Math.abs(dx);
+          if (!d.moved && movement<(e.pointerType==="touch"?9:5)) return;
           d.moved=true;setAutoOrbit(false);
           e.currentTarget.setPointerCapture(e.pointerId);
-          setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
+          if(d.panning){
+            const width=e.currentTarget.clientWidth,height=e.currentTarget.clientHeight;
+            if(width&&height)setPan(clampBoardPan({x:d.pan.x-dx/width,y:d.pan.y-dy/height},zoom));
+          }else setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
         }}
         onPointerCancel={()=>{drag.current=null;}}
         onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.moved) drag.current.id=-1;}}
@@ -1341,7 +1349,7 @@ fontFamily: "Arial, sans-serif"
           {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
         </button>
       </div>}
-      <BoardZoomContext.Provider value={zoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} play={match.playThree}/>:style === "arabic" ? (
+      <BoardZoomContext.Provider value={viewZoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} play={match.playThree}/>:style === "arabic" ? (
         <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} {...threeProps}/></ArabicRoom></Suspense>
         </Canvas>
@@ -1382,9 +1390,9 @@ fontFamily: "Arial, sans-serif"
       </div>
       {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
       {!topView&&<div className="arena-zoom" role="group" aria-label="Board zoom">
-        <button type="button" aria-label="Zoom in on pieces" disabled={zoom>=1.2} onClick={()=>setZoom(z=>Math.min(1.2,Math.round((z+.1)*10)/10))}>+</button>
-        <button type="button" aria-label="Reset board zoom" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
-        <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,Math.round((z-.1)*10)/10))}>−</button>
+        <button type="button" aria-label="Zoom in on pieces" disabled={zoom>=MAX_BOARD_ZOOM} onClick={()=>changeZoom(Math.min(MAX_BOARD_ZOOM,Math.round((zoom+.1)*10)/10))}>+</button>
+        <button type="button" aria-label="Reset board zoom" title={zoom>1.2?"Drag to pan · tap to restore 100%":"Restore 100%"} onClick={resetZoom}>{Math.round(zoom*100)}%</button>
+        <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>changeZoom(Math.max(1,Math.round((zoom-.1)*10)/10))}>−</button>
       </div>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
   </section>
