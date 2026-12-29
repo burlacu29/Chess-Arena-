@@ -74,11 +74,16 @@ test("two-player New Game opens the color picker before starting the match",()=>
  assert.match(page,/!three&&match.watch\?<section className="arena-perspective"/);
  assert.match(page,/onNewGame=\{openNewGame\}/);
 });
-test("portrait canvas occupies vertical screen space without changing landscape",()=>{
+test("portrait uses the original theme aspect ratio and no duplicate background",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  const portrait=css.split("@media (orientation:portrait) and (max-width:760px)")[1];
- assert.match(portrait,/height:clamp\(360px,78dvh,760px\)/);
- assert.match(portrait,/aspect-ratio:auto!important/);
- assert.match(portrait,/background-size:100% calc/);
- assert.match(portrait,/background-position:center!important/);
+ const block=portrait.split(".arena-color-picker")[0];
+ assert.match(block,/height:auto!important/);
+ assert.match(block,/padding:0!important/);
+ assert.doesNotMatch(block,/aspect-ratio:auto|78dvh|background-size:cover/);
+ assert.match(block,/main\.arena-main\{background:#18121a!important/);
+ assert.match(block,/background-size:100% 100%!important/);
+ assert.match(block,/background-position:center!important/);
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });

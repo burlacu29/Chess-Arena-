@@ -164,9 +164,12 @@
 .arena-scene:focus-visible {outline:2px solid #e8bb67;outline-offset:-2px;}
 
 
-/* Portrait uses the vertical space for the scene, without stretching 3D geometry. */
+/* Portrait: show only the original 3D scene, at the same aspect ratio
+   and camera framing as the desktop theme. No enlarged/duplicated
+   background in the screen outside the scene. The toolbar overlays it. */
 @media (orientation:portrait) and (max-width:760px){
-  .classic-stage{height:clamp(360px,78dvh,760px)!important;aspect-ratio:auto!important;padding:0!important;box-sizing:border-box;overflow:hidden!important;background-size:100% calc((100vw - 18px) / 1.26)!important;background-position:center!important;background-repeat:no-repeat!important;}
+  main.arena-main{background:#18121a!important;}
+  .classic-stage{height:auto!important;padding:0!important;box-sizing:border-box;overflow:visible!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;}
   .arena-scene{height:100%!important;}
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
