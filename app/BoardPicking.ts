@@ -12,26 +12,38 @@ export function squareFromObject(obj:T.Object3D|null):Square|null{
   for(let o=obj;o;o=o.parent)if(o.userData.chessSquare)return o.userData.chessSquare as Square;
   return null;
 }
+/** Distinguish an actual piece mesh hit from its square's board tile. */
+export function isPieceObject(obj:T.Object3D|null):boolean{
+  for(let o=obj;o;o=o.parent){
+    if(o.userData.chessPiece)return true;
+    if(o.userData.chessSquare)return false;
+  }
+  return false;
+}
 export function capsuleDistance(p:T.Vector2,a:T.Vector2,b:T.Vector2){
   const axis=b.clone().sub(a);
   const t=T.MathUtils.clamp(p.clone().sub(a).dot(axis)/Math.max(1e-6,axis.lengthSq()),0,1);
   return p.distanceTo(a.clone().addScaledVector(axis,t));
 }
-/** Select actual legal destinations first, then the intended pawn. A small
- * screen-space capsule makes the pawn selectable even when a taller model
- * overlaps its own square or partly hides it from the view. */
-export function chooseBoardSquare(game:Chess,selected:Square|null,direct:Square|null,plane:Square|null,pawns:PawnHit[]){
+/** Legal exact targets and visible piece meshes always win. Pawn touch
+ * assistance is a fallback for an otherwise empty/missed tile only. It must
+ * never steal a deliberate touch of a knight, bishop, queen, king or rook. */
+export function chooseBoardSquare(game:Chess,selected:Square|null,direct:Square|null,plane:Square|null,pawns:PawnHit[],directPiece=false){
   const active=game.turn();
   const isOwn=(s:Square|null)=>!!s&&game.get(s)?.color===active;
-  if(selected){
-    const legal=new Set(game.moves({square:selected,verbose:true}).map(m=>m.to));
-    if(direct&&legal.has(direct))return direct;
-    if(plane&&legal.has(plane)&&!isOwn(direct))return plane;
-  }
-  if(direct&&game.get(direct)?.type==="p"&&isOwn(direct))return direct;
+  const legal=new Set(selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]);
+  if(direct&&legal.has(direct))return direct;
+  // A physically intersected piece is the primary target regardless of
+  // nearby pawn capsules, rear-rank overlap, camera angle or orientation.
+  if(direct&&directPiece&&game.get(direct))return direct;
+  if(selected&&plane&&legal.has(plane)&&!isOwn(direct))return plane;
+  if(direct&&game.get(direct))return direct;
+  // Tapping an exposed occupied board tile is also more specific than the
+  // forgiving halo around a neighboring pawn.
+  if(plane&&isOwn(plane))return plane;
   const best=pawns.filter(p=>p.score<=1&&game.get(p.square)?.type==="p"&&isOwn(p.square)).sort((a,b)=>a.score-b.score)[0];
   if(best)return best.square;
-  if(selected&&plane&&game.moves({square:selected,verbose:true}).some(m=>m.to===plane))return plane;
+  if(selected&&plane&&legal.has(plane))return plane;
   return direct??plane;
 }
 
@@ -66,5 +78,5 @@ export function pickBoardSquare(args:{grid:T.Group;camera:T.Camera;pointer:T.Vec
     const radius=Math.min(.46*spacing,Math.max(touch?12:8,.33*spacing));
     pawns.push({square,score:capsuleDistance(pos,a,b)/Math.max(radius,1)});
   }
-  return chooseBoardSquare(game,selected,hit,plane,pawns);
+  return chooseBoardSquare(game,selected,hit,plane,pawns,isPieceObject(direct));
 }
