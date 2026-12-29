@@ -36,7 +36,7 @@ test("camera controls are collapsed under model selector and mobile zoom remains
   const styleSlot=page.split('<div className="arena-style-slot"')[1].split('</details>')[0];
   assert.match(styleSlot,/<select\s+id="chess-board-style"/);
   assert.match(styleSlot,/<\/select>\s*<details className="arena-camera-test">/);
-  for(const name of ["Rotate left","Rotate right","Reset view","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
+  for(const name of ["360 degree rotation","Reset view","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
   assert.equal((page.match(/aria-label="Reset view"/g)||[]).length,1);
   assert.match(page,/aria-label="Zoom in on pieces"/);
 });
@@ -46,7 +46,7 @@ test("guest menu hides zoom overlay without clearing zoom state",()=>{
  assert.match(css,/\.classic-stage:has\(\.arena-nav-panel\) \.arena-zoom\{display:none!important;\}/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/disabled=\{zoom>=MAX_BOARD_ZOOM\}/);
- assert.match(page,/panning:zoom>1\.2/);
+ assert.match(page,/panning:zoom>1\.2&&!rotateAfterTap\.current/);
 });
 test("idle chrome hides every overlay and lower match chrome without removing the stage or clocks",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
@@ -57,5 +57,7 @@ test("idle chrome hides every overlay and lower match chrome without removing th
  assert.match(hook,/CHROME_IDLE_MS=4000/);assert.match(hook,/setVisible\(false\)/);assert.doesNotMatch(hook,/arena-nav-panel/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/onClickCapture=\{e=>\{\s*if\(drag\.current\?\.moved\|\|blockSceneClick\.current\)/);
- assert.match(page,/twoFinger\.current=\{ids,midX/);
+ assert.match(page,/twoFinger\.current=\{ids,start:fingerGeometry/);
+ assert.doesNotMatch(page,/aria-label="Rotate (left|right)"|45°/);
+ assert.match(page,/rotateAfterTap\.current=true;\s*chrome\.reveal/);
 });

@@ -39,6 +39,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
 import BoardCamera,{BoardZoomContext,clampBoardPan,MAX_BOARD_ZOOM,type BoardPan} from "./BoardCamera";
+import {fingerGeometry,classifyBoardGesture,zoomForPinch,type BoardGestureMode} from "./BoardGesture";
 import {pickBoardSquare} from "./BoardPicking";
 import {standardBoardScale,zenCameraScale,classicBoardScale,roundTableFrameDrop} from "./RoundTable";
 import { Text, RoundedBox } from "@react-three/drei";
@@ -1156,12 +1157,26 @@ export default function Home() {
 const [angle, setAngle] = useState(0);
 const chrome=useArenaChrome();
 const touches=React.useRef(new Map<number,{x:number;y:number}>());
-const twoFinger=React.useRef<{ids:[number,number];midX:number;angle:number}|null>(null);
+const twoFinger=React.useRef<{ids:[number,number];start:ReturnType<typeof fingerGeometry>;angle:number;zoom:number;mode:BoardGestureMode}|null>(null);
+const gestureFrame=React.useRef(0);
+const rotateAfterTap=React.useRef(false);
+function cancelGestureFrame(){if(gestureFrame.current){cancelAnimationFrame(gestureFrame.current);gestureFrame.current=0;}}
+React.useEffect(()=>()=>{if(gestureFrame.current)cancelAnimationFrame(gestureFrame.current);},[]);
 const blockSceneClick=React.useRef(false);
 const [zoom, setZoom] = useState(1);
 const [pan,setPan]=useState<BoardPan>({x:0,y:0});
-function resetZoom(){setZoom(1);setPan({x:0,y:0});}
-function changeZoom(next:number){setZoom(next);setPan(p=>clampBoardPan(p,next));}
+function resetZoom(){setZoom(1);setPan({x:0,y:0});rotateAfterTap.current=true;}
+function changeZoom(next:number){setZoom(next);setPan(p=>clampBoardPan(p,next));rotateAfterTap.current=false;}
+function applyFingerGesture(width:number){
+  const gesture=twoFinger.current;
+  if(!gesture||width<=0)return;
+  const a=touches.current.get(gesture.ids[0]),b=touches.current.get(gesture.ids[1]);
+  if(!a||!b)return;
+  const now=fingerGeometry(a,b);
+  gesture.mode=classifyBoardGesture(gesture.start,now,gesture.mode);
+  if(gesture.mode==="pinch")changeZoom(zoomForPinch(gesture.zoom,gesture.start.distance,now.distance,MAX_BOARD_ZOOM));
+  else if(gesture.mode==="orbit")setAngle(gesture.angle-(now.midX-gesture.start.midX)*Math.PI*2/width);
+}
 const viewZoom=React.useMemo(()=>({zoom,pan}),[zoom,pan]);
 const [topView,setTopView]=useState(false);
 const [autoOrbit,setAutoOrbit]=useState(false);
@@ -1312,8 +1327,7 @@ fontFamily: "Arial, sans-serif"
       <details className="arena-camera-test">
         <summary aria-label="Camera test controls"><span>Camera test</span></summary>
         <div className="arena-rotate" role="group" aria-label="Rotate view">
-          <button type="button" aria-label="Rotate left" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a-Math.PI/4);}}>↶ 45°</button>
-          <button type="button" aria-label="Rotate right" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(a=>a+Math.PI/4);}}>45° ↷</button>
+          <button type="button" aria-label="360 degree rotation" onClick={()=>{rotateAfterTap.current=true;setAutoOrbit(false);setOrbitMenu(null);setTopView(false);}}>⟳ 360°</button>
           <button type="button" aria-label="Reset view" onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(0);resetZoom();setTopView(false);}}>↺ Reset</button>
           <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop":"⟳ Auto"}</button>
           {style==="zen"&&<button type="button" className="arena-camera-wide" onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
@@ -1325,7 +1339,7 @@ fontFamily: "Arial, sans-serif"
 
 </div>
       <div className="arena-scene" data-orbit-angle={angle} data-zoom={zoom} data-pan-x={pan.x} data-pan-y={pan.y}
-        tabIndex={0} aria-label={topView?"Chess board. Tap to show menus; press M for controls.":zoom>1.2?"Chess arena. Tap to show menus or move pieces. One finger pans; two fingers rotate. Press M for controls, arrow keys to rotate.":"Chess arena. Tap to show menus or move pieces. Drag to rotate; press M for controls, arrow keys to rotate."}
+        tabIndex={0} aria-label={topView?"Chess board. Tap to show menus; press M for controls.":"Chess arena. Pinch to zoom. Two fingers swipe together to rotate. After zooming, one finger pans; tap the scene to restore 360-degree drag rotation and menus. Press M for controls, arrow keys to rotate."}
         style={{width:"100%",height:"100%",touchAction:"none",cursor:"grab",position:"relative",overflow:"hidden",borderRadius:17}}
         onKeyDown={e=>{
           if(e.key==="m"||e.key==="M"||e.key==="Escape"||e.key==="Enter"){if(e.target===e.currentTarget){e.preventDefault();chrome.reveal();}return;}
@@ -1347,7 +1361,7 @@ fontFamily: "Arial, sans-serif"
               if(!twoFinger.current){
                 const ids=[...touches.current.keys()].slice(0,2) as [number,number];
                 const a=touches.current.get(ids[0])!,b=touches.current.get(ids[1])!;
-                twoFinger.current={ids,midX:(a.x+b.x)/2,angle};setAutoOrbit(false);setOrbitMenu(null);
+                twoFinger.current={ids,start:fingerGeometry(a,b),angle,zoom,mode:"pending"};setAutoOrbit(false);setOrbitMenu(null);
               }
               for(const id of twoFinger.current.ids){try{e.currentTarget.setPointerCapture(id);}catch{ /* Pointer may have ended */ }}
               return;
@@ -1355,15 +1369,20 @@ fontFamily: "Arial, sans-serif"
           }else blockSceneClick.current=false;
           if (!e.isPrimary || e.button!==0) return;
           setOrbitMenu(null);
-          drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pan,panning:zoom>1.2,moved:false};
+          drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pan,panning:zoom>1.2&&!rotateAfterTap.current,moved:false};
         }}
         onPointerMove={e=>{
           if(e.pointerType==="touch"&&touches.current.has(e.pointerId)){
             touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
             const gesture=twoFinger.current;
             if(gesture){
-              const a=touches.current.get(gesture.ids[0]),b=touches.current.get(gesture.ids[1]);
-              if(a&&b&&e.currentTarget.clientWidth>0)setAngle(gesture.angle-((a.x+b.x)/2-gesture.midX)*Math.PI*2/e.currentTarget.clientWidth);
+              // Combine both pointer updates in a frame, so a parallel two-finger
+              // swipe is not mistaken for a pinch when the events arrive separately.
+              const width=e.currentTarget.clientWidth;
+              if(!gestureFrame.current)gestureFrame.current=requestAnimationFrame(()=>{
+                gestureFrame.current=0;
+                if(twoFinger.current===gesture)applyFingerGesture(width);
+              });
               return;
             }
             if(blockSceneClick.current)return;
@@ -1381,18 +1400,22 @@ fontFamily: "Arial, sans-serif"
           }else setAngle(d.angle-dx*Math.PI*2/e.currentTarget.clientWidth);
         }}
         onPointerCancel={e=>{
-          touches.current.delete(e.pointerId);twoFinger.current=null;drag.current=null;blockSceneClick.current=true;
+          touches.current.delete(e.pointerId);cancelGestureFrame();twoFinger.current=null;drag.current=null;blockSceneClick.current=true;
         }}
         onLostPointerCapture={e=>{
           if(e.target===e.currentTarget){if(drag.current?.moved)drag.current.id=-1;}
         }}
         onPointerUp={e=>{
+          if(twoFinger.current){
+            cancelGestureFrame();applyFingerGesture(e.currentTarget.clientWidth);
+            twoFinger.current=null;blockSceneClick.current=true;
+          }
           touches.current.delete(e.pointerId);
-          if(twoFinger.current){twoFinger.current=null;blockSceneClick.current=true;}
           if(!drag.current?.moved)drag.current=null;
         }}
         onClickCapture={e=>{
           if(drag.current?.moved||blockSceneClick.current){e.stopPropagation();drag.current=null;if(touches.current.size===0)blockSceneClick.current=false;return;}
+          rotateAfterTap.current=true;
           chrome.reveal();
         }}>
       {orbitMenu&&<div className="arena-orbit-popup" role="menu" aria-label="3D camera menu"
@@ -1445,7 +1468,7 @@ fontFamily: "Arial, sans-serif"
       {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
       {!topView&&<div className="arena-zoom" role="group" aria-label="Board zoom">
         <button type="button" aria-label="Zoom in on pieces" disabled={zoom>=MAX_BOARD_ZOOM} onClick={()=>changeZoom(Math.min(MAX_BOARD_ZOOM,Math.round((zoom+.1)*10)/10))}>+</button>
-        <button type="button" aria-label="Reset board zoom" title={zoom>1.2?"Drag to pan · tap to restore 100%":"Restore 100%"} onClick={resetZoom}>{Math.round(zoom*100)}%</button>
+        <button type="button" aria-label="Reset board zoom" title={zoom>1.2?"Pinch to resize · tap to restore 100%":"Restore 100%"} onClick={resetZoom}>{Math.round(zoom*100)}%</button>
         <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>changeZoom(Math.max(1,Math.round((zoom-.1)*10)/10))}>−</button>
       </div>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
