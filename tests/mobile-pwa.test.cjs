@@ -5,12 +5,12 @@ const path=require("node:path");
 const vm=require("node:vm");
 const ts=require("typescript");
 const root=path.resolve(__dirname,"..");
-test("manifest provides valid standalone landscape Android icons",()=>{
+test("manifest provides valid standalone Android icons and both orientations",()=>{
  const source=fs.readFileSync(path.join(root,"app/manifest.ts"),"utf8");
  const mod={exports:{}};
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:mod.exports,module:mod});
  const m=mod.exports.default();
- assert.equal(m.display,"standalone");assert.equal(m.orientation,"landscape");
+ assert.equal(m.display,"standalone");assert.equal(m.orientation,"any");
  assert.equal(m.start_url,"/");assert.equal(m.scope,"/");assert.equal(m.id,"/");
  for(const icon of m.icons){
    const b=fs.readFileSync(path.join(root,"public",icon.src));

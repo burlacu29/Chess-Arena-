@@ -149,13 +149,25 @@
 .arena-scene:focus-visible {outline:2px solid #e8bb67;outline-offset:-2px;}
 
 
-/* Portrait: show only the original 3D scene, at the same aspect ratio
-   and camera framing as the desktop theme. No enlarged/duplicated
-   background in the screen outside the scene. The toolbar overlays it. */
-@media (orientation:portrait) and (max-width:760px){
-  main.arena-main{background:#18121a!important;}
-  .classic-stage{height:auto!important;padding:0!important;box-sizing:border-box;overflow:visible!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;}
-  .arena-scene{height:100%!important;}
+/* Portrait and landscape use the same actual 3D viewport. The camera fits
+   a canonical perspective into the screen and extends its world-space
+   frustum; never stretch a picture or add a background to fill the screen. */
+@media (orientation:portrait) and (max-width:760px),
+       (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
+  main.arena-main{position:relative;display:block;padding:0!important;width:100%;max-width:none!important;min-height:100dvh!important;overflow-x:clip;background:#18121a!important;}
+  .arena-header{display:none!important;}
+  .classic-stage{width:100%;height:100dvh!important;min-height:100dvh!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;overflow:hidden!important;}
+  .arena-scene{border-radius:0!important;}
+  .arena-toolbar{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important;right:max(5px,env(safe-area-inset-right))!important;z-index:20!important;}
+  .arena-clocks{inset:auto max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));justify-content:space-between;}
+  .arena-zoom{bottom:56px;}
+  .arena-perspective,.arena-settings,.arena-main >.match,.arena-main >section:not(.classic-stage){margin:8px!important;}
+}
+@media (max-width:760px),(pointer:coarse) and (max-width:1100px){
+  /* The 3D model itself owns the scene. The old photograph below Classic
+     was stretched independently of the camera in portrait mode. */
+  .classic-stage{background-image:none!important;}
+  .arena-scene{position:absolute!important;inset:0;width:100%!important;height:100%!important;}
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
 .arena-color-picker p{font-size:12px;color:#dfc99c;margin:4px 0;}

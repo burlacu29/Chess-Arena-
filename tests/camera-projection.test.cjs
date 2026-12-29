@@ -169,3 +169,55 @@ test("Zen zoom is one registered optical transform of the board and garden on de
   }
  }
 });
+
+test("every royal 3D room and three-player grid keeps exactly the same proportions when the phone rotates",()=>{
+ const {zenCameraScale}=require("../app/RoundTable.ts");
+ const {THREE_CAMERA_SCALE,THREE_FRAME_DROP}=require("../app/ThreeBoardLayout.ts");
+ const common={scale:.95,showTableRim:true,frameDrop:roundTableFrameDrop};
+ const themes={
+   classic:common,futuristic:common,cosmic:common,arabic:common,yin:common,
+   zen:{...common,verticalShift:.08*(zenCameraScale-1),lockZoomFraming:true},
+   "zen full":{scale:zenCameraScale,terrace:true,lockZoomFraming:true},
+   "three players":{...common,scale:THREE_CAMERA_SCALE,frameDrop:THREE_FRAME_DROP},
+ };
+ const points=[new T.Vector3(-4,.08,4),new T.Vector3(4,.08,4),new T.Vector3(4,.08,-4),
+   new T.Vector3(0,3,-4),new T.Vector3(6,-1,1),new T.Vector3(-10,6,-14)];
+ for(const [name,cfg] of Object.entries(themes)) {
+   for(const [short,long] of [[320,640],[393,873],[430,932],[768,1024]]) {
+     for(const angle of [0,45,90,135,180,270])for(const zoom of [1,1.2,1.8,2.2]){
+       const camera=(w,h)=>{const c=new T.PerspectiveCamera();positionBoardCamera(c,angle*Math.PI/180,w,h,{...cfg,zoom});return c;};
+       const landscape=camera(long,short),portrait=camera(short,long);
+       near(landscape.position.distanceTo(portrait.position),0);
+       for(const [c,w,h] of [[landscape,long,short],[portrait,short,long]]){
+         const m=c.projectionMatrix.elements;
+         near(m[0]*w,m[5]*h);
+       }
+       const pixels=(c,w,h,p)=>{const v=p.clone().project(c);return new T.Vector2(v.x*w/2,v.y*h/2);};
+       const a=points.map(p=>pixels(landscape,long,short,p)),b=points.map(p=>pixels(portrait,short,long,p));
+       const scale=b[1].distanceTo(b[0])/a[1].distanceTo(a[0]);
+       assert.ok(scale>0&&scale<=1.01,name);
+       for(let i=1;i<points.length;i++){
+          const da=a[i].clone().sub(a[0]),db=b[i].clone().sub(b[0]);
+          near(db.x,da.x*scale);near(db.y,da.y*scale);
+       }
+     }
+   }
+ }
+});
+
+test("camera framing changes continuously through square intermediate sizes",()=>{
+ for(const cfg of [options,{terrace:true,scale:.88,lockZoomFraming:true}]){
+   const pixelFocal=(w,h)=>{const c=new T.PerspectiveCamera();positionBoardCamera(c,0,w,h,cfg);return c.projectionMatrix.elements[5]*h/2;};
+   for(const h of [390,761,1100]){
+     const a=pixelFocal(h-.001,h),b=pixelFocal(h+.001,h);
+     assert.ok(Math.abs(a-b)<.01,"No sudden zoom jump at orientation breakpoint");
+   }
+ }
+});
+
+test("the Classic wall artwork uses a fixed world projection, not the current screen size",()=>{
+ const source=fs.readFileSync(require("node:path").join(__dirname,"../app/ClassicStudy.tsx"),"utf8");
+ const room=source.split("function OakRoom")[1].split("return <>")[0];
+ assert.match(room,/positionBoardCamera\(reference,0,960,960\/1\.26/);
+ assert.doesNotMatch(room,/state\.size|width,height/);
+});

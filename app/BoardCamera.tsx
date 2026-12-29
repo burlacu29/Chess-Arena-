@@ -32,12 +32,14 @@ export function positionBoardCamera(camera:PerspectiveCamera, angle:number, widt
 }:BoardCameraOptions={}) {
   if(width<1||height<1)return;
   const r=(terrace?78:distance)*scale;
-  // In a tall phone viewport, render the exact original camera composition
-  // in the central area, extending the visible scene above and below it.
-  // Never stretch the lens or offset the board toward the top of the screen.
-  const framingHeight=width<=760&&height>width?Math.min(height,width/(terrace?1.38:1.26)):height;
+  // Fit a single reference composition inside the actual viewport. This is
+  // continuous across orientation changes; the other dimension reveals more
+  // of the same world, not a separately resized image or a stretched lens.
+  const referenceAspect=terrace?1.38:1.26;
+  const framingHeight=Math.min(height,width/referenceAspect);
+  const framingWidth=referenceAspect*framingHeight;
   const baselineHeight=showTableRim?Math.min(framingHeight,standardBoardHeight(width)):framingHeight;
-  const lens=terrace?78/Math.max(21,26*framingHeight/width)*framingHeight/height:focal*baselineHeight/height*(1-.25*orbitClearance);
+  const lens=terrace?78/Math.max(21,26*framingHeight/framingWidth)*framingHeight/height:focal*baselineHeight/height*(1-.25*orbitClearance);
   // A higher, wider view on the diagonals reveals the floor between the
   // far armchair and the marble rim without moving any of the furniture.
   const orbitElevation=elevation+Math.PI/15*orbitClearance;

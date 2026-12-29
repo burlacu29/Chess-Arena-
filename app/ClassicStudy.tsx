@@ -29,15 +29,16 @@ const roomVertex = `
   }`;
 
 function OakRoom({hearth,room}:{hearth:T.Texture;room:T.Texture}){
- const {width,height}=useThree(state=>state.size);
  const uniforms=useMemo(()=>{
    // Align the hearth artwork to the approved frontal view once, and keep it
    // on the back wall while the playing camera orbits the room.
    const reference=new T.PerspectiveCamera();
-   positionBoardCamera(reference,0,width,height,{showTableRim:true,frameDrop:roundTableFrameDrop});
+   // The artwork is a fixed world-space material, not a screen image.
+   // Recomputing its UV projection on resize distorted the fireplace and wall.
+   positionBoardCamera(reference,0,960,960/1.26,{showTableRim:true,frameDrop:roundTableFrameDrop});
    const hearthProjection=new T.Matrix4().multiplyMatrices(reference.projectionMatrix,reference.matrixWorldInverse);
    return {hearth:{value:hearth},room:{value:room},hearthProjection:{value:hearthProjection}};
- },[hearth,room,width,height]);
+ },[hearth,room]);
  return <>
   {walls.map(({x,z,yaw})=><mesh key={yaw} position={[x,floorHeight+wallHeight/2,z]}
    rotation={[0,yaw,0]} raycast={()=>{}}>

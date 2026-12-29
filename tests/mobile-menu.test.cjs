@@ -75,20 +75,18 @@ test("two-player New Game opens the color picker before starting the match",()=>
  assert.match(page,/!three&&match.watch\?<section className="arena-perspective"/);
  assert.match(page,/onNewGame=\{openNewGame\}/);
 });
-test("portrait uses the original theme aspect ratio and no duplicate background",()=>{
+test("portrait and landscape fill the real 3D viewport without stretching or duplicate imagery",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
- const portrait=css.split("@media (orientation:portrait) and (max-width:760px)")[1];
- const block=portrait.split(".arena-color-picker")[0];
- assert.match(block,/height:auto!important/);
+ const block=css.split("/* Portrait and landscape")[1].split(".arena-color-picker")[0];
+ assert.match(block,/height:100dvh!important/);
  assert.match(block,/padding:0!important/);
- assert.doesNotMatch(block,/aspect-ratio:auto|78dvh|background-size:cover/);
- assert.match(block,/main\.arena-main\{background:#18121a!important/);
- assert.match(block,/background-size:100% 100%!important/);
- assert.match(block,/background-position:center!important/);
+ assert.match(block,/aspect-ratio:auto!important/);
+ assert.match(block,/background-image:none!important/);
+ assert.match(block,/\.arena-scene\{position:absolute!important;inset:0;width:100%!important;height:100%!important/);
+ assert.doesNotMatch(block,/background-size:100% 100%/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });
-
 
 test("selection uses a brighter purple overlay for both board sizes without affecting legal targets",()=>{
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
