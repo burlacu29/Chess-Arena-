@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import {newChessClock,elapsedClock,switchChessClock,stopChessClock,flagSide,type ChessClock,type TimeControl} from "./ChessClock";
 
-import { ThreeChess, type ThreeCell, type ThreeSide } from "./ThreeChess";
+import { ThreeChess, threeBoardTapAction, type ThreeCell, type ThreeSide } from "./ThreeChess";
 import { type AIDifficulty } from "./ChessAI";
 import type { ThreeAIDifficulty, ThreeMoveInput } from "./ThreeAI";
 import { createThreeLine, resolveThreeLines, type ThreeConditionalLine } from "./ThreeConditional";
@@ -50,6 +50,7 @@ export function useMatch() {
   const [ruleStatus,setRuleStatus]=useState("");
   const [selected,setSelected] = useState<Square|null>(null);
   const [threeSelected,setThreeSelected]=useState<ThreeCell|null>(null);
+  const [threeInspected,setThreeInspected]=useState<ThreeCell|null>(null);
   const [result,setResult] = useState<Result>("");
   const [timeControl,setTimeControl]=useState<TimeControl>("10m");
   const [clock,setClock]=useState<ChessClock>(()=>newChessClock());
@@ -260,7 +261,7 @@ export function useMatch() {
         else if(resolved.remaining.length<threeRulesRef.current.length)setThreeRuleStatus("Unmatched conditional line cleared.");
         replaceThreeRules(resolved.remaining);
       }
-      threeGameRef.current=next;setThreeGame(next);setThreeSelected(null);setError("");return true;
+      threeGameRef.current=next;setThreeGame(next);setThreeSelected(null);setThreeInspected(null);setError("");return true;
     }catch{if(source==="human")setError("Choose a legal move for "+turn+".");return false;}
   }
   useEffect(()=>{
@@ -291,9 +292,11 @@ export function useMatch() {
   },[room,watch,mode,locked,threeAITurn,threeEditing,threeGame,threeDifficulty,serial]);
   function playThree(cell:ThreeCell){
     if(threePlayerLocked||!isThreeMode(mode))return;
-    if(threeSelected===cell){setThreeSelected(null);return;}
-    if(threeGame.get(cell)?.color===threeGame.turn()){setThreeSelected(cell);setError("");return;}
-    if(threeSelected)applyThree(threeSelected,cell);
+    const action=threeBoardTapAction(threeGame,threeSelected,threeInspected,cell);
+    if(action.kind==="move"){setThreeInspected(null);applyThree(action.from,action.to);return;}
+    setThreeSelected(action.kind==="select"?action.cell??null:null);
+    setThreeInspected(action.kind==="inspect"?action.cell??null:null);
+    setError("");
   }
   function moveThree(from:ThreeCell,to:ThreeCell){
     if(threePlayerLocked||!isThreeMode(mode))return false;
@@ -313,7 +316,7 @@ export function useMatch() {
   }
   function clearGame(nextMode:GameMode=mode){
     aiRequest.current++;const start=new Chess();gameRef.current=start;setGame(start);
-    const startThree=new ThreeChess();threeGameRef.current=startThree;setThreeGame(startThree);replaceThreeRules([]);setThreeRuleStatus("");setThreeEdit(false);setSelected(null);setThreeSelected(null);setResult("");resultRef.current="";
+    const startThree=new ThreeChess();threeGameRef.current=startThree;setThreeGame(startThree);replaceThreeRules([]);setThreeRuleStatus("");setThreeEdit(false);setSelected(null);setThreeSelected(null);setThreeInspected(null);setResult("");resultRef.current="";
     updateClock(newChessClock(nextMode==="local"?timeControl:"10m"));
     setOffer(false);setError("");replaceRules([]);setRuleStatus("");setThinking(false);setSerial(x=>x+1);
   }
@@ -349,10 +352,10 @@ export function useMatch() {
       replaceRules([...rulesRef.current,line]);setRuleStatus("Conditional reply saved.");setError("");return true;
     }catch(e){setRuleStatus(e instanceof Error?e.message:"Invalid conditional line.");return false;}
   }
-  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,aiRandom,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
+  return {game,threeGame,mode,difficulty,setDifficulty,humanSide,aiRandom,thinking,aiTurn,playerLocked,startMode,threeSelected,threeInspected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
     rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
     selected,play,message,reset,rematch,serial,room,watch,connected,locked,turn,move,outcome,offer,
-    clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
+    clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setThreeInspected(null);setError("");}};
 }
 type Match = ReturnType<typeof useMatch>;
 export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean}) {

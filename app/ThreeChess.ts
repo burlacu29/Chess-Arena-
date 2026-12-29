@@ -343,6 +343,17 @@ export class ThreeChess {
     return options?.verbose?moves:moves.map(m=>m.san);
   }
 
+  /**
+   * Read-only look at one opponent's possible moves on the CURRENT board.
+   * This is not a prediction of the position after intervening moves.
+   * En passant belongs only to the actual next turn, never to a future preview.
+   */
+  inspectMoves(square:ThreeCell):ThreeMove[] {
+    const piece=this.pieces.get(square);
+    if(!piece||piece.color===this.side||this.isGameOver())return [];
+    return this.legal(piece.color,square).filter(m=>m.special!=="en-passant").map(m=>this.notation(m));
+  }
+
   private nextSide(previous:ThreeSide):ThreeSide {
     const index=SIDES.indexOf(previous);
     for(let i=1;i<=3;i++){
@@ -389,4 +400,18 @@ export class ThreeChess {
     this.log.push(move);
     return {...move};
   }
+}
+
+
+// The preview never moves an enemy piece. A legal capture has priority over
+// inspection, and only one opponent piece can be inspected at a time.
+export type ThreeBoardTapAction={kind:"select"|"inspect"|"clear";cell?:ThreeCell}|{kind:"move";from:ThreeCell;to:ThreeCell};
+export function threeBoardTapAction(game:ThreeChess,selected:ThreeCell|null,inspected:ThreeCell|null,cell:ThreeCell):ThreeBoardTapAction{
+  if(game.isGameOver()||cell===selected||cell===inspected)return {kind:"clear"};
+  const piece=game.get(cell);
+  if(piece?.color===game.turn())return {kind:"select",cell};
+  if(selected&&game.moves({square:selected,verbose:true}).some(m=>m.to===cell))return {kind:"move",from:selected,to:cell};
+  if(piece)return {kind:"inspect",cell};
+  if(selected)return {kind:"move",from:selected,to:cell}; // retain illegal-move feedback
+  return {kind:"clear"};
 }

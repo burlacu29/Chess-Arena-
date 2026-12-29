@@ -948,7 +948,7 @@ function ZenFrame({ classic = false }: { classic?: boolean }) {
 function ThreeSquareFinish({styleMode,light}:{styleMode:string;light:boolean}){
  return styleMode==="arabic"?<ArabicSquare light={light}/>:styleMode==="yin"?<YinSquare light={light}/>:styleMode==="cosmic"?<CosmicSquare light={light}/>:styleMode==="zen"?<ZenSquare light={light}/>:styleMode==="futuristic"?<GlassFinish light={light}/>:<meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>;
 }
-function ThreeBoardSurface({game,selected,play,styleMode,lastMove}:{game:ThreeChess;selected:ThreeCell|null;play:(cell:ThreeCell)=>void;styleMode:string;lastMove?:HistoricalMove|null}){
+function ThreeBoardSurface({game,selected,inspected,play,styleMode,lastMove}:{game:ThreeChess;selected:ThreeCell|null;inspected?:ThreeCell|null;play:(cell:ThreeCell)=>void;styleMode:string;lastMove?:HistoricalMove|null}){
  const ref=React.useRef<THREE.Group>(null);
  const data=useMemo(()=>{
    const shape=(poly:PointXZ[])=>{const s=new THREE.Shape();poly.forEach((v,i)=>i?s.lineTo(v.x,-v.z):s.moveTo(v.x,-v.z));s.closePath();return s;};
@@ -973,6 +973,7 @@ function ThreeBoardSurface({game,selected,play,styleMode,lastMove}:{game:ThreeCh
  const base=styleMode==="futuristic"?"#071627":styleMode==="cosmic"?"#080e20":styleMode==="yin"?"#171717":styleMode==="classic"?"#382015":"#130e0c";
  const trim=styleMode==="futuristic"?"#3bd9ff":styleMode==="cosmic"?"#8bbcff":styleMode==="yin"?"#bababa":"#d6a64a";
  const legal=new Set(selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]);
+ const inspectTargets=new Set(inspected?game.inspectMoves(inspected).map(m=>m.to):[]);
  return <group name="Three-player chess board" ref={ref} onClick={e=>{
    e.stopPropagation();if(!ref.current)return;
    let direct:ThreeCell|null=null;for(let o:THREE.Object3D|null=e.object;o&&o!==ref.current;o=o.parent){if(o.userData.threeCell){direct=o.userData.threeCell;break;}}
@@ -1004,6 +1005,13 @@ function ThreeBoardSurface({game,selected,play,styleMode,lastMove}:{game:ThreeCh
        {(selected===d.cell||legal.has(d.cell))&&<mesh geometry={d.geom} position={[0,.091,0]} raycast={()=>null}>
         <meshBasicMaterial color={selected===d.cell?SELECTION_VIOLET:"#6960cf"} opacity={selected===d.cell?SELECTION_OPACITY:.20} transparent depthWrite={false} toneMapped={false}/>
        </mesh>}
+       {inspected===d.cell&&<mesh name="Inspected opponent" geometry={d.geom} position={[0,.093,0]} raycast={()=>null}>
+        <meshBasicMaterial color="#54c9dd" opacity={.35} transparent depthWrite={false} toneMapped={false}/>
+       </mesh>}
+       {inspectTargets.has(d.cell)&&<mesh name="Opponent option" position={[d.center.x,.096,d.center.z]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+        {p?<ringGeometry args={[.22,.252,28]}/>:<circleGeometry args={[.085,20]}/>}
+        <meshBasicMaterial color="#54c9dd" transparent opacity={.9} depthWrite={false} toneMapped={false}/>
+       </mesh>}
        {p&&<Piece type={p.type} color={p.color} x={d.center.x} z={d.center.z} styleMode={styleMode} sizeMultiplier={.62} sectorYaw={d.sector*2*Math.PI/3}/>}
      </group>;
    })}
@@ -1019,11 +1027,11 @@ function LastMoveSquare({x,z,destination}:{x:number;z:number;destination:boolean
     </mesh>)}
  </group>;
 }
-function Board({ angle=0, wide=false, game, selected, play, styleMode = "classic", orientation = "w",threeGame,threeSelected,playThree,lastMove }: {
+function Board({ angle=0, wide=false, game, selected, play, styleMode = "classic", orientation = "w",threeGame,threeSelected,threeInspected,playThree,lastMove }: {
 wide?: boolean; angle?: number; game: Chess; selected: Square | null;
 play: (square: Square) => void;
  orientation?: "w" | "b";
-styleMode?: string;threeGame?:ThreeChess;threeSelected?:ThreeCell|null;playThree?:(cell:ThreeCell)=>void;lastMove?:HistoricalMove|null;
+styleMode?: string;threeGame?:ThreeChess;threeSelected?:ThreeCell|null;threeInspected?:ThreeCell|null;playThree?:(cell:ThreeCell)=>void;lastMove?:HistoricalMove|null;
 }) {
 
 
@@ -1063,7 +1071,7 @@ styleMode={styleMode}
 );
 }
 }
- const grid=threeGame&&playThree?<ThreeBoardSurface game={threeGame} selected={threeSelected??null} play={playThree} styleMode={styleMode} lastMove={lastMove}/>:<group ref={gridRef} name="Chess board input grid" onClick={e=>{
+ const grid=threeGame&&playThree?<ThreeBoardSurface game={threeGame} selected={threeSelected??null} inspected={threeInspected??null} play={playThree} styleMode={styleMode} lastMove={lastMove}/>:<group ref={gridRef} name="Chess board input grid" onClick={e=>{
     e.stopPropagation();
     if(!gridRef.current)return;
     const square=pickBoardSquare({grid:gridRef.current,camera:e.camera,pointer:e.pointer,ray:e.ray,direct:e.object,size,game,selected,orientation,touch:("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch")||size.width<760});
@@ -1151,8 +1159,9 @@ function ChessArenaStyleSelector() {
 }
 
 /** Optional tactical map uses the same legal move engine and exact sector cells. */
-function TacticalBoard({game,selected,play,lastMove}:{game:ThreeChess;selected:ThreeCell|null;play:(cell:ThreeCell)=>void;lastMove?:HistoricalMove|null}){
+function TacticalBoard({game,selected,inspected,play,lastMove}:{game:ThreeChess;selected:ThreeCell|null;inspected?:ThreeCell|null;play:(cell:ThreeCell)=>void;lastMove?:HistoricalMove|null}){
   const legal=new Set(selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]);
+  const inspectTargets=new Set(inspected?game.inspectMoves(inspected).map(m=>m.to):[]);
   const glyph:Record<string,string>={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
   const colors:Record<string,string>={w:"#fff4d8",b:"#343945",g:"#c98249"};
   const outlines:Record<string,string>={w:"#362f25",b:"#fff6dc",g:"#341f07"};
@@ -1162,9 +1171,10 @@ function TacticalBoard({game,selected,play,lastMove}:{game:ThreeChess;selected:T
       {threeCells().map(d=>{
         const piece=game.get(d.cell),isSelected=d.cell===selected;
         return <g role="button" aria-label={d.cell+(piece?" "+piece.color+" "+piece.type:" empty")} tabIndex={0} key={d.cell} data-cell={d.cell} onClick={(e)=>{e.stopPropagation();play(d.cell);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play(d.cell);}}}>
-          <polygon points={d.polygon.map(v=>v.x+","+v.z).join(" ")} fill={isSelected?SELECTION_VIOLET:d.light?"#d6b787":"#654e39"} stroke={!isSelected&&(lastMove?.from===d.cell||lastMove?.to===d.cell)?LAST_MOVE_AMBER:"#372d23"} strokeWidth={lastMove?.to===d.cell&&!isSelected?".08":lastMove?.from===d.cell&&!isSelected?".06":".025"}/>
+          <polygon points={d.polygon.map(v=>v.x+","+v.z).join(" ")} fill={isSelected?SELECTION_VIOLET:inspected===d.cell?"#54a5c1":d.light?"#d6b787":"#654e39"} stroke={!isSelected&&(lastMove?.from===d.cell||lastMove?.to===d.cell)?LAST_MOVE_AMBER:"#372d23"} strokeWidth={lastMove?.to===d.cell&&!isSelected?".08":lastMove?.from===d.cell&&!isSelected?".06":".025"}/>
           {legal.has(d.cell)&&!piece&&<circle cx={d.center.x} cy={d.center.z} r=".085" fill="#227b5d" stroke="#e1ffcd" strokeWidth=".025" pointerEvents="none"/>}
           {legal.has(d.cell)&&piece&&<circle cx={d.center.x} cy={d.center.z} r=".25" fill="none" stroke="#77f6ab" strokeWidth=".06" pointerEvents="none"/>}
+          {inspectTargets.has(d.cell)&&<circle cx={d.center.x} cy={d.center.z} r={piece?".25":".085"} fill={piece?"none":"#54c9dd"} stroke="#a9f3ff" strokeWidth={piece?".06":".025"} pointerEvents="none"/>}
           {piece&&<text x={d.center.x} y={d.center.z+.12} fontSize=".48" textAnchor="middle" fill={colors[piece.color]} stroke={outlines[piece.color]} strokeWidth=".025" paintOrder="stroke" fontFamily="Arial, DejaVu Sans, sans-serif" pointerEvents="none">{glyph[piece.type]}</text>}
         </g>;
       })}
@@ -1255,7 +1265,7 @@ const {game, selected, play} = match;
  const lastOpponent=three?latestOpponentMove(match.threeGame.history({verbose:true}),match.mode,match.humanSide,match.threeHumanSide,match.watch):latestOpponentMove(game.history({verbose:true}),match.mode,match.humanSide,match.threeHumanSide,match.watch);
  const matchResult=three?threeResultSummary(match.threeGame,match.mode,match.threeHumanSide,match.watch):checkmateSummary(game,match.mode,match.humanSide,match.watch);
  function playRematch(){if(match.rematch()){setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setTopView(false);chrome.reveal();}}
- const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,playThree:match.playThree}:{};
+ const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,threeInspected:match.threeInspected,playThree:match.playThree}:{};
  const boardSide=!match.watch||match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
 const [moneyFormat,setMoneyFormat]=useState<"human"|"ai">("human");
@@ -1456,7 +1466,7 @@ fontFamily: "Arial, sans-serif"
           {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
         </button>
       </div>}
-      <BoardZoomContext.Provider value={viewZoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} play={match.playThree} lastMove={lastOpponent}/>:style === "arabic" ? (
+      <BoardZoomContext.Provider value={viewZoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} inspected={match.threeInspected} play={match.playThree} lastMove={lastOpponent}/>:style === "arabic" ? (
         <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/></ArabicRoom></Suspense>
         </Canvas>
@@ -1501,6 +1511,7 @@ fontFamily: "Arial, sans-serif"
         <output className="arena-zoom-value" aria-label="Current board zoom">{Math.round(zoom*100)}%</output>
         <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>changeZoom(Math.max(1,Math.round((zoom-.1)*10)/10))}>−</button>
       </div>}
+      {three&&match.threeInspected&&<span className="arena-last-move-sr" role="status">Opponent options for {match.threeInspected} in the current position: {match.threeGame.inspectMoves(match.threeInspected).map(m=>m.to).join(", ")||"none"}</span>}
       {lastOpponent&&<span className="arena-last-move-sr" role="status">Last opponent move: {lastOpponent.from} to {lastOpponent.to}</span>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
       {matchResult&&<ArenaResult key={match.serial} summary={matchResult} onRematch={match.watch?undefined:playRematch}/>}

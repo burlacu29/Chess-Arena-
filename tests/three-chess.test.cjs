@@ -214,3 +214,28 @@ test('seeded local game runs 90 turns or ends legitimately, never leaves mover i
   }
   assert.ok(game.history().length>10);
 });
+
+test('one opponent inspection is read-only and legal for its current position; no future en passant forecast',()=>{
+  const game=new ThreeChess(),before=JSON.stringify(inventory(game).map(s=>[s,game.get(s)]));
+  const options=game.inspectMoves('1:a2');
+  assert.deepEqual(options.map(x=>x.to).sort(),['1:a3','1:a4']);
+  assert.ok(options.every(x=>x.color==='b'&&x.from==='1:a2'));
+  assert.deepEqual(game.inspectMoves('0:a2'),[]);
+  assert.deepEqual(game.inspectMoves('2:a4'),[]);
+  assert.equal(game.turn(),'w');assert.deepEqual(game.history(),[]);
+  assert.equal(JSON.stringify(inventory(game).map(s=>[s,game.get(s)])),before);
+  const position=new ThreeChess({pieces:{...kings,'0:a3':P('w'),'1:a3':P('b')},turn:'g',enPassant:{target:'1:a2',pawn:'1:a3',color:'b'}});
+  assert.ok(position.inspectMoves('0:a3').every(m=>m.special!=='en-passant'));
+});
+
+test('three-board taps inspect only one enemy and preserve capture and selection priority',()=>{
+  const {threeBoardTapAction}=mod.exports,game=new ThreeChess();
+  assert.deepEqual(threeBoardTapAction(game,null,null,'1:a2'),{kind:'inspect',cell:'1:a2'});
+  assert.deepEqual(threeBoardTapAction(game,null,'1:a2','2:a2'),{kind:'inspect',cell:'2:a2'});
+  assert.deepEqual(threeBoardTapAction(game,null,'2:a2','2:a2'),{kind:'clear'});
+  assert.deepEqual(threeBoardTapAction(game,null,'2:a2','0:a2'),{kind:'select',cell:'0:a2'});
+  assert.deepEqual(threeBoardTapAction(game,'0:a2',null,'0:a3'),{kind:'move',from:'0:a2',to:'0:a3'});
+  const p=custom({...kings,'0:a2':R('w'),'0:a3':P('b')});
+  assert.deepEqual(threeBoardTapAction(p,'0:a2',null,'0:a3'),{kind:'move',from:'0:a2',to:'0:a3'});
+  assert.deepEqual(threeBoardTapAction(game,null,'1:a2','0:d4'),{kind:'clear'});
+});
