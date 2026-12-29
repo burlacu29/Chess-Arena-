@@ -124,25 +124,12 @@
   .arena-overhead {white-space:nowrap;padding:0;min-width:44px;}
 }
 
-/* Temporary test-only camera disclosure immediately below Royal board style.
-   A closed menu takes one short row and leaves the existing board projection and zoom untouched. */
+/* The camera Auto action is now only an extra option in the right-hand style selector. */
 .arena-style-slot {flex-direction:column;align-items:stretch !important;gap:4px !important;}
-.arena-camera-test {width:100%;max-width:180px;position:relative;color:#f5ddb0;z-index:6;}
-.arena-camera-test summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:36px;padding:6px 9px;border:1px solid #9872bd;border-radius:8px;background:#1a1620e8;font-size:12px;box-sizing:border-box;list-style:none;}
-.arena-camera-test summary::-webkit-details-marker {display:none;}
-.arena-camera-test summary::after {content:"▾";margin-left:6px;}
-.arena-camera-test[open] summary::after {content:"▴";}
-.arena-camera-test .arena-rotate {display:flex;flex-wrap:wrap;gap:4px;box-sizing:border-box;position:absolute;top:calc(100% + 4px);right:0;width:100%;max-width:180px;padding:4px;border:1px solid #9872bd;border-radius:8px;background:#141019f5;box-shadow:0 6px 14px #0006;}
-.arena-camera-test:not([open]) .arena-rotate {display:none;}
-.arena-camera-test .arena-rotate button {flex:1 1 calc(50% - 4px);min-width:0;min-height:36px;padding:3px 4px;border:1px solid #9a8055;border-radius:6px;background:#1a1620;color:#f5ddb0;font-size:11px;white-space:nowrap;box-sizing:border-box;}
-.arena-camera-test .arena-rotate .arena-camera-wide{flex-basis:100%;}
-.arena-camera-test .arena-rotate button[aria-pressed=true]{border-color:#f5ddb0;background:#49321b;}
 .arena-account-settings{margin:0 0 10px;padding:4px 8px;border:1px solid #806440;border-radius:7px;background:#211a15;color:#f5d69c;}
 .arena-account-settings summary{cursor:pointer;min-height:36px;line-height:36px;font-size:13px;}
 .arena-account-settings p{font-size:12px;line-height:1.4;margin:0 0 8px;}
 @media (max-width:760px), (pointer:coarse) and (max-width:1100px){
-  .arena-camera-test {max-width:none;}
-  .arena-camera-test summary,.arena-camera-test .arena-rotate button{min-height:44px;}
   .arena-account-settings summary{min-height:44px;line-height:44px;}
 }
 

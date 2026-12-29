@@ -50,6 +50,10 @@ import { useFrame as useRoomFrame } from "@react-three/fiber";
 
 type Square = import("chess.js").Square;
 
+// Unlit selection overlay remains clearly visible in every room and on mobile.
+const SELECTION_VIOLET="#a05aff";
+const SELECTION_OPACITY=.62;
+
 const names: Record<string, string> = {
 p: "P", r: "R", n: "N", b: "B", q: "Q", k: "K"
 };
@@ -993,7 +997,7 @@ function ThreeBoardSurface({game,selected,play,styleMode}:{game:ThreeChess;selec
      return <group key={d.cell} userData={{threeCell:d.cell}}>
        <mesh geometry={d.geom} position={[0,.08,0]}><ThreeSquareFinish light={d.light} styleMode={styleMode}/></mesh>
        {(selected===d.cell||legal.has(d.cell))&&<mesh geometry={d.geom} position={[0,.091,0]} raycast={()=>null}>
-        <meshBasicMaterial color="#6960cf" opacity={selected===d.cell?.30:.20} transparent depthWrite={false} toneMapped={false}/>
+        <meshBasicMaterial color={selected===d.cell?SELECTION_VIOLET:"#6960cf"} opacity={selected===d.cell?SELECTION_OPACITY:.20} transparent depthWrite={false} toneMapped={false}/>
        </mesh>}
        {p&&<Piece type={p.type} color={p.color} x={d.center.x} z={d.center.z} styleMode={styleMode} sizeMultiplier={.62} sectorYaw={d.sector*2*Math.PI/3}/>}
      </group>;
@@ -1026,11 +1030,10 @@ squares.push(
 <boxGeometry args={[1, 0.16, 1]}/>
 {styleMode==="arabic" ? <ArabicSquare light={light}/> : styleMode==="yin" ? <YinSquare light={light}/> : styleMode==="cosmic" ? <CosmicSquare light={light}/> : styleMode==="zen" ? <ZenSquare light={light}/> : styleMode === "futuristic" ? <GlassFinish light={light}/> : <meshBasicMaterial toneMapped={false} color={light?"#EBC587":"#100b08"}/>}
 </mesh>
-{/* Keep the original material and reflections visible beneath a subtle,
-    translucent blue-violet selection highlight. */}
+{/* Stronger translucent purple selection; board materials remain intact. */}
 {selected===square&&<mesh position={[x,.089,z]} rotation={[-Math.PI/2,0,0]} raycast={()=>null} renderOrder={20}>
   <planeGeometry args={[.975,.975]}/>
-  <meshBasicMaterial color="#6960cf" transparent opacity={.23} toneMapped={false} depthWrite={false}/>
+  <meshBasicMaterial color={SELECTION_VIOLET} transparent opacity={SELECTION_OPACITY} toneMapped={false} depthWrite={false}/>
 </mesh>}
 {piece && (
 <Piece
@@ -1144,7 +1147,7 @@ function TacticalBoard({game,selected,play}:{game:ThreeChess;selected:ThreeCell|
       {threeCells().map(d=>{
         const piece=game.get(d.cell),isSelected=d.cell===selected;
         return <g role="button" aria-label={d.cell+(piece?" "+piece.color+" "+piece.type:" empty")} tabIndex={0} key={d.cell} data-cell={d.cell} onClick={(e)=>{e.stopPropagation();play(d.cell);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play(d.cell);}}}>
-          <polygon points={d.polygon.map(v=>v.x+","+v.z).join(" ")} fill={isSelected?"#8290ee":d.light?"#d6b787":"#654e39"} stroke="#372d23" strokeWidth=".025"/>
+          <polygon points={d.polygon.map(v=>v.x+","+v.z).join(" ")} fill={isSelected?SELECTION_VIOLET:d.light?"#d6b787":"#654e39"} stroke="#372d23" strokeWidth=".025"/>
           {legal.has(d.cell)&&!piece&&<circle cx={d.center.x} cy={d.center.z} r=".085" fill="#227b5d" stroke="#e1ffcd" strokeWidth=".025" pointerEvents="none"/>}
           {legal.has(d.cell)&&piece&&<circle cx={d.center.x} cy={d.center.z} r=".25" fill="none" stroke="#77f6ab" strokeWidth=".06" pointerEvents="none"/>}
           {piece&&<text x={d.center.x} y={d.center.z+.12} fontSize=".48" textAnchor="middle" fill={colors[piece.color]} stroke={outlines[piece.color]} strokeWidth=".025" paintOrder="stroke" fontFamily="Arial, DejaVu Sans, sans-serif" pointerEvents="none">{glyph[piece.type]}</text>}
@@ -1320,7 +1323,12 @@ fontFamily: "Arial, sans-serif"
         id="chess-board-style"
         aria-label="Royal board style"
         value={style}
-        onChange={(e) => {setWideZen(false);setOrbitMenu(null);setStyle(e.target.value);}}
+        onChange={(e) => {
+          const value=e.currentTarget.value;
+          if(value==="__auto"){setAutoOrbit(v=>!v);setOrbitMenu(null);e.currentTarget.value=style;return;}
+          if(value==="__zen-wide"){setWideZen(v=>!v);e.currentTarget.value=style;return;}
+          setWideZen(false);setOrbitMenu(null);setStyle(value);
+        }}
         style={{
           background: style === "yin" ? "#202020" : style === "futuristic" ? "#071521" : "#271a37",
           color: style === "yin" ? "#f2f2f2" : style === "futuristic" ? "#dbf6ff" : "#f4d99b",
@@ -1335,15 +1343,11 @@ fontFamily: "Arial, sans-serif"
         <option value="zen">Royal Zen</option>
         <option value="yin">Royal Yin &amp; Yang</option>
         <option value="arabic">Royal Arabic</option>
+        <optgroup label="Extra options">
+          <option value="__auto">{autoOrbit?"Stop auto rotation":"Auto rotation"}</option>
+          {style==="zen"&&<option value="__zen-wide">{wideZen?"Board view":"Full view"}</option>}
+        </optgroup>
       </select>
-      <details className="arena-camera-test">
-        <summary aria-label="Camera test controls"><span>Camera test</span></summary>
-        <div className="arena-rotate" role="group" aria-label="Rotate view">
-          <button type="button" aria-label="360 degree rotation" onClick={()=>{rotateAfterTap.current=true;setAutoOrbit(false);setOrbitMenu(null);setTopView(false);}}>⟳ 360°</button>
-          <button type="button" aria-label={autoOrbit?"Stop 3D rotation":"Slow 3D rotation"} aria-pressed={autoOrbit} onClick={()=>{setAutoOrbit(v=>!v);setOrbitMenu(null);}}>{autoOrbit?"⏸ Stop":"⟳ Auto"}</button>
-          {style==="zen"&&<button type="button" className="arena-camera-wide" onClick={()=>setWideZen(v=>!v)}>{wideZen?"Board view":"Full view"}</button>}
-        </div>
-      </details>
   </div>
 </div>
 

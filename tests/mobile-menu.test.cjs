@@ -31,13 +31,14 @@ test("player accounts are only inside Settings, not the primary menu",()=>{
   assert.match(settings,/<details className="arena-account-settings">\s*<summary>♙ Player Accounts<\/summary>/);
   assert.doesNotMatch(page,/id="chess-accounts"/);
 });
-test("camera controls are collapsed under model selector and mobile zoom remains separate",()=>{
+test("Auto is an extra option of the right-hand style selector, not a separate menu",()=>{
   const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
-  const styleSlot=page.split('<div className="arena-style-slot"')[1].split('</details>')[0];
+  const styleSlot=page.split('<div className="arena-style-slot"')[1].split('</select>')[0];
   assert.match(styleSlot,/<select\s+id="chess-board-style"/);
-  assert.match(styleSlot,/<\/select>\s*<details className="arena-camera-test">/);
-  for(const name of ["360 degree rotation","Slow 3D rotation"])assert.ok(styleSlot.includes(name));
-  assert.doesNotMatch(page,/aria-label="Reset view"|aria-label="Reset board zoom"|45°/);
+  assert.match(styleSlot,/<optgroup label="Extra options">/);
+  assert.match(styleSlot,/<option value="__auto">\{autoOrbit\?"Stop auto rotation":"Auto rotation"\}/);
+  assert.match(styleSlot,/if\(value==="__auto"\).*e.currentTarget.value=style;return;/);
+  assert.doesNotMatch(page,/className="arena-camera-test"|aria-label="360 degree rotation"|aria-label="Reset view"|aria-label="Reset board zoom"|45°/);
   assert.match(page,/<output className="arena-zoom-value" aria-label="Current board zoom">/);
   assert.match(page,/aria-label="Zoom in on pieces"/);
 });
@@ -86,4 +87,14 @@ test("portrait uses the original theme aspect ratio and no duplicate background"
  assert.match(block,/background-position:center!important/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
+});
+
+
+test("selection uses a brighter purple overlay for both board sizes without affecting legal targets",()=>{
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/const SELECTION_VIOLET="#a05aff"/);
+ assert.match(page,/const SELECTION_OPACITY=\.62/);
+ assert.match(page,/selected===d.cell\?SELECTION_OPACITY:\.20/);
+ assert.match(page,/color=\{SELECTION_VIOLET\} transparent opacity=\{SELECTION_OPACITY\}/);
+ assert.match(page,/fill=\{isSelected\?SELECTION_VIOLET/);
 });
