@@ -306,6 +306,11 @@ export function useMatch() {
     if(started>0&&!window.confirm("Start a new game in the selected mode? The current local match will be cleared."))return false;
     modeRef.current=next;humanRef.current=side;threeHumanRef.current=threeSide;setMode(next);setHumanSide(side);setThreeHumanSide(threeSide);setAIRandom(random);clearGame(next);return true;
   }
+  function rematch(){
+    if(watch||!room||!outcome)return false;
+    if(mode==="ai"&&aiRandom){const side=Math.random()<.5?"w":"b";humanRef.current=side;setHumanSide(side);}
+    clearGame();return true;
+  }
   function reset() {
     if (watch || !room) return;
     if (!window.confirm("Start a new local game? This clears the current game and notes.")) return;
@@ -328,7 +333,7 @@ export function useMatch() {
   }
   return {game,threeGame,mode,difficulty,setDifficulty,humanSide,thinking,aiTurn,playerLocked,startMode,threeSelected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
     rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
-    selected,play,message,reset,serial,room,watch,connected,locked,turn,move,outcome,offer,
+    selected,play,message,reset,rematch,serial,room,watch,connected,locked,turn,move,outcome,offer,
     clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setError("");}};
 }
 type Match = ReturnType<typeof useMatch>;

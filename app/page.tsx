@@ -13,6 +13,8 @@ import ChessArenaMenu from "./ChessArenaMenu";
 import {resolveGameColor,type ColorChoice} from "./GameModes";
 import InstallPwa from "./InstallPwa";
 import ArenaClocks from "./ArenaClocks";
+import ArenaResult from "./ArenaResult";
+import {checkmateSummary,threeResultSummary} from "./GameResult";
 import {useArenaChrome} from "./ArenaChrome";
 
 import ClassicStudy, {classicHearth} from "./ClassicStudy";
@@ -1239,6 +1241,8 @@ const {game, selected, play} = match;
    });
  }, [match.serial, match.watch, match.mode, match.humanSide]);
  const three=isThreeMode(match.mode);
+ const matchResult=three?threeResultSummary(match.threeGame,match.mode,match.threeHumanSide,match.watch):checkmateSummary(game,match.mode,match.humanSide,match.watch);
+ function playRematch(){if(match.rematch()){setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setTopView(false);chrome.reveal();}}
  const threeProps=three?{threeGame:match.threeGame,threeSelected:match.threeSelected,playThree:match.playThree}:{};
  const boardSide=match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
@@ -1482,6 +1486,7 @@ fontFamily: "Arial, sans-serif"
         <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>changeZoom(Math.max(1,Math.round((zoom-.1)*10)/10))}>−</button>
       </div>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
+      {matchResult&&<ArenaResult key={match.serial} summary={matchResult} onRematch={match.watch?undefined:playRematch}/>}
   </section>
 
 
