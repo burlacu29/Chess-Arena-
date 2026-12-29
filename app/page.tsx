@@ -1506,10 +1506,8 @@ fontFamily: "Arial, sans-serif"
 </Canvas>)}</BoardZoomContext.Provider>
       </div>
       {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
-      {!topView&&<div className="arena-zoom" role="group" aria-label="Board zoom">
-        <button type="button" aria-label="Zoom in on pieces" disabled={zoom>=MAX_BOARD_ZOOM} onClick={()=>changeZoom(Math.min(MAX_BOARD_ZOOM,Math.round((zoom+.1)*10)/10))}>+</button>
+      {!topView&&<div className="arena-zoom" aria-label="Board zoom">
         <output className="arena-zoom-value" aria-label="Current board zoom">{Math.round(zoom*100)}%</output>
-        <button type="button" aria-label="Zoom out on pieces" disabled={zoom<=1} onClick={()=>changeZoom(Math.max(1,Math.round((zoom-.1)*10)/10))}>−</button>
       </div>}
       {three&&match.threeInspected&&<span className="arena-last-move-sr" role="status">Opponent options for {match.threeInspected} in the current position: {match.threeGame.inspectMoves(match.threeInspected).map(m=>m.to).join(", ")||"none"}</span>}
       {lastOpponent&&<span className="arena-last-move-sr" role="status">Last opponent move: {lastOpponent.from} to {lastOpponent.to}</span>}

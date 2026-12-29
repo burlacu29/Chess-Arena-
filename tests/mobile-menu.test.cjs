@@ -40,14 +40,14 @@ test("Auto is an extra option of the right-hand style selector, not a separate m
   assert.match(styleSlot,/if\(value==="__auto"\).*e.currentTarget.value=style;return;/);
   assert.doesNotMatch(page,/className="arena-camera-test"|aria-label="360 degree rotation"|aria-label="Reset view"|aria-label="Reset board zoom"|45°/);
   assert.match(page,/<output className="arena-zoom-value" aria-label="Current board zoom">/);
-  assert.match(page,/aria-label="Zoom in on pieces"/);
+  assert.doesNotMatch(page,/aria-label="Zoom (in|out) on pieces"/);
 });
 
 test("guest menu hides zoom overlay without clearing zoom state",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  assert.match(css,/\.classic-stage:has\(\.arena-nav-panel\) \.arena-zoom\{display:none!important;\}/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
- assert.match(page,/disabled=\{zoom>=MAX_BOARD_ZOOM\}/);
+ assert.match(page,/changeZoom\(zoomForPinch\(gesture.zoom,gesture.start.distance,now.distance,MAX_BOARD_ZOOM\)\)/);
  assert.match(page,/panning:zoom>1\.2&&!rotateAfterTap\.current/);
 });
 test("idle chrome hides every overlay and lower match chrome without removing the stage or clocks",()=>{
@@ -97,4 +97,16 @@ test("selection uses a brighter purple overlay for both board sizes without affe
  assert.match(page,/selected===d.cell\?SELECTION_OPACITY:\.20/);
  assert.match(page,/color=\{SELECTION_VIOLET\} transparent opacity=\{SELECTION_OPACITY\}/);
  assert.match(page,/fill=\{isSelected\?SELECTION_VIOLET/);
+});
+
+
+test("mobile zoom is gesture-only, the read-only percentage does not cover touches or clocks",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ const overlay=page.split('<div className="arena-zoom"')[1].split('</div>')[0];
+ assert.doesNotMatch(overlay,/<button|onClick=/);
+ assert.match(overlay,/<output className="arena-zoom-value"/);
+ assert.match(css,/\.arena-zoom \{display:none;pointer-events:none;\}/);
+ assert.match(page,/changeZoom\(zoomForPinch\(/);
+ assert.match(page,/<ArenaClocks clock=\{match.clock\}/);
 });
