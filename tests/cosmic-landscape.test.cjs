@@ -11,7 +11,15 @@ test("Cosmic floor and corrected horizon are gated exclusively to coarse phone l
 test("landscape floor touches pedestal and cannot intercept board input",()=>{
  assert.match(source,/const floorY=-3.238/);
  assert.match(source,/position=\{\[0,floorY,0\]\} rotation=\{\[-Math.PI\/2,0,0\]\} raycast=\{\(\)=>\{\}\}/);
- assert.match(source,/float contact=smoothstep\(7.1,8.05,r\)/);
+ assert.match(source,/float contact=smoothstep\(7.10,8.05,r\)/);
  assert.match(source,/<BoardCamera angle=\{angle\} scale=\{three\?THREE_CAMERA_SCALE:\.95\} showTableRim frameDrop=\{three\?THREE_FRAME_DROP:roundTableFrameDrop\}\/>/);
  assert.match(source,/<sphereGeometry args=\{\[globeRadius,64,48\]\}\/\>/);
+});
+
+test("phone landscape deck is opaque metal, with real thickness, panel seams, low light strips and no haze",()=>{
+ const deck=source.split("function CosmicLandscapeDeck()")[1].split("function CrystalTable(")[0];
+ assert.match(deck,/<cylinderGeometry args=\{\[13.65,13.82,.25,160\]\}/);
+ assert.match(deck,/float joint=min/);assert.match(deck,/float strip=narrowLine/);
+ assert.match(deck,/gl_FragColor=vec4\(max\(metal,vec3\(0.\)\),1.\)/);
+ assert.doesNotMatch(deck,/transparent|depthWrite=\{false\}|float fade|gl_FragColor=.*fade/);
 });

@@ -400,37 +400,60 @@ function CosmicPieceMirror(){
  return <primitive object={mirror}/>;
 }
 
-// A grounded, world-space observation deck only for phone landscape.
- // The existing circular table's lower foot remains at y=-3.235; the dark
- // deck meets it with a contact shadow. This is not a screen overlay.
+// A solid spacecraft observation deck only for a coarse phone in landscape.
+ // No transparency, atmospheric fade, fog or screen-space blur: a real metal
+ // surface, panel joints, narrow integrated lighting and grounded pedestal.
 function CosmicLandscapeDeck(){
  const floorY=-3.238;
  return <group name="Cosmic landscape floor and contact support">
+  {/* A low, physically modelled deck edge gives the surface actual thickness. */}
+  <mesh position={[0,floorY-.13,0]} raycast={()=>{}}>
+   <cylinderGeometry args={[13.65,13.82,.25,160]}/>
+   <meshPhysicalMaterial color="#101d2c" roughness={.48} metalness={.55} clearcoat={.24}/>
+  </mesh>
   <mesh position={[0,floorY,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
-   <circleGeometry args={[19,128]}/>
-   <shaderMaterial transparent depthWrite={false}
+   <circleGeometry args={[13.65,160]}/>
+   <shaderMaterial
     vertexShader={`varying vec2 local;void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
     fragmentShader={`
       varying vec2 local;
+      const float tau=6.28318530718;
+      float narrowLine(float d,float halfWidth){
+        float aa=max(fwidth(d),.012);
+        return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(d));
+      }
       void main(){
        float r=length(local);
-       // Broad soft penumbra and tight contact shadow at the pedestal skirt.
-       float contact=smoothstep(7.1,8.05,r);
-       float soft=smoothstep(7.4,12.0,r);
-       float grain=.5+.5*sin(local.x*56.+sin(local.y*23.))*sin(local.y*47.);
-       float seam=exp(-pow((r-11.18)*9.,2.))+.4*exp(-pow((r-11.40)*9.,2.));
-       float deck=1.-smoothstep(11.25,11.38,r);
-       vec3 base=vec3(.010,.019,.030)*(.25+.75*contact)*(.30+.70*soft);
-       base+=vec3(.011,.019,.032)*exp(-pow((r-10.0)/4.3,2.))*contact;
-       base+=deck*vec3(.010,.016,.024)*soft;
-       base+=(grain-.5)*.002+seam*vec3(.024,.037,.052);
-       float fade=1.-smoothstep(15.,19.,r);
-       gl_FragColor=vec4(max(base,vec3(0.)),fade*.92);
+       float angle=atan(local.y,local.x);
+       float sector=(angle/tau+.5)*20.;
+       float spoke=(fract(sector+.5)-.5)*tau*r/20.;
+       // Brushed metal panels with narrow recessed seams and bevel shoulders.
+       float joint=min(min(abs(r-9.15),abs(r-11.05)),abs(r-12.72));
+       float seam=max(narrowLine(joint,.028),narrowLine(spoke,.024));
+       float bevel=max(narrowLine(joint-.055,.018),narrowLine(spoke-.048,.014));
+       float ring=floor(r/2.);
+       float panelVariation=fract(sin(floor(sector+.5)*17.31+ring*61.37)*43758.54);
+       float brush=.5+.5*sin(r*138.+sin(angle*22.)*.28);
+       float key=.5+.5*cos(angle-.8);
+       // The opaque floor is dark behind the table but catches a broad,
+       // hard-surface reflection from the observation windows.
+       float contact=smoothstep(7.10,8.05,r);
+       float penumbra=smoothstep(8.9,12.25,r);
+       vec3 metal=vec3(.011,.020,.032)*(0.76+.18*panelVariation+.12*brush);
+       metal+=vec3(.012,.021,.032)*key*(.45+.55*penumbra);
+       metal*=.30+.70*contact;
+       metal*=.42+.58*penumbra;
+       metal*=1.-.70*seam;
+       metal+=vec3(.015,.024,.034)*bevel*(.3+.7*penumbra);
+       // Realistic thin, interrupted inlaid deck lights; no bloom or haze.
+       float strip=narrowLine(r-13.32,.028)*(1.-narrowLine(spoke,.17));
+       float innerStrip=narrowLine(r-11.21,.018)*(1.-narrowLine(spoke,.38));
+       metal+=strip*vec3(.025,.105,.15)+innerStrip*vec3(.010,.04,.06)*penumbra;
+       gl_FragColor=vec4(max(metal,vec3(0.)),1.);
        #include <colorspace_fragment>
       }`}/>
   </mesh>
-  {/* Low brushed-metal plinth fits the original pedestal rather than
-      moving the table, board, pieces, or camera. */}
+  {/* Low brushed-metal plinth meets the original pedestal at the floor. */}
   <mesh position={[0,-3.11,0]} raycast={()=>{}}>
    <cylinderGeometry args={[6.93,7.36,.25,128]}/>
    <meshPhysicalMaterial color="#203749" roughness={.38} metalness={.48} clearcoat={.38}/>
