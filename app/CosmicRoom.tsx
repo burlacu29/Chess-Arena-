@@ -170,7 +170,7 @@ function CosmicBackdrop({angle,planet,phoneLandscape}:{angle:number;planet:T.Tex
       float sideLight=exp(-pow((uv0.y-(uv0.x<.5?.22:.29))*13.,2.))
         +.72*exp(-pow((uv0.y-(uv0.x<.5?.93:.86))*9.,2.));
       vec3 frame=vec3(.005,.008,.015)+vec3(.095,.040,.016)*exp(-pow((x-window-.012)*150.,2.));
-      c=mix(c,frame,border)+vec3(.93,.50,.23)*gleam*(.37+1.18*sideLight);
+      if(horizontalScale<=1.0)c=mix(c,frame,border)+vec3(.93,.50,.23)*gleam*(.37+1.18*sideLight);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }
@@ -403,8 +403,44 @@ function CosmicPieceMirror(){
 // A solid spacecraft observation deck only for a coarse phone in landscape.
  // No transparency, atmospheric fade, fog or screen-space blur: a real metal
  // surface, panel joints, narrow integrated lighting and grounded pedestal.
+const cosmicDeckFloor=-3.238;
+const cosmicDeckRadius=13.65;
+// Fixed in the same world-space axis and radius as the observation deck.
+// The visible rear arc follows camera azimuth (the deck stays circular).
+function CosmicLandscapeWindow({angle}:{angle:number}){
+ const radius=cosmicDeckRadius-.20,opening=Math.PI/3,lower=cosmicDeckFloor+.25,upper=4.5;
+ const path=(height:number,r=radius)=>new T.CatmullRomCurve3(Array.from({length:41},(_,i)=>{
+  const a=-opening+2*opening*i/40;return new T.Vector3(r*Math.sin(a),height,-r*Math.cos(a));
+ }));
+ const rails=useMemo(()=>({bottom:path(lower),top:path(upper),light:path(lower+.11,radius-.10)}),[]);
+ return <group name="Cosmic world-space symmetric observation window" rotation={[0,angle,0]}>
+  <mesh raycast={()=>{}}><tubeGeometry args={[rails.bottom,80,.145,10,false]}/><meshPhysicalMaterial color="#263b4c" metalness={.62} roughness={.32} clearcoat={.45}/></mesh>
+  <mesh raycast={()=>{}}><tubeGeometry args={[rails.top,80,.16,10,false]}/><meshPhysicalMaterial color="#223544" metalness={.64} roughness={.34} clearcoat={.38}/></mesh>
+  <mesh raycast={()=>{}}><tubeGeometry args={[rails.light,80,.025,7,false]}/><meshStandardMaterial color="#477d9a" emissive="#245577" emissiveIntensity={.22} roughness={.42}/></mesh>
+  {[-1,1].map(side=>{
+   const a=side*opening,x=radius*Math.sin(a),z=-radius*Math.cos(a),y=(lower+upper)/2,h=upper-lower;
+   return <group key={side}>
+    <group position={[x,y,z]} rotation={[0,-a,0]}>
+     <RoundedBox args={[.34,h+.30,.46]} radius={.07} smoothness={3} raycast={()=>{}}><meshPhysicalMaterial color="#293b4a" metalness={.64} roughness={.32} clearcoat={.48}/></RoundedBox>
+     <mesh position={[-side*.105,0,.224]} raycast={()=>{}}><boxGeometry args={[.028,h-.13,.022]}/><meshStandardMaterial color="#6597b4" emissive="#286384" emissiveIntensity={.28}/></mesh>
+     {[lower-y+.20,upper-y-.20].map(v=><RoundedBox key={v} args={[.49,.22,.59]} position={[0,v,0]} radius={.04} smoothness={2} raycast={()=>{}}><meshPhysicalMaterial color="#1b2b38" metalness={.56} roughness={.42}/></RoundedBox>)}
+    </group>
+    {/* Short, dark curved wall sectors close the edges of the window, all
+        sitting on the same circular floor instead of a screen-space border. */}
+    {[0,1,2,3].map(i=>{
+     const span=Math.PI/24,phi=side*(opening+span*(i+.5)),w=radius*span+.028;
+     return <group key={i} position={[radius*Math.sin(phi),(cosmicDeckFloor+upper)/2,-radius*Math.cos(phi)]} rotation={[0,-phi,0]}>
+      <RoundedBox args={[w,upper-cosmicDeckFloor,.235]} radius={.045} smoothness={2} raycast={()=>{}}><meshPhysicalMaterial color={i%2?"#172735":"#192a38"} roughness={.48} metalness={.48}/></RoundedBox>
+      <mesh position={[0,-2.62,.132]} raycast={()=>{}}><boxGeometry args={[w-.11,.037,.022]}/><meshStandardMaterial color="#416479" emissive="#244759" emissiveIntensity={.18}/></mesh>
+      <mesh position={[-side*(w/2-.06),0,.132]} raycast={()=>{}}><boxGeometry args={[.041,upper-cosmicDeckFloor-.18,.022]}/><meshStandardMaterial color="#203442" roughness={.5} metalness={.38}/></mesh>
+     </group>;
+    })}
+   </group>;
+  })}
+ </group>;
+}
 function CosmicLandscapeDeck(){
- const floorY=-3.238;
+ const floorY=cosmicDeckFloor;
  return <group name="Cosmic landscape floor and contact support">
   {/* A low, physically modelled deck edge gives the surface actual thickness. */}
   <mesh position={[0,floorY-.13,0]} raycast={()=>{}}>
@@ -425,10 +461,10 @@ function CosmicLandscapeDeck(){
       void main(){
        float r=length(local);
        float angle=atan(local.y,local.x);
-       float sector=(angle/tau+.5)*20.;
-       float spoke=(fract(sector+.5)-.5)*tau*r/20.;
+       float sector=(angle/tau+.5)*24.;
+       float spoke=(fract(sector+.5)-.5)*tau*r/24.;
        // Brushed metal panels with narrow recessed seams and bevel shoulders.
-       float joint=min(min(abs(r-9.15),abs(r-11.05)),abs(r-12.72));
+       float joint=min(min(min(abs(r-9.15),abs(r-10.12)),min(abs(r-11.05),abs(r-11.96))),abs(r-12.72));
        float seam=max(narrowLine(joint,.028),narrowLine(spoke,.024));
        float bevel=max(narrowLine(joint-.055,.018),narrowLine(spoke-.048,.014));
        float ring=floor(r/2.);
@@ -446,13 +482,28 @@ function CosmicLandscapeDeck(){
        metal*=1.-.70*seam;
        metal+=vec3(.015,.024,.034)*bevel*(.3+.7*penumbra);
        // Realistic thin, interrupted inlaid deck lights; no bloom or haze.
-       float strip=narrowLine(r-13.32,.028)*(1.-narrowLine(spoke,.17));
+       float strip=narrowLine(r-13.32,.026)*(1.-narrowLine(spoke,.17));
        float innerStrip=narrowLine(r-11.21,.018)*(1.-narrowLine(spoke,.38));
+       // Recessed cable channel, tiny maintenance vents and inset lug marks.
+       float recess=narrowLine(r-12.34,.075)*(1.-narrowLine(spoke,.33));
+       float vent=(1.-smoothstep(.20,.24,abs(r-11.53)))*(1.-smoothstep(.19,.22,abs(spoke)))*narrowLine(fract(r*22.)-.5,.10);
+       float lug=1.-smoothstep(.035,.058,length(vec2(r-12.13,abs(spoke)-.11)));
+       float trace=narrowLine(r-10.46,.012)*(1.-narrowLine(spoke,.52));
+       metal*=1.-.52*recess-.33*vent;
+       metal+=lug*vec3(.025,.035,.044)*penumbra+trace*vec3(.006,.021,.029)*penumbra;
        metal+=strip*vec3(.025,.105,.15)+innerStrip*vec3(.010,.04,.06)*penumbra;
        gl_FragColor=vec4(max(metal,vec3(0.)),1.);
        #include <colorspace_fragment>
       }`}/>
   </mesh>
+  {/* Low-profile deck service insets, physically raised by a few cm. */}
+  {Array.from({length:16},(_,i)=>{
+   const a=i*Math.PI/8,r=12.38;
+   return <group key={i} position={[r*Math.sin(a),floorY+.025,-r*Math.cos(a)]} rotation={[0,-a,0]}>
+    <RoundedBox args={[.71,.045,.30]} radius={.018} smoothness={2} raycast={()=>{}}><meshPhysicalMaterial color="#172631" roughness={.44} metalness={.54}/></RoundedBox>
+    {[-.24,.24].map(x=><mesh key={x} position={[x,.025,0]} raycast={()=>{}}><boxGeometry args={[.045,.013,.17]}/><meshStandardMaterial color="#507f96" emissive="#2b5b75" emissiveIntensity={.18}/></mesh>)}
+   </group>;
+  })}
   {/* Low brushed-metal plinth meets the original pedestal at the floor. */}
   <mesh position={[0,-3.11,0]} raycast={()=>{}}>
    <cylinderGeometry args={[6.93,7.36,.25,128]}/>
@@ -545,7 +596,7 @@ export default function CosmicRoom({angle,children,three=false}:{angle:number;ch
   <directionalLight position={[-6,8,4]} color="#c6e4ff" intensity={2.1}/>
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>
   <CosmicBackdrop angle={angle} planet={planet} phoneLandscape={phoneLandscape}/>
-  {phoneLandscape&&<CosmicLandscapeDeck/>}
+  {phoneLandscape&&<><CosmicLandscapeDeck/><CosmicLandscapeWindow angle={angle}/></>}
   <CrystalTable planet={planet} three={three} phoneLandscape={phoneLandscape}/>
   <EarthGlobe/>
   <group scale={[classicBoardScale,1,classicBoardScale]}>{!three&&<><CosmicFrame planet={planet}/><CosmicPieceMirror/></>}{children}</group>
