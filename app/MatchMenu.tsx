@@ -614,25 +614,24 @@ const css = `
 .match .arena-capture-list p{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:5px 0}
 .match .arena-capture-list strong{font:600 13px Arial,sans-serif}
 .match .arena-capture-list span{font-size:20px;line-height:1.5}
-/* Tall portrait: use the lower letterbox, with room for persistent clocks.
-   Short/square viewports fall back to the same panel in ordinary page flow. */
-@media (orientation:portrait) and (max-width:760px) and (min-height:640px) and (max-aspect-ratio:3/4),
-       (orientation:portrait) and (pointer:coarse) and (max-width:1100px) and (min-height:640px) and (max-aspect-ratio:3/4){
-  .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:11;
-    left:max(5px,env(safe-area-inset-left));right:max(5px,env(safe-area-inset-right));
-    top:calc(50dvh + 50vw / var(--match-frame-aspect) + 6px);
-    max-height:calc(50dvh - 50vw / var(--match-frame-aspect) - 46px);
-    margin:0!important;overflow:auto;border-radius:10px;font:13px/1.35 Arial,sans-serif;background:#19141bed}
+/* Portrait match options are an expandable overlay inside the unchanged
+   original image, not a row in either empty colour band. */
+@media (orientation:portrait) and (max-width:1100px){
+  .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:12;
+    left:calc(50vw - min(61px,21vw));right:auto;bottom:calc(max(0px,50dvh - 50vw / var(--match-frame-aspect)) + 40px);
+    width:min(122px,42vw);max-height:calc(min(100dvh,100vw / var(--match-frame-aspect)) - 96px);
+    margin:0!important;overflow:auto;border-radius:9px;font:12px/1.35 Arial,sans-serif;background:#19141bed}
   .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
   .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
   .arena-match-dock[data-started=true] .bar button{display:none}
-  .arena-match-dock[data-started=true] .strip{display:grid;grid-template-columns:repeat(6,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
+  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 12px/1.2 Arial,sans-serif;min-height:44px;padding:5px;border:0;border-radius:0;text-align:center}
+  .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,.arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
+  .arena-match-dock[data-started=true][data-dock-expanded=true]{left:5px;width:calc(100vw - 10px)}
+  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(6,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
   .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:3px 4px;white-space:nowrap}
   .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}
   .arena-match-dock[data-started=true] #match-panel{padding:8px}
   .arena-match-dock[data-started=true] #match-panel button{min-height:44px}
-  main:has(>.arena-match-dock[data-started=true]) .arena-zoom,
-  main:has(>.arena-match-dock[data-started=true]) .arena-overhead{top:calc(50% - 50vw / var(--arena-frame-aspect) - 50px);bottom:auto}
 }
 /* Phone landscape: compact expandable overlay in the peripheral scene,
    full-screen actual 3D beneath it. The original central board scale stays. */

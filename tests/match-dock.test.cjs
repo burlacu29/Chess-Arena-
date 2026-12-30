@@ -62,15 +62,15 @@ test("notes persist for the current browser tab on refresh, but a new game has i
  sessionStorage.clear();let ui=mount();try{ui.render(match("local",7));let panel=ui.tab("Notes"),input=panel.querySelector("textarea");text(input,"Remember this opening");assert.equal(input.value,"Remember this opening");assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");}finally{ui.close()}
  ui=mount();try{ui.render(match("local",7));assert.equal(ui.tab("Notes").querySelector("textarea").value,"Remember this opening");ui.render(match("local",8));assert.equal(ui.tab("Notes").querySelector("textarea").value,"");}finally{ui.close()}
 });
-test("responsive dock bounds never encroach on the immutable scene or clocks",()=>{
+test("responsive dock stays within image and never enlarges or shrinks canvas",()=>{
  const matchSource=fs.readFileSync(require.resolve("../app/MatchMenu.tsx"),"utf8"),page=fs.readFileSync(require.resolve("../app/page.tsx"),"utf8"),css=fs.readFileSync(require.resolve("../app/mobile-pwa.css"),"utf8");
  assert.equal((page.match(/<MatchMenu key=\{match.serial\}/g)||[]).length,1);assert.match(page,/<\/section>\s*<MatchMenu key=\{match.serial\}/);
- assert.match(matchSource,/top:calc\(50dvh \+ 50vw \/ var\(--match-frame-aspect\) \+ 6px\)/);
- assert.match(matchSource,/max-height:calc\(50dvh - 50vw \/ var\(--match-frame-aspect\) - 46px\)/);
+ assert.match(matchSource,/bottom:calc\(max\(0px,50dvh - 50vw \/ var\(--match-frame-aspect\)\) \+ 40px\)/);
+ assert.match(matchSource,/max-height:calc\(min\(100dvh,100vw \/ var\(--match-frame-aspect\)\) - 96px\)/);
  assert.match(matchSource,/width:min\(190px,max\(70px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)\)/);
  assert.match(matchSource,/data-dock-expanded=false\] \.strip/);assert.match(matchSource,/data-dock-expanded=true\] \.strip/);
  assert.match(css,/\[data-chrome-visible="false"\] >\.match/);assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
- for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const bottom=(h+w/aspect)/2,top=bottom+6,height=(h-w/aspect)/2-46;assert.ok(top>bottom&&height>=44&&top+height<=h-40);}
+ for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const frameH=w/aspect,frameTop=(h-frameH)/2,frameBottom=frameTop+frameH,dockBottom=frameBottom-40,dockHeight=frameH-96;assert.ok(dockBottom<frameBottom&&dockHeight>=44&&dockBottom-dockHeight>=frameTop+56-1e-8);}
  for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(190,Math.max(70,(w-h*aspect)/2-10));assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
 });
 

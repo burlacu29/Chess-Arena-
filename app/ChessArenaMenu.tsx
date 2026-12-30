@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import type {ColorChoice} from "./GameModes";
-type MenuProps = { newGameRequest?:number; onPlayAI?:(color:ColorChoice)=>boolean; onTwoPlayers?:(color:ColorChoice)=>boolean; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; settings?:ReactNode; modeLabel?:string };
+type MenuProps = { newGameRequest?:number; onPlayAI?:(color:ColorChoice)=>boolean; onTwoPlayers?:(color:ColorChoice)=>boolean; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; onTournamentPreview?:()=>void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
@@ -20,7 +20,7 @@ const gameEntries = [
   { icon: "♜", title: "Play for Money (preview)", action: "money" },
 ];
 
-export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,settings,modeLabel }: MenuProps) {
+export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,onTournamentPreview,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [showSettings,setShowSettings]=useState(false);
@@ -48,6 +48,7 @@ export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,
       tournaments: "chess-tournaments",
     };
     if (ids[action]) {
+      if(action==="tournaments")onTournamentPreview?.();
       document.getElementById(ids[action])?.scrollIntoView({ behavior: "smooth", block: "start" });
       setNotice("");
     } else {

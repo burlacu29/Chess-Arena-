@@ -99,7 +99,7 @@ test("only the portrait margins receive standalone fixed multi-stop gradients fo
  const block=css.split("/* Portrait letterbox only:")[1].split(".arena-color-picker")[0];
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/data-arena-theme=\{style\}/);
- assert.match(block,/@media \(orientation:portrait\) and \(max-width:760px\),\s*\(orientation:portrait\) and \(pointer:coarse\) and \(max-width:1100px\)/);
+ assert.match(block,/@media \(orientation:portrait\) and \(max-width:1100px\)/);
  assert.doesNotMatch(block,/orientation:landscape|url\(|background-image\s*:|\.arena-scene/);
  const palettes=[...block.matchAll(/data-arena-theme="(classic|futuristic|zen|cosmic|yin|arabic)"\]\{--portrait-edge:(#[0-9a-f]{6});--portrait-glow:(#[0-9a-f]{6});\}/g)];
  assert.equal(palettes.length,6);assert.equal(new Set(palettes.map(p=>p[1])).size,6);
@@ -150,4 +150,21 @@ test("landscape has no letterbox, uses full genuine render viewport; portrait st
  assert.doesNotMatch(portrait,/url\(|transform\s*:|animation\s*:|transition\s*:|portrait-(top|bottom)-samples|edge-sampled|data-zoom|data-orbit/);
  assert.doesNotMatch(page,/PortraitEdgeSampler|portrait-(top|bottom)-samples|portraitEdgeSampled|readPortraitEdges/);
  assert.equal(fs.existsSync(path.join(app,"PortraitEdgeSampler.tsx")),false);
+});
+
+test("mobile colour bands are completely inert; actual full-width original frame contains menus and clocks",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ const overlay=css.split("/* Mobile controls overlay the actual image")[1].split("/* Portrait letterbox only:")[0];
+ assert.match(overlay,/\.arena-main>\.arena-header,\.arena-main>\.arena-return,\.arena-main>\.arena-details-link/);
+ assert.match(overlay,/\.arena-main>\.arena-match-dock\[data-started="false"\]\{display:none!important/);
+ assert.match(overlay,/height:100dvh!important;max-height:100dvh!important;overflow:hidden!important/);
+ assert.match(overlay,/top:calc\(var\(--arena-frame-edge\) \+ 5px\)!important/);
+ assert.match(overlay,/bottom:calc\(var\(--arena-frame-edge\) \+ 5px\)!important/);
+ assert.match(overlay,/max-height:calc\(var\(--arena-frame-height\) - 58px\)!important/);
+ for(const [w,h] of [[320,640],[393,873],[430,932],[980,1960]])for(const aspect of [1.26,1.38]){
+  const canvas=Math.min(h,w/aspect),top=(h-canvas)/2,bottom=top+canvas;
+  assert.ok(Math.abs(w-canvas*aspect)<1e-8);assert.ok(top+5>=top&&top+49<=bottom);
+  assert.ok(bottom-5>=top&&bottom-5-44>=top);
+  assert.ok(top+5+44+4+(canvas-58)<=bottom);
+ }
 });

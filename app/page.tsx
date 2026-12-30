@@ -1269,6 +1269,7 @@ const {game, selected, play} = match;
  const boardSide=!match.watch||match.mode==="ai"?match.humanSide:perspective.side;
 const [fee, setFee] = useState("20");
 const [moneyFormat,setMoneyFormat]=useState<"human"|"ai">("human");
+const [previewPanel,setPreviewPanel]=useState<"money"|"tournaments"|null>(null);
 const [stake, setStake] = useState("100");
 const stakeAmount = Number(stake);
 const validStake = stake.trim() !== "" && Number.isFinite(stakeAmount) && stakeAmount > 0;
@@ -1334,7 +1335,7 @@ fontFamily: "Arial, sans-serif"
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onTwoHumansAI={()=>chooseMode("three-coop-ai",true)} onMoneyPreview={setMoneyFormat} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onTwoHumansAI={()=>chooseMode("three-coop-ai",true)} onMoneyPreview={format=>{setMoneyFormat(format);setPreviewPanel("money");}} onTournamentPreview={()=>setPreviewPanel("tournaments")} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
   </div>
   <div className="arena-style-slot" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1540,7 +1541,8 @@ fontFamily: "Arial, sans-serif"
   </section>
 
 
-  <section id="play-for-money" style={panel}>
+  <section id="play-for-money" data-preview-open={previewPanel==="money"} style={panel}>
+    <button className="arena-preview-close" type="button" onClick={()=>setPreviewPanel(null)} aria-label="Close preview">×</button>
     <h2>♟ Play for Money</h2>
     <p style={{ color: "#c1a9d7" }}>Preview only — real-money matches and payments are not enabled.</p>
     <p>Selected format: {moneyFormat==="ai"?"Human vs AI":"Human vs Human"}. Concept preview only; ordinary games remain completely free.</p>
@@ -1560,7 +1562,8 @@ fontFamily: "Arial, sans-serif"
   </section>
 
 
-  <section id="chess-tournaments" style={panel}>  
+  <section id="chess-tournaments" data-preview-open={previewPanel==="tournaments"} style={panel}>
+    <button className="arena-preview-close" type="button" onClick={()=>setPreviewPanel(null)} aria-label="Close preview">×</button>  
     <h2>🏆 Tournaments</h2>  
     <label>Entry fee (€)</label>  
     <input  
