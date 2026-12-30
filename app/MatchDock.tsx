@@ -2,9 +2,9 @@
 import {useEffect,useState} from "react";
 import type {ThreeSide} from "./ThreeChess";
 
-export const MATCH_TABS=["Moves","Captures","Options","Game Info","Notes","Chat"] as const;
+export const MATCH_TABS=["Moves","Captures","Options","Game Info","Chat"] as const;
 export type MatchTab=typeof MATCH_TABS[number];
-const ICON:Record<MatchTab,string>={Moves:"♞",Captures:"♟",Options:"⚙","Game Info":"ⓘ",Notes:"✎",Chat:"✉"};
+const ICON:Record<MatchTab,string>={Moves:"♞",Captures:"♟",Options:"⚙","Game Info":"ⓘ",Chat:"✉"};
 export const matchHasStarted=(serial:number,moveCount:number)=>serial>0||moveCount>0;
 
 /** A single shared tab strip; landscape can fold it away without losing the open panel. */

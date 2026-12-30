@@ -104,8 +104,9 @@
 .arena-tactical [role=button] {cursor:pointer;}
 .arena-tactical [role=button]:focus-visible {outline:none;filter:brightness(1.3);}
 .arena-overhead {position:absolute;z-index:9;right:5px;bottom:45px;width:44px;min-height:44px;border:1px solid #9a8055;border-radius:8px;background:#1a1620e8;color:#f5ddb0;}
-@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
-  .arena-overhead{left:max(5px,env(safe-area-inset-left));right:auto;top:calc(max(5px,env(safe-area-inset-top)) + 246px);bottom:auto;}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px),
+       (max-width:1100px) and (orientation:landscape) and (max-height:600px){
+  .arena-overhead{left:max(5px,env(safe-area-inset-left));right:auto;top:auto;bottom:48px;}
   .arena-tactical svg {max-width:calc(100% - 96px);}
 }
 
@@ -199,7 +200,8 @@
 }
 @media (orientation:portrait) and (max-width:1100px){
   .classic-stage{--arena-frame-height:min(100dvh,calc(100vw / var(--arena-frame-aspect)));--arena-frame-edge:max(0px,calc((100dvh - var(--arena-frame-height))/2));}
-  .arena-portrait-title{display:block;position:absolute;z-index:2;inset-inline:0;bottom:calc(50dvh + 50vw / var(--arena-frame-aspect) + 8px);text-align:center;pointer-events:none;color:#fff;font:500 clamp(17px,4.4vw,25px)/1.15 Georgia,serif;letter-spacing:.13em;text-shadow:0 2px 6px var(--portrait-edge),0 0 12px var(--portrait-glow);}
+  .arena-portrait-title{display:block;position:absolute;z-index:2;inset-inline:0;bottom:calc(50dvh + 50vw / var(--arena-frame-aspect) + 8px);text-align:center;pointer-events:none;color:#fff;font:600 clamp(24px,7vw,42px)/1.12 Georgia,serif;letter-spacing:.10em;}
+  .arena-portrait-title span{display:inline-block;background:linear-gradient(100deg,color-mix(in srgb,#fff,var(--portrait-edge) 38%) 0%,#fff 48%,color-mix(in srgb,#fff,var(--portrait-glow) 58%) 100%);background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px var(--portrait-edge));}
   .arena-portrait-title::after{content:"";display:block;width:52px;height:2px;margin:4px auto 0;background:linear-gradient(90deg,transparent,var(--portrait-glow),transparent);border-radius:1px;}
   .classic-stage .arena-toolbar{top:calc(var(--arena-frame-edge) + 5px)!important;left:5px!important;right:5px!important;}
   .classic-stage .arena-nav-panel{max-height:calc(var(--arena-frame-height) - 58px)!important;min-width:0;}

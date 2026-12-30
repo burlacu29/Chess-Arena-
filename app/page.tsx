@@ -14,6 +14,7 @@ import {resolveGameColor,type ColorChoice} from "./GameModes";
 import InstallPwa from "./InstallPwa";
 import ArenaClocks from "./ArenaClocks";
 import ArenaResult from "./ArenaResult";
+import StandardTacticalBoard from "./StandardTacticalBoard";
 import {checkmateSummary,threeResultSummary} from "./GameResult";
 import {latestOpponentMove,type HistoricalMove} from "./MatchPersistence";
 import {useArenaChrome} from "./ArenaChrome";
@@ -1332,7 +1333,7 @@ fontFamily: "Arial, sans-serif"
     overflow: style === "zen" ? "hidden" : "visible",  
     border: style === "arabic" ? "1px solid #a68d58" : style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
-    <div className="arena-portrait-title">Cesarena</div>
+    <div className="arena-portrait-title"><span>Cesarena</span></div>
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
@@ -1463,7 +1464,7 @@ fontFamily: "Arial, sans-serif"
           {autoOrbit?"⏸ Stop 3D rotation":"⟳ Slow 3D rotation"}
         </button>
       </div>}
-      <BoardZoomContext.Provider value={viewZoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} inspected={match.threeInspected} play={match.playThree} lastMove={lastOpponent}/>:style === "arabic" ? (
+      <BoardZoomContext.Provider value={viewZoom}>{topView?(three?<TacticalBoard game={match.threeGame} selected={match.threeSelected} inspected={match.threeInspected} play={match.playThree} lastMove={lastOpponent}/>:<StandardTacticalBoard game={game} selected={selected} play={play} orientation={boardSide} lastMove={lastOpponent}/>):style === "arabic" ? (
         <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
           <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/></ArabicRoom></Suspense>
         </Canvas>
@@ -1502,7 +1503,7 @@ fontFamily: "Arial, sans-serif"
  {/* RoyalClassicCameraDepth dezactivat temporar */}
 </Canvas>)}</BoardZoomContext.Provider>
       </div>
-      {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
+      {(topView||match.serial>0||(three?match.threeGame.history().length:game.history().length)>0)&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Switch to 2D view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
       {three&&match.threeInspected&&<span className="arena-last-move-sr" role="status">Opponent options for {match.threeInspected} in the current position: {match.threeGame.inspectMoves(match.threeInspected).map(m=>m.to).join(", ")||"none"}</span>}
       {lastOpponent&&<span className="arena-last-move-sr" role="status">Last opponent move: {lastOpponent.from} to {lastOpponent.to}</span>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>

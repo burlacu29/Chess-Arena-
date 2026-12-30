@@ -9,7 +9,7 @@ import {Contact} from "./FutureRoom";
 import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
-import {ZEN_GARDEN_GRADIENT_GLSL} from "./ZenPanoramaProjection";
+import {ZEN_GARDEN_GRADIENT_GLSL,ZEN_GARDEN_VERTICAL_GLSL,ZEN_GARDEN_SEAM} from "./ZenPanoramaProjection";
 
 const lanternFinish = {color:"#21150f", roughness:.24, metalness:.29, clearcoat:.85, clearcoatRoughness:.10};
 
@@ -849,7 +849,7 @@ export default function Terrace({angle,wide,three=false}:{angle:number;wide:bool
        float longitude=atan(hit.x,-hit.z);
        float continuous=.533+3.*longitude/6.2831853;
        float t=fract(continuous);
-       float y=clamp(.79+(hit.y+3.20)*.058,.001,.999);
+       ${ZEN_GARDEN_VERTICAL_GLSL}
        // Cover the curved trunk with shrubs from the same panorama, keeping the blossoms.
        float u=.94*t;
        ${ZEN_GARDEN_GRADIENT_GLSL}
@@ -859,7 +859,7 @@ export default function Terrace({angle,wide,three=false}:{angle:number;wide:bool
        mask*=1.-smoothstep(edge-.025,edge+.045,y);
        vec3 shrubs=textureGrad(garden,vec2(.49+.85*(u-.115),.08+.73*y),du*vec2(.85,.73),dv*vec2(.85,.73)).rgb;
        c=mix(c,shrubs,mask);
-       if(t<.06)c=mix(textureGrad(garden,vec2(.94+.94*t,y),du,dv).rgb,c,smoothstep(0.,.06,t));
+       if(t<${ZEN_GARDEN_SEAM.toFixed(3)})c=mix(textureGrad(garden,vec2(.94+.94*t,y),du,dv).rgb,c,smoothstep(0.,${ZEN_GARDEN_SEAM.toFixed(3)},t));
        // Keep the entire sharp source panorama. There is deliberately no
        // hazy colour overlay or transparency at the grass/hedge boundary.
        gl_FragColor=vec4(c,1.);

@@ -11,7 +11,7 @@ import { createConditionalLine, conditionalReply, retainConditionalLines, type C
 
 import {isThreeMode,isThreeAI,isThreeAITurn,validMode,type GameMode} from "./GameModes";
 import {MATCH_SESSION_KEY,restoreMatch,type SavedMatch} from "./MatchPersistence";
-import {MatchDockTabs,MatchCaptures,MatchNotes,MatchChat,matchHasStarted,useMatchNotes,type MatchTab} from "./MatchDock";
+import {MatchDockTabs,MatchCaptures,MatchChat,matchHasStarted,type MatchTab} from "./MatchDock";
 import ConditionalPlanner from "./ConditionalPlanner";
 export {isThreeMode,type GameMode} from "./GameModes";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
@@ -422,7 +422,6 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
   const [detail,setDetail]=useState(false),[from,setFrom]=useState(""),[to,setTo]=useState("");
   const [prep,setPrep]=useState(""),[expected,setExpected]=useState(""),[reply,setReply]=useState("");
   const [open,setOpen]=useState<MatchTab|"">(""),[dockExpanded,setDockExpanded]=useState(false);
-  const {notes,setNotes}=useMatchNotes(m.room,m.serial);
   const history=m.threeGame.history({verbose:true});
   const started=matchHasStarted(m.serial,history.length);
   const sides:ThreeSide[]=["w","b","g"];
@@ -470,7 +469,6 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
         </details>
         {m.watch?<p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p>:<>{typeof BroadcastChannel!=="undefined"&&m.room&&<p><a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a></p>}<p>Live in another tab of this browser only.</p></>}
       </>}
-      {open==="Notes"&&<MatchNotes notes={notes} setNotes={setNotes}/>}
       {open==="Chat"&&<MatchChat/>}
     </div>}
   </div>;
@@ -489,7 +487,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
   const [detail,setDetail]=useState("");
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
-  const {notes,setNotes}=useMatchNotes(m.room,m.serial);
   const [comments,setComments]=useState<Record<number,string>>({});
 
   const [notation,setNotation]=useState(false);
@@ -558,7 +555,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
           <>{typeof BroadcastChannel!=="undefined" && m.room && <a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a>}<p>Live in another tab of this browser only.</p></>}
       </>}
       {open==="Chat" && <MatchChat/>}
-      {open==="Notes" && <MatchNotes notes={notes} setNotes={setNotes}/>}
       {open==="Options" && <div className="groups">{groups.map(([group,...items])=>
         <div key={group}><h3>{group}</h3>{items.map(name=><React.Fragment key={name}>
           <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name==="Conditional moves"?"Conditional Moves":name}
@@ -590,7 +586,7 @@ const css = `
 .match button:disabled{opacity:1;color:#b9a991}
 .match button:hover:enabled,.match button[aria-expanded=true]{background:#53391e;color:#fff4d8}
 .match :focus-visible{outline:2px solid #e8bb67;outline-offset:-3px}
-.match .strip{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid #886d425c}
+.match .strip{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid #886d425c}
 .match .strip button{font-size:17px;border:none;border-radius:0;padding:12px 2px}
 .match .strip button span{color:#e8bc78;margin-right:6px}
 .match button[aria-expanded=true]{box-shadow:inset 0 -2px #e8bc78}
@@ -627,7 +623,7 @@ const css = `
   .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 11px/1.2 Arial,sans-serif;min-height:36px;padding:4px 5px;border:0;border-radius:0;text-align:center}
   .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,.arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
   .arena-match-dock[data-started=true][data-dock-expanded=true]{left:5px;width:calc(100vw - 10px)}
-  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(6,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
+  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(5,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
   .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:3px 4px;white-space:nowrap}
   .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}
   .arena-match-dock[data-started=true] #match-panel{padding:8px}
@@ -641,11 +637,11 @@ const css = `
     right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 53px);
     width:min(112px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)));
     max-height:calc(100dvh - max(5px,env(safe-area-inset-top)) - max(5px,env(safe-area-inset-bottom)) - 97px);
-    overflow:auto;margin:0!important;border:1px solid #6f6658;border-radius:7px;font:12px/1.35 Arial,sans-serif;background:#171318ed}
+    overflow:auto;margin:0!important;border:1px solid #b98a38;border-radius:7px;font:12px/1.35 Arial,sans-serif;background:#140c08e8;color:#f3ca79}
   .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
   .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
   .arena-match-dock[data-started=true] .bar button{display:none}
-  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 11px/1.2 Arial,sans-serif;min-height:36px;padding:4px 5px;border:0;border-radius:0;text-align:center}
+  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 11px/1.2 Arial,sans-serif;min-height:28px;padding:3px 4px;border:0;border-radius:0;text-align:center;background:#140c08e8;color:#f3ca79}
   .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,
   .arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
   .arena-match-dock[data-started=true][data-dock-expanded=true]{width:min(190px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)))}

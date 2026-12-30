@@ -40,9 +40,9 @@ test("invalid saved moves, unsupported mode, malformed clock and room never over
  for(const data of [{...initial,moves:["e9"]},{...initial,mode:"bad"},{...initial,clock:{w:-1,b:20,active:"x",since:1}},{...initial,room:"invalid"}])assert.equal(restoreMatch(JSON.stringify(data)),null);
  assert.equal(restoreMatch("!bad JSON"),null);
 });
-test("all six styles use the same markers, storage is local, and spectator does not save",()=>{
+test("all six 3D styles and the alternate 2D view use the same markers, storage is local, and spectator does not save",()=>{
  const page=fs.readFileSync(require.resolve("../app/page.tsx"),"utf8"),match=fs.readFileSync(require.resolve("../app/MatchMenu.tsx"),"utf8");
- assert.equal((page.match(/orientation=\{boardSide\} lastMove=\{lastOpponent\}/g)||[]).length,6);
+ assert.equal((page.match(/orientation=\{boardSide\} lastMove=\{lastOpponent\}/g)||[]).length,7);
  assert.match(page,/name="Last opponent move"/);assert.match(page,/raycast=\{\(\)=>null\} renderOrder=\{11\}/);
  assert.match(match,/sessionStorage.setItem\(MATCH_SESSION_KEY,JSON.stringify\(data\)\)/);
  assert.match(match,/if\(!room\|\|watch\)return;\s*try\{\s*const data:SavedMatch/);

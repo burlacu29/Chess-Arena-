@@ -26,7 +26,7 @@ function tabs(host){return [...host.querySelectorAll("#match-tab-strip button")]
 
 test("real React match dock appears only after session starts or a legal first move, with exact approved order",()=>{
  const ui=mount();try{ui.render(match());assert.equal(ui.host.querySelector("#match-tab-strip"),null);assert.equal(ui.host.querySelector(".arena-dock-toggle"),null);
- ui.render(match("local",1));assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);assert.deepEqual([...MATCH_TABS],["Moves","Captures","Options","Game Info","Notes","Chat"]);
+ ui.render(match("local",1));assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);assert.deepEqual([...MATCH_TABS],["Moves","Captures","Options","Game Info","Chat"]);
  assert.equal(ui.host.querySelector(".arena-match-dock").dataset.started,"true");assert.equal(ui.host.querySelector("#match-panel"),null);
  ui.click(".arena-dock-toggle");assert.equal(ui.host.querySelector(".arena-match-dock").dataset.dockExpanded,"true");
  ui.tab("Moves");assert.match(ui.host.querySelector("#match-panel").textContent,/No moves yet/);ui.tab("Moves");assert.equal(ui.host.querySelector("#match-panel"),null);
@@ -45,7 +45,7 @@ test("two-player and AI panels use actual history/captures, settings, and honest
   panel=ui.tab("Chat");assert.match(panel.textContent,/cross-device multiplayer and chat are not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
  }finally{ui.close()}}
 });
-test("all three-player modes expose the identical six interactive tabs with third-army captures and real status",()=>{
+test("all three-player modes expose the identical five interactive tabs with third-army captures and real status",()=>{
  const three=new ThreeChess({pieces:{"0:e1":{type:"k",color:"w"},"1:e1":{type:"k",color:"b"},"2:e1":{type:"k",color:"g"},"0:f3":{type:"r",color:"w"},"1:c3":{type:"p",color:"g",pawnDir:-1,moved:true}}});
  three.move({from:"0:f3",to:"1:c3"});
  for(const mode of ["three","three-ai","three-coop-ai"]){const ui=mount();try{ui.render(match(mode,3,new Chess(),three),"wide");
@@ -54,13 +54,13 @@ test("all three-player modes expose the identical six interactive tabs with thir
   panel=ui.tab("Captures");assert.match(panel.textContent,/White captured\s*♟/);assert.match(panel.textContent,/Third captured\s*—/);
   panel=ui.tab("Options");const settings=[...panel.querySelectorAll("button")].find(b=>b.textContent.includes("Game settings"));assert.ok(settings);ui.click(settings);assert.ok(panel.querySelector('[aria-label="Game mode settings"]'));
   panel=ui.tab("Game Info");assert.match(panel.textContent,/96-cell chess/);assert.match(panel.textContent,/1 moves/);assert.match(panel.textContent,/Third/);
-  panel=ui.tab("Notes");assert.ok(panel.querySelector('textarea[aria-label="Personal match notes"]'));
+  assert.equal(tabs(ui.host).includes("Notes"),false);
   panel=ui.tab("Chat");assert.match(panel.textContent,/not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
  }finally{ui.close()}}
 });
-test("notes persist for the current browser tab on refresh, but a new game has its own blank notes",()=>{
- sessionStorage.clear();let ui=mount();try{ui.render(match("local",7));let panel=ui.tab("Notes"),input=panel.querySelector("textarea");text(input,"Remember this opening");assert.equal(input.value,"Remember this opening");assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");}finally{ui.close()}
- ui=mount();try{ui.render(match("local",7));assert.equal(ui.tab("Notes").querySelector("textarea").value,"Remember this opening");ui.render(match("local",8));assert.equal(ui.tab("Notes").querySelector("textarea").value,"");}finally{ui.close()}
+test("Notes tab removed for all modes but previously saved note data remains untouched",()=>{
+ sessionStorage.clear();sessionStorage.setItem("cesarena-match-notes:test-room:7","Remember this opening");
+ const ui=mount();try{for(const mode of ["local","ai","three","three-ai","three-coop-ai"]){ui.render(match(mode,7));assert.equal(tabs(ui.host).includes("Notes"),false);assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");}ui.render(match("local",8));assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:8"),null);}finally{ui.close()}
 });
 test("portrait dock below image and landscape slim dock inside scene never resize canvas",()=>{
  const matchSource=fs.readFileSync(require.resolve("../app/MatchMenu.tsx"),"utf8"),page=fs.readFileSync(require.resolve("../app/page.tsx"),"utf8"),css=fs.readFileSync(require.resolve("../app/mobile-pwa.css"),"utf8");
@@ -110,6 +110,16 @@ test("Guest New Game launches one human versus two AI and hides two-humans optio
  act(()=>[...host.querySelectorAll("button")].find(b=>b.textContent.includes("New Game")).click());
  const buttons=[...host.querySelectorAll("button")];assert.equal(buttons.filter(b=>b.textContent.includes("1 Human vs 2 AI")).length,1);assert.equal(buttons.some(b=>b.textContent.includes("2 Humans vs AI")),false);
  act(()=>buttons.find(b=>b.textContent.includes("1 Human vs 2 AI")).click());assert.equal(started,1);
+ }finally{act(()=>root.unmount());host.remove();}
+});
+test("standard 2D board uses same game, legal move callback and current orientation across view switches",()=>{
+ const Board=require("../app/StandardTacticalBoard.tsx").default,g=new Chess();let selected=null,side="w";
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
+ const play=cell=>{if(g.get(cell)?.color===g.turn())selected=cell;else if(selected){g.move({from:selected,to:cell});selected=null;}};
+ const render=()=>act(()=>root.render(React.createElement(Board,{game:g,selected,play,orientation:side,lastMove:g.history({verbose:true}).at(-1)})));
+ const click=cell=>act(()=>host.querySelector('[data-cell="'+cell+'"]').dispatchEvent(new dom.window.MouseEvent("click",{bubbles:true})));
+ try{render();assert.equal(host.querySelectorAll("[data-cell]").length,64);assert.equal(host.querySelector("[data-cell]").dataset.cell,"a8");click("e2");render();assert.equal(host.querySelector('[data-cell="e4"]').dataset.target,"true");click("e4");render();assert.deepEqual(g.history(),["e4"]);assert.match(host.querySelector('[data-cell="e4"]').getAttribute("aria-label"),/white pawn/);
+ act(()=>root.render(null));assert.deepEqual(g.history(),["e4"]);side="b";render();assert.equal(host.querySelector("[data-cell]").dataset.cell,"h1");assert.match(host.querySelector('[data-cell="e4"]').getAttribute("aria-label"),/white pawn/);
  }finally{act(()=>root.unmount());host.remove();}
 });
 test("live AI controller pauses during planning, resumes, and executes only the matching legal branch",async()=>{

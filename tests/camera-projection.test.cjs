@@ -293,3 +293,13 @@ test("Zen panorama texel footprint stays finite and rotation-invariant even acro
  assert.match(source,/sakura-orbit\.png/);assert.match(source,/textureGrad\(garden,vec2\(u,y\),du,dv\)/);assert.match(source,/const backdrop=useMemo\(\(\)=>\{const map=garden\.clone\(\)/);
  assert.doesNotMatch(source,/dFdx\(continuous\)|dFdy\(continuous\)/);
 });
+
+test("Zen vertical panorama edges never clamp to a repeated texel and keep central view exactly",()=>{
+ const {zenGardenY,zenGardenGradient,ZEN_GARDEN_VERTICAL_GLSL,ZEN_GARDEN_SEAM}=require("../app/ZenPanoramaProjection.ts");
+ const y=(raw)=>({x:0,y:(raw-.79)/.058-3.2,z:26.3});
+ for(const raw of [.12,.16,.3,.5,.7,.88])near(zenGardenY(y(raw)),raw);
+ const edges=[-.4,-.3,-.2,-.12,-.05,0,.03,.1,.12,.88,.95,1,1.05,1.12,1.2,1.3,1.4];
+ let last=0;
+ for(const raw of edges){const v=zenGardenY(y(raw));assert.ok(v>last&&v<1);last=v;const d={x:0,y:.0001,z:0};near(zenGardenGradient(y(raw),d).v,zenGardenY({...y(raw),y:y(raw).y+d.y})-v,2e-8);}
+ assert.ok(ZEN_GARDEN_SEAM<.03);assert.doesNotMatch(ZEN_GARDEN_VERTICAL_GLSL,/clamp\(/);
+});

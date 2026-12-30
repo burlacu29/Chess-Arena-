@@ -166,14 +166,23 @@ test("mobile full-width frame keeps menus and clocks while title and match dock 
  }
 });
 
-test("portrait only title is modest, white and themed; landscape hides title",()=>{
+test("portrait only title has three graduated colors with larger type; landscape hides title",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
- assert.match(page,/<div className="arena-portrait-title">Cesarena<\/div>/);
+ assert.match(page,/<div className="arena-portrait-title"><span>Cesarena<\/span><\/div>/);
  assert.match(css,/\.arena-portrait-title\{display:none;\}/);
  const title=css.split(".arena-portrait-title{display:block;")[1].split("}")[0];
  assert.match(title,/bottom:calc\(50dvh \+ 50vw \/ var\(--arena-frame-aspect\) \+ 8px\)/);
- assert.match(title,/color:#fff;font:500 clamp\(17px,4.4vw,25px\)/);
- assert.match(title,/var\(--portrait-edge\).*var\(--portrait-glow\)/);
+ assert.match(title,/color:#fff;font:600 clamp\(24px,7vw,42px\)/);
+ assert.match(css,/\.arena-portrait-title span\{.*linear-gradient\(100deg,color-mix\(in srgb,#fff,var\(--portrait-edge\) 38%\) 0%,#fff 48%,color-mix\(in srgb,#fff,var\(--portrait-glow\) 58%\) 100%\)/);
  assert.match(page,/onOneHumanTwoAI=\{\(\)=>chooseMode\("three-ai",true\)\}/);
  assert.match(page,/includeCoopAI=\{false\}/);
+});
+
+test("2D toggle operates on all ongoing match modes, landscape controls share Guest colors",()=>{
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8"),dock=fs.readFileSync(path.join(app,"MatchMenu.tsx"),"utf8");
+ assert.match(page,/topView\?\(three\?<TacticalBoard.*:<StandardTacticalBoard game=\{game\} selected=\{selected\} play=\{play\} orientation=\{boardSide\}/);
+ assert.match(page,/topView\|\|match.serial>0\|\|\(three\?match.threeGame.history\(\).length:game.history\(\).length\)>0/);
+ assert.match(page,/onClick=\{\(\)=>\{setTopView\(v=>!v\);setAutoOrbit\(false\);setOrbitMenu\(null\);\}\}/);
+ const landscape=dock.split("/* Phone landscape:")[1].split("/* Deliberately opened hypothetical planner")[0];
+ assert.match(landscape,/min-height:28px;.*background:#140c08e8;color:#f3ca79/);
 });
