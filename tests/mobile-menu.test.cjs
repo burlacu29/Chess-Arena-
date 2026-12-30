@@ -94,7 +94,7 @@ test("mobile contains the original laptop canvas without extending the 3D scene 
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });
 
-test("only the portrait margins receive actual multi-stop gradients for every royal theme",()=>{
+test("only the portrait margins receive standalone fixed multi-stop gradients for every royal theme",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  const block=css.split("/* Portrait letterbox only:")[1].split(".arena-color-picker")[0];
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
@@ -107,8 +107,8 @@ test("only the portrait margins receive actual multi-stop gradients for every ro
  for(const palette of palettes)assert.notEqual(palette[2],palette[3]);
  assert.match(block,/height:max\(0px,calc\(50% - 50vw \/ var\(--arena-frame-aspect\)\)\)/);
  assert.match(block,/pointer-events:none/);
- assert.match(block,/::before\{top:0;background:linear-gradient\(to bottom,var\(--portrait-edge\),var\(--portrait-mid\) 46%,var\(--portrait-shadow\) 62%,var\(--portrait-glow\)\)/);
- assert.match(block,/::after\{bottom:0;background:linear-gradient\(to top,var\(--portrait-edge\),var\(--portrait-mid\) 46%,var\(--portrait-shadow\) 62%,var\(--portrait-glow\)\)/);
+ assert.match(block,/::before\{top:0;background:linear-gradient\(to bottom,var\(--portrait-static-stops\)\)/);
+ assert.match(block,/::after\{bottom:0;background:linear-gradient\(to top,var\(--portrait-static-stops\)\)/);
  assert.deepEqual(Object.fromEntries(palettes.map(p=>[p[1],p.slice(2)])),{classic:["#341503","#96440f"],futuristic:["#02132e","#1a3268"],zen:["#162900","#3a5e04"],cosmic:["#000409","#092239"],yin:["#353535","#84919f"],arabic:["#38271f","#b2987d"]});
  // The two independent gradient bands exactly fill only the existing empty
  // space, including the wider Zen full view. Nothing covers the board.
@@ -140,11 +140,14 @@ test("mobile zoom is gesture-only, the read-only percentage does not cover touch
  assert.match(page,/<ArenaClocks clock=\{match.clock\}/);
 });
 
-test("landscape has no letterbox, uses full genuine render viewport; portrait samples rendered edges",()=>{
+test("landscape has no letterbox, uses full genuine render viewport; portrait stays independently static",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  const landscape=css.split("/* Landscape: the full viewport")[1].split("/* Portrait letterbox only:")[0];
  assert.match(landscape,/width:100%!important;height:100%!important;aspect-ratio:auto!important/);
  assert.match(landscape,/::before,\.classic-stage::after\{display:none!important/);
- assert.equal((page.match(/<PortraitEdgeSampler\s*\/>/g)||[]).length,5);
- assert.match(css,/var\(--portrait-top-samples\)/);assert.match(css,/var\(--portrait-bottom-samples\)/);
+ const portrait=css.split("/* Portrait letterbox only:")[1].split(".arena-color-picker")[0];
+ const stops=portrait.match(/--portrait-static-stops:([^;]+)/)[1];assert.equal((stops.match(/\d+%\)?(?=\s+\d+%|,|$)/g)||[]).filter(s=>!s.endsWith(")")).length,8);
+ assert.doesNotMatch(portrait,/url\(|transform\s*:|animation\s*:|transition\s*:|portrait-(top|bottom)-samples|edge-sampled|data-zoom|data-orbit/);
+ assert.doesNotMatch(page,/PortraitEdgeSampler|portrait-(top|bottom)-samples|portraitEdgeSampled|readPortraitEdges/);
+ assert.equal(fs.existsSync(path.join(app,"PortraitEdgeSampler.tsx")),false);
 });

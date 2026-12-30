@@ -190,8 +190,8 @@
   .classic-stage .arena-scene{position:absolute!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;overflow:hidden!important;border-radius:0!important;}
   .classic-stage::before,.classic-stage::after{display:none!important;}
 }
-/* Portrait letterbox only: calibrated scene colours as a fallback; sampled
-   edge gradients after real WebGL rendering, strictly OUTSIDE the canvas. */
+/* Portrait letterbox only: independent static colour gradients, strictly
+   OUTSIDE the original unchanged canvas. No rendering or image sampling. */
 @media (orientation:portrait) and (max-width:760px),
        (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
   /* Actual room palette, never an invented tint. Exact texture pixels:
@@ -205,23 +205,15 @@
   .classic-stage[data-arena-theme="cosmic"]{--portrait-edge:#000409;--portrait-glow:#092239;}
   .classic-stage[data-arena-theme="yin"]{--portrait-edge:#353535;--portrait-glow:#84919f;}
   .classic-stage[data-arena-theme="arabic"]{--portrait-edge:#38271f;--portrait-glow:#b2987d;}
+  /* A standalone fixed colour wash, never a copy/extension of the view.
+     The same eight stops remain identical through zoom, orbit and gameplay. */
   .classic-stage::before,.classic-stage::after{
     content:"";position:absolute;inset-inline:0;pointer-events:none;z-index:0;
     height:max(0px,calc(50% - 50vw / var(--arena-frame-aspect)));
-    --portrait-mid:color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 46%);
-    --portrait-shadow:color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 39%);
+    --portrait-static-stops:var(--portrait-edge) 0%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 12%) 13%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 26%) 28%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 39%) 43%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 52%) 58%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 65%) 73%,color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 82%) 88%,var(--portrait-glow) 100%;
   }
-  .classic-stage::before{top:0;background:linear-gradient(to bottom,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
-  .classic-stage::after{bottom:0;background:linear-gradient(to top,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
-  /* The canvas boundary is transparent to the fade layer, so its adjacent
-     row starts with interpolated colours sampled from the actual rendered
-     sky/wall/garden. Only the empty bands receive this colour wash. */
-  .classic-stage[data-portrait-edge-sampled="true"]::before{
-    background:linear-gradient(to bottom,var(--portrait-edge) 0%,color-mix(in srgb,var(--portrait-edge) 45%,transparent) 48%,transparent 100%),var(--portrait-top-samples);
-  }
-  .classic-stage[data-portrait-edge-sampled="true"]::after{
-    background:linear-gradient(to top,var(--portrait-edge) 0%,color-mix(in srgb,var(--portrait-edge) 45%,transparent) 48%,transparent 100%),var(--portrait-bottom-samples);
-  }
+  .classic-stage::before{top:0;background:linear-gradient(to bottom,var(--portrait-static-stops));}
+  .classic-stage::after{bottom:0;background:linear-gradient(to top,var(--portrait-static-stops));}
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
 .arena-color-picker p{font-size:12px;color:#dfc99c;margin:4px 0;}
