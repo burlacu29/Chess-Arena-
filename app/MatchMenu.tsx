@@ -378,7 +378,7 @@ export function useMatch() {
     clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setThreeInspected(null);setError("");}};
 }
 type Match = ReturnType<typeof useMatch>;
-export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean}) {
+export function GameModeSettings({m,onMode,showModes=true,includeCoopAI=true}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean;includeCoopAI?:boolean}) {
   const buttonStyle=(active:boolean):React.CSSProperties=>({width:"100%",textAlign:"left",display:"block",padding:"9px 10px",margin:"5px 0",borderRadius:7,border:"1px solid "+(active?"#e8bc78":"#806440"),background:active?"#53391e":"#211a15",color:"#f5d69c",cursor:m.watch?"default":"pointer",font:"inherit"});
   return <section aria-label="Game mode settings" style={{padding:8,color:"#f3d9aa"}}>
     {!showModes&&m.mode==="local"&&<p>Both sides are playable. The first move starts the clock.</p>}
@@ -387,7 +387,7 @@ export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode
       <p>Registration and login — coming soon. Guest play remains available.</p>
     </details>}
     {showModes&&<strong style={{display:"block",fontSize:13}}>Game mode</strong>}
-    {showModes&&([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ 1 Human vs AI"},{id:"three",text:"♚ Three players · Local"},{id:"three-coop-ai",text:"♚ 2 Humans vs AI · Three players"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).map(o=>
+    {showModes&&([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ 1 Human vs AI"},{id:"three",text:"♚ Three players · Local"},{id:"three-coop-ai",text:"♚ 2 Humans vs AI · Three players"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).filter(o=>includeCoopAI||o.id!=="three-coop-ai").map(o=>
       <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}
     {m.mode==="local"&&<label style={{display:"block",fontSize:13,marginTop:8}}>Time control · Free local game
       <select aria-label="Time control" disabled={m.watch||m.game.history().length>0} value={m.timeControl} onChange={e=>m.chooseTimeControl(e.target.value as TimeControl)} style={{display:"block",width:"100%",color:"#f5d69c",background:"#211a15",border:"1px solid #806440",padding:7,borderRadius:6,marginTop:5}}>
@@ -614,17 +614,17 @@ const css = `
 .match .arena-capture-list p{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:5px 0}
 .match .arena-capture-list strong{font:600 13px Arial,sans-serif}
 .match .arena-capture-list span{font-size:20px;line-height:1.5}
-/* Portrait match options are an expandable overlay inside the unchanged
-   original image, not a row in either empty colour band. */
+/* Portrait only: compact dock immediately below the original image,
+   independently positioned in the lower static colour band. */
 @media (orientation:portrait) and (max-width:1100px){
   .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:12;
-    left:calc(50vw - min(61px,21vw));right:auto;bottom:calc(max(0px,50dvh - 50vw / var(--match-frame-aspect)) + 40px);
-    width:min(122px,42vw);max-height:calc(min(100dvh,100vw / var(--match-frame-aspect)) - 96px);
-    margin:0!important;overflow:auto;border-radius:9px;font:12px/1.35 Arial,sans-serif;background:#19141bed}
+    left:calc(50vw - min(66px,21vw));right:auto;top:calc(50dvh + 50vw / var(--match-frame-aspect) + 4px);bottom:auto;
+    width:min(132px,42vw);max-height:max(0px,calc(50dvh - 50vw / var(--match-frame-aspect) - 8px));
+    margin:0!important;overflow:auto;border:1px solid #6f6658;border-radius:7px;font:12px/1.35 Arial,sans-serif;background:#171318ed}
   .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
   .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
   .arena-match-dock[data-started=true] .bar button{display:none}
-  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 12px/1.2 Arial,sans-serif;min-height:44px;padding:5px;border:0;border-radius:0;text-align:center}
+  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 11px/1.2 Arial,sans-serif;min-height:36px;padding:4px 5px;border:0;border-radius:0;text-align:center}
   .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,.arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
   .arena-match-dock[data-started=true][data-dock-expanded=true]{left:5px;width:calc(100vw - 10px)}
   .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(6,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
@@ -639,15 +639,16 @@ const css = `
        (orientation:landscape) and (max-width:1100px) and (max-height:600px){
   .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:12;
     right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 53px);
-    width:min(190px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)));
+    width:min(112px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)));
     max-height:calc(100dvh - max(5px,env(safe-area-inset-top)) - max(5px,env(safe-area-inset-bottom)) - 97px);
-    overflow:auto;margin:0!important;border-radius:9px;font:12px/1.35 Arial,sans-serif;background:#19141bed}
+    overflow:auto;margin:0!important;border:1px solid #6f6658;border-radius:7px;font:12px/1.35 Arial,sans-serif;background:#171318ed}
   .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
   .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
   .arena-match-dock[data-started=true] .bar button{display:none}
-  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 12px/1.2 Arial,sans-serif;min-height:44px;padding:6px;border:0;border-radius:0;text-align:center}
+  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 11px/1.2 Arial,sans-serif;min-height:36px;padding:4px 5px;border:0;border-radius:0;text-align:center}
   .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,
   .arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
+  .arena-match-dock[data-started=true][data-dock-expanded=true]{width:min(190px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)))}
   .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(55px,100%),1fr))}
   .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:4px 2px;overflow-wrap:anywhere}
   .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}

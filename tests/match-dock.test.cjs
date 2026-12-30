@@ -62,16 +62,16 @@ test("notes persist for the current browser tab on refresh, but a new game has i
  sessionStorage.clear();let ui=mount();try{ui.render(match("local",7));let panel=ui.tab("Notes"),input=panel.querySelector("textarea");text(input,"Remember this opening");assert.equal(input.value,"Remember this opening");assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");}finally{ui.close()}
  ui=mount();try{ui.render(match("local",7));assert.equal(ui.tab("Notes").querySelector("textarea").value,"Remember this opening");ui.render(match("local",8));assert.equal(ui.tab("Notes").querySelector("textarea").value,"");}finally{ui.close()}
 });
-test("responsive dock stays within image and never enlarges or shrinks canvas",()=>{
+test("portrait dock below image and landscape slim dock inside scene never resize canvas",()=>{
  const matchSource=fs.readFileSync(require.resolve("../app/MatchMenu.tsx"),"utf8"),page=fs.readFileSync(require.resolve("../app/page.tsx"),"utf8"),css=fs.readFileSync(require.resolve("../app/mobile-pwa.css"),"utf8");
  assert.equal((page.match(/<MatchMenu key=\{match.serial\}/g)||[]).length,1);assert.match(page,/<\/section>\s*<MatchMenu key=\{match.serial\}/);
- assert.match(matchSource,/bottom:calc\(max\(0px,50dvh - 50vw \/ var\(--match-frame-aspect\)\) \+ 40px\)/);
- assert.match(matchSource,/max-height:calc\(min\(100dvh,100vw \/ var\(--match-frame-aspect\)\) - 96px\)/);
- assert.match(matchSource,/width:min\(190px,max\(70px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)\)/);
+ assert.match(matchSource,/top:calc\(50dvh \+ 50vw \/ var\(--match-frame-aspect\) \+ 4px\)/);
+ assert.match(matchSource,/max-height:max\(0px,calc\(50dvh - 50vw \/ var\(--match-frame-aspect\) - 8px\)\)/);
+ assert.match(matchSource,/width:min\(112px,max\(70px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)\)/);
  assert.match(matchSource,/data-dock-expanded=false\] \.strip/);assert.match(matchSource,/data-dock-expanded=true\] \.strip/);
  assert.match(css,/\[data-chrome-visible="false"\] >\.match/);assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
- for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const frameH=w/aspect,frameTop=(h-frameH)/2,frameBottom=frameTop+frameH,dockBottom=frameBottom-40,dockHeight=frameH-96;assert.ok(dockBottom<frameBottom&&dockHeight>=44&&dockBottom-dockHeight>=frameTop+56-1e-8);}
- for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(190,Math.max(70,(w-h*aspect)/2-10));assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
+ for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const frameH=w/aspect,frameBottom=(h+frameH)/2,dockTop=frameBottom+4,dockHeight=(h-frameH)/2-8;assert.ok(dockTop>frameBottom&&dockHeight>=36&&dockTop+dockHeight<=h-4+1e-8);}
+ for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(112,Math.max(70,(w-h*aspect)/2-10));assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
 });
 
 test("Conditional Moves is always available on own turn and on opponent turn with legal hypothetical board",()=>{
@@ -101,6 +101,16 @@ test("three-player Options exposes real conditional moves for Human vs 2 AI and 
   ui.click([...panel.querySelectorAll("button")].find(b=>b.textContent==="Save conditional reply"));assert.equal(line.expected.length,3);assert.deepEqual(line.reply,{from:"0:d2",to:"0:d3"});
  }
  }finally{ui.close()}}
+});
+test("Guest New Game launches one human versus two AI and hides two-humans option",()=>{
+ const Menu=require("../app/ChessArenaMenu.tsx").default;
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);let started=0;
+ try{act(()=>root.render(React.createElement(Menu,{onOneHumanTwoAI:()=>started++})));
+ act(()=>host.querySelector("nav>button").click());
+ act(()=>[...host.querySelectorAll("button")].find(b=>b.textContent.includes("New Game")).click());
+ const buttons=[...host.querySelectorAll("button")];assert.equal(buttons.filter(b=>b.textContent.includes("1 Human vs 2 AI")).length,1);assert.equal(buttons.some(b=>b.textContent.includes("2 Humans vs AI")),false);
+ act(()=>buttons.find(b=>b.textContent.includes("1 Human vs 2 AI")).click());assert.equal(started,1);
+ }finally{act(()=>root.unmount());host.remove();}
 });
 test("live AI controller pauses during planning, resumes, and executes only the matching legal branch",async()=>{
  const {useMatch}=require("../app/MatchMenu.tsx"),{chooseAIMove}=require("../app/ChessAI.ts");

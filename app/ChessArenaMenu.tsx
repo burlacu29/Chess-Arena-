@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import type {ColorChoice} from "./GameModes";
-type MenuProps = { newGameRequest?:number; onPlayAI?:(color:ColorChoice)=>boolean; onTwoPlayers?:(color:ColorChoice)=>boolean; onThreePlayers?:()=>void; onTwoHumansAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; onTournamentPreview?:()=>void; settings?:ReactNode; modeLabel?:string };
+type MenuProps = { newGameRequest?:number; onPlayAI?:(color:ColorChoice)=>boolean; onTwoPlayers?:(color:ColorChoice)=>boolean; onThreePlayers?:()=>void; onOneHumanTwoAI?:()=>void; onMoneyPreview?:(format:"human"|"ai")=>void; onTournamentPreview?:()=>void; settings?:ReactNode; modeLabel?:string };
 
 const entries = [
   { icon: "♟", title: "New Game", action: "new" },
@@ -16,11 +16,11 @@ const gameEntries = [
   { icon: "♔", title: "Two players", action: "two-players" },
   { icon: "♚", title: "Three players", action: "three-players" },
   { icon: "♞", title: "1 Human vs AI", action: "player-ai" },
-  { icon: "♞", title: "2 Humans vs AI", action: "two-human-ai" },
+  { icon: "♞", title: "1 Human vs 2 AI", action: "one-human-two-ai" },
   { icon: "♜", title: "Play for Money (preview)", action: "money" },
 ];
 
-export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,onThreePlayers,onTwoHumansAI,onMoneyPreview,onTournamentPreview,settings,modeLabel }: MenuProps) {
+export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,onThreePlayers,onOneHumanTwoAI,onMoneyPreview,onTournamentPreview,settings,modeLabel }: MenuProps) {
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [showSettings,setShowSettings]=useState(false);
@@ -41,7 +41,7 @@ export default function ChessArenaMenu({ newGameRequest=0,onPlayAI,onTwoPlayers,
     setExpanded(false);
     if(action==="settings"){setShowSettings(v=>!v);setNotice("");return;}
     setShowSettings(false);
-    if (action === "two-human-ai") { onTwoHumansAI?.(); setNotice(""); return; }
+    if (action === "one-human-two-ai") { onOneHumanTwoAI?.(); setNotice(""); return; }
     if (action === "three-players") { onThreePlayers?.(); setNotice(""); return; }
     if(action==="money-human"||action==="money-ai"){onMoneyPreview?.(action==="money-ai"?"ai":"human");document.getElementById("play-for-money")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
     const ids: Record<string, string> = {

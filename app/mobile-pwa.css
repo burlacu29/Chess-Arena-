@@ -97,16 +97,8 @@
   .arena-perspective,.arena-settings,.arena-main > .match,.arena-main > section:not(.classic-stage) {margin:8px !important;}
 }
 
-/* Zoom changes only the lens; default board, angle and geometry remain intact. */
-.arena-zoom {display:none;pointer-events:none;}
-@media (max-width:760px), (pointer:coarse) and (max-width:1100px){
-  .arena-zoom {position:absolute;left:5px;bottom:45px;z-index:9;display:flex;flex-direction:column;gap:3px;}
-  .arena-zoom .arena-zoom-value{display:grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;height:44px;border:1px solid #9a8055;border-radius:8px;background:#1a1620e8;color:#f5ddb0;font-size:11px;}
-}
-@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
-  .arena-zoom{left:max(5px,env(safe-area-inset-left));top:calc(max(5px,env(safe-area-inset-top)) + 102px);bottom:auto;}
-}
-
+/* Pinch zoom changes the lens without a visible percentage control. */
+.arena-portrait-title{display:none;}
 .arena-tactical {width:100%;height:100%;background:#151312;display:flex;justify-content:center;align-items:center;}
 .arena-tactical svg {width:100%;height:100%;max-width:100%;max-height:100%;}
 .arena-tactical [role=button] {cursor:pointer;}
@@ -131,14 +123,9 @@
   .arena-account-settings summary{min-height:44px;line-height:44px;}
 }
 
-/* Hide only the overlay while the Guest menu or its nested panels are open.
-   The zoom/pan state remains intact and reappears when the menu closes. */
-.classic-stage:has(.arena-nav-panel) .arena-zoom{display:none!important;}
-
 /* Manual cinematic mode: hide controls on board tap without resizing the board or creating
    a permanent reveal tab. A real click/tap on the image reveals them. */
 .arena-main[data-chrome-visible="false"] .arena-toolbar,
-.arena-main[data-chrome-visible="false"] .arena-zoom,
 .arena-main[data-chrome-visible="false"] .arena-overhead,
 .arena-main[data-chrome-visible="false"] .arena-details-link,
 .arena-main[data-chrome-visible="false"] .arena-orbit-popup {display:none!important;pointer-events:none!important;}
@@ -159,7 +146,6 @@
   .arena-scene{border-radius:0!important;}
   .arena-toolbar{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important;right:max(5px,env(safe-area-inset-right))!important;z-index:20!important;}
   .arena-clocks{inset:auto max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));justify-content:space-between;}
-  .arena-zoom{bottom:56px;}
   .arena-perspective,.arena-settings,.arena-main >.match,.arena-main >section:not(.classic-stage){margin:8px!important;}
 }
 @media (max-width:760px),(pointer:coarse) and (max-width:1100px){
@@ -213,11 +199,13 @@
 }
 @media (orientation:portrait) and (max-width:1100px){
   .classic-stage{--arena-frame-height:min(100dvh,calc(100vw / var(--arena-frame-aspect)));--arena-frame-edge:max(0px,calc((100dvh - var(--arena-frame-height))/2));}
+  .arena-portrait-title{display:block;position:absolute;z-index:2;inset-inline:0;bottom:calc(50dvh + 50vw / var(--arena-frame-aspect) + 8px);text-align:center;pointer-events:none;color:#fff;font:500 clamp(17px,4.4vw,25px)/1.15 Georgia,serif;letter-spacing:.13em;text-shadow:0 2px 6px var(--portrait-edge),0 0 12px var(--portrait-glow);}
+  .arena-portrait-title::after{content:"";display:block;width:52px;height:2px;margin:4px auto 0;background:linear-gradient(90deg,transparent,var(--portrait-glow),transparent);border-radius:1px;}
   .classic-stage .arena-toolbar{top:calc(var(--arena-frame-edge) + 5px)!important;left:5px!important;right:5px!important;}
   .classic-stage .arena-nav-panel{max-height:calc(var(--arena-frame-height) - 58px)!important;min-width:0;}
   .classic-stage .arena-clocks{top:auto!important;bottom:calc(var(--arena-frame-edge) + 5px)!important;left:5px!important;right:5px!important;gap:3px;}
   .classic-stage .arena-clock{font-size:11px;padding:4px 6px;}
-  .classic-stage .arena-zoom,.classic-stage .arena-overhead{top:auto!important;bottom:calc(var(--arena-frame-edge) + 50px)!important;}
+  .classic-stage .arena-overhead{top:auto!important;bottom:calc(var(--arena-frame-edge) + 50px)!important;}
   .classic-stage .arena-result-layer{top:var(--arena-frame-edge);bottom:var(--arena-frame-edge);}
   .classic-stage .arena-result-reopen{bottom:calc(var(--arena-frame-edge) + 49px);}
   .arena-main{--preview-aspect:1.26;}

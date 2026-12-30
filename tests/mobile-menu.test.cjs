@@ -7,10 +7,10 @@ test("new game choices are separate from the primary menu",()=>{
   const text=fs.readFileSync(path.join(app,"ChessArenaMenu.tsx"),"utf8");
   const primary=text.split("const entries = [")[1].split("];")[0];
   const sub=text.split("const gameEntries = [")[1].split("];")[0];
-  for(const name of ["Two players","Three players","1 Human vs AI","2 Humans vs AI","Play for Money"]){
+  for(const name of ["Two players","Three players","1 Human vs AI","1 Human vs 2 AI","Play for Money"]){
     assert.ok(!primary.includes(name));assert.ok(sub.includes(name));
   }
-  assert.ok(primary.includes("New Game"));
+  assert.ok(primary.includes("New Game"));assert.doesNotMatch(sub,/2 Humans vs AI/);assert.equal((sub.match(/1 Human vs 2 AI/g)||[]).length,1);
   assert.ok(!primary.includes("Prizes"));assert.ok(!primary.includes("Play Online"));
 });
 test("landscape layout fills viewport with no broad sidebar or title",()=>{
@@ -39,20 +39,20 @@ test("Auto is an extra option of the right-hand style selector, not a separate m
   assert.match(styleSlot,/<option value="__auto">\{autoOrbit\?"Stop auto rotation":"Auto rotation"\}/);
   assert.match(styleSlot,/if\(value==="__auto"\).*e.currentTarget.value=style;return;/);
   assert.doesNotMatch(page,/className="arena-camera-test"|aria-label="360 degree rotation"|aria-label="Reset view"|aria-label="Reset board zoom"|45°/);
-  assert.match(page,/<output className="arena-zoom-value" aria-label="Current board zoom">/);
+  assert.doesNotMatch(page,/arena-zoom-value|Current board zoom/);
   assert.doesNotMatch(page,/aria-label="Zoom (in|out) on pieces"/);
 });
 
-test("guest menu hides zoom overlay without clearing zoom state",()=>{
+test("guest menu and manual gestures retain zoom state without a display",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
- assert.match(css,/\.classic-stage:has\(\.arena-nav-panel\) \.arena-zoom\{display:none!important;\}/);
+ assert.doesNotMatch(css,/arena-zoom-value|\.arena-zoom\b/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/changeZoom\(zoomForPinch\(gesture.zoom,gesture.start.distance,now.distance,MAX_BOARD_ZOOM\)\)/);
  assert.match(page,/panning:zoom>1\.2&&!rotateAfterTap\.current/);
 });
 test("manual board tap hides every overlay and lower match chrome without removing the stage or clocks",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
- for(const name of ["arena-toolbar","arena-zoom","arena-overhead","arena-details-link","arena-header","arena-return","arena-orbit-popup"])assert.ok(css.includes('[data-chrome-visible="false"] .'+name));
+ for(const name of ["arena-toolbar","arena-overhead","arena-details-link","arena-header","arena-return","arena-orbit-popup"])assert.ok(css.includes('[data-chrome-visible="false"] .'+name));
  assert.match(css,/\[data-chrome-visible="false"\] >section:not\(\.classic-stage\)/);
  assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
  const hook=fs.readFileSync(path.join(app,"ArenaChrome.ts"),"utf8");
@@ -129,17 +129,14 @@ test("selection uses a brighter purple overlay for both board sizes without affe
 });
 
 
-test("mobile zoom is gesture-only, the read-only percentage does not cover touches or clocks",()=>{
+test("mobile zoom is gesture-only without any visible percentage",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
- const overlay=page.split('<div className="arena-zoom"')[1].split('</div>')[0];
- assert.doesNotMatch(overlay,/<button|onClick=/);
- assert.match(overlay,/<output className="arena-zoom-value"/);
- assert.match(css,/\.arena-zoom \{display:none;pointer-events:none;\}/);
+ assert.doesNotMatch(page,/className="arena-zoom"|arena-zoom-value|Current board zoom/);
+ assert.doesNotMatch(css,/\.arena-zoom\b/);
  assert.match(page,/changeZoom\(zoomForPinch\(/);
  assert.match(page,/<ArenaClocks clock=\{match.clock\}/);
 });
-
 test("landscape has no letterbox, uses full genuine render viewport; portrait stays independently static",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  const landscape=css.split("/* Landscape: the full viewport")[1].split("/* Portrait letterbox only:")[0];
@@ -152,7 +149,7 @@ test("landscape has no letterbox, uses full genuine render viewport; portrait st
  assert.equal(fs.existsSync(path.join(app,"PortraitEdgeSampler.tsx")),false);
 });
 
-test("mobile colour bands are completely inert; actual full-width original frame contains menus and clocks",()=>{
+test("mobile full-width frame keeps menus and clocks while title and match dock occupy only adjacent bands",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  const overlay=css.split("/* Mobile controls overlay the actual image")[1].split("/* Portrait letterbox only:")[0];
  assert.match(overlay,/\.arena-main>\.arena-header,\.arena-main>\.arena-return,\.arena-main>\.arena-details-link/);
@@ -167,4 +164,16 @@ test("mobile colour bands are completely inert; actual full-width original frame
   assert.ok(bottom-5>=top&&bottom-5-44>=top);
   assert.ok(top+5+44+4+(canvas-58)<=bottom);
  }
+});
+
+test("portrait only title is modest, white and themed; landscape hides title",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/<div className="arena-portrait-title">Cesarena<\/div>/);
+ assert.match(css,/\.arena-portrait-title\{display:none;\}/);
+ const title=css.split(".arena-portrait-title{display:block;")[1].split("}")[0];
+ assert.match(title,/bottom:calc\(50dvh \+ 50vw \/ var\(--arena-frame-aspect\) \+ 8px\)/);
+ assert.match(title,/color:#fff;font:500 clamp\(17px,4.4vw,25px\)/);
+ assert.match(title,/var\(--portrait-edge\).*var\(--portrait-glow\)/);
+ assert.match(page,/onOneHumanTwoAI=\{\(\)=>chooseMode\("three-ai",true\)\}/);
+ assert.match(page,/includeCoopAI=\{false\}/);
 });

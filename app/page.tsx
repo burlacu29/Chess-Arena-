@@ -1332,10 +1332,11 @@ fontFamily: "Arial, sans-serif"
     overflow: style === "zen" ? "hidden" : "visible",  
     border: style === "arabic" ? "1px solid #a68d58" : style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
+    <div className="arena-portrait-title">Cesarena</div>
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onTwoHumansAI={()=>chooseMode("three-coop-ai",true)} onMoneyPreview={format=>{setMoneyFormat(format);setPreviewPanel("money");}} onTournamentPreview={()=>setPreviewPanel("tournaments")} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onOneHumanTwoAI={()=>chooseMode("three-ai",true)} onMoneyPreview={format=>{setMoneyFormat(format);setPreviewPanel("money");}} onTournamentPreview={()=>setPreviewPanel("tournaments")} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode} includeCoopAI={false}/>} />}
   </div>
   <div className="arena-style-slot" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1502,9 +1503,6 @@ fontFamily: "Arial, sans-serif"
 </Canvas>)}</BoardZoomContext.Provider>
       </div>
       {three&&<button type="button" className="arena-overhead" aria-label={topView?"Return to 3D view":"Overhead tactical view"} aria-pressed={topView} onClick={()=>{setTopView(v=>!v);setAutoOrbit(false);setOrbitMenu(null);}}>{topView?"3D":"2D"}</button>}
-      {!topView&&<div className="arena-zoom" aria-label="Board zoom">
-        <output className="arena-zoom-value" aria-label="Current board zoom">{Math.round(zoom*100)}%</output>
-      </div>}
       {three&&match.threeInspected&&<span className="arena-last-move-sr" role="status">Opponent options for {match.threeInspected} in the current position: {match.threeGame.inspectMoves(match.threeInspected).map(m=>m.to).join(", ")||"none"}</span>}
       {lastOpponent&&<span className="arena-last-move-sr" role="status">Last opponent move: {lastOpponent.from} to {lastOpponent.to}</span>}
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>

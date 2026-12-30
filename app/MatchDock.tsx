@@ -11,7 +11,7 @@ export const matchHasStarted=(serial:number,moveCount:number)=>serial>0||moveCou
 export function MatchDockTabs({started,open,expanded,onSelect,onExpand}:{started:boolean;open:MatchTab|"";expanded:boolean;onSelect:(name:MatchTab)=>void;onExpand:()=>void}){
  if(!started)return null;
  return <>
-   <button className="arena-dock-toggle" type="button" aria-controls="match-tab-strip" aria-expanded={expanded} onClick={onExpand}>{expanded?"Close match tabs":"Match tabs"} <span aria-hidden="true">{expanded?"▴":"▾"}</span></button>
+   <button className="arena-dock-toggle" type="button" aria-controls="match-tab-strip" aria-expanded={expanded} onClick={onExpand}>{expanded?"Close options":"Match Options"} <span aria-hidden="true">{expanded?"▴":"▾"}</span></button>
    <div id="match-tab-strip" className="strip" role="group" aria-label="Match tabs">
      {MATCH_TABS.map(name=><button type="button" key={name} aria-expanded={open===name} aria-controls={open===name?"match-panel":undefined} onClick={()=>onSelect(name)}><span aria-hidden="true">{ICON[name]}</span>{name}</button>)}
    </div>
