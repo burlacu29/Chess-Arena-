@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Cesarena – Chess Arena",
-    short_name: "Cesarena",
+    name: "Chess Arena",
+    short_name: "Chess Arena",
     description: "3D chess, local matches and AI opponents",
     lang: "ro",
     start_url: "/",

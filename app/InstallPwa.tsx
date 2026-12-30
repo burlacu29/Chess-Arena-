@@ -53,7 +53,7 @@ export default function InstallPwa() {
   }
   return <div className="pwa-install">
     <button type="button" className="pwa-install-button" onClick={install}
-      aria-expanded={prompt ? undefined : showHelp}>＋ Install Cesarena</button>
+      aria-expanded={prompt ? undefined : showHelp}>＋ Install Chess Arena</button>
     {showHelp && <p role="status" className="pwa-install-help">Open your browser menu → Install app / Add to Home screen. Installation requires a secure HTTPS address. Landscape recommended.</p>}
   </div>;
 }

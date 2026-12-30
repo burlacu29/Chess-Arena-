@@ -3,15 +3,15 @@ import './mobile-pwa.css';
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: 'Chess Arena România',
+  title: 'Chess Arena',
   description: '3D chess, local matches and AI opponents',
-  applicationName: 'Cesarena',
+  applicationName: 'Chess Arena',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/pwa/icon-192.png',
     apple: '/pwa/apple-touch-icon.png',
   },
-  appleWebApp: { capable: true, title: 'Cesarena', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Chess Arena', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

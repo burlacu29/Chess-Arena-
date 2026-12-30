@@ -1350,7 +1350,7 @@ fontFamily: "Arial, sans-serif"
     overflow: style === "zen" ? "hidden" : "visible",  
     border: style === "arabic" ? "1px solid #a68d58" : style === "yin" ? "1px solid #777" : style === "classic" ? "1px solid #916335" : style === "futuristic" ? "1px solid #39859e" : "1px solid #9872bd"
   }}>  
-    <div className="arena-portrait-title"><span>Cesarena</span></div>
+    <div className="arena-portrait-title"><span>Chess Arena</span></div>
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>

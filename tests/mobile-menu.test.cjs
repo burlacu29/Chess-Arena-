@@ -166,7 +166,7 @@ test("mobile full-width frame keeps menus and clocks while title and match dock 
 
 test("portrait only title has three graduated colors with larger type; landscape hides title",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
- assert.match(page,/<div className="arena-portrait-title"><span>Cesarena<\/span><\/div>/);
+ assert.match(page,/<div className="arena-portrait-title"><span>Chess Arena<\/span><\/div>/);
  assert.match(css,/\.arena-portrait-title\{display:none;\}/);
  const title=css.split(".arena-portrait-title{display:block;")[1].split("}")[0];
  assert.match(title,/bottom:calc\(50dvh \+ 50vw \/ var\(--arena-frame-aspect\) \+ 8px\)/);

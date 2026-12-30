@@ -10,6 +10,7 @@ test("manifest provides valid standalone Android icons and both orientations",()
  const mod={exports:{}};
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:mod.exports,module:mod});
  const m=mod.exports.default();
+ assert.equal(m.name,"Chess Arena");assert.equal(m.short_name,"Chess Arena");
  assert.equal(m.display,"standalone");assert.equal(m.orientation,"any");
  assert.equal(m.start_url,"/");assert.equal(m.scope,"/");assert.equal(m.id,"/");
  for(const icon of m.icons){
@@ -39,5 +40,5 @@ test("service worker uses a network-only fresh navigation and never intercepts a
 test("failed navigation shows a reconnect page instead of stale chess code",async()=>{
  let response;
  worker(async()=>{throw Error("offline");})({request:{method:"GET",mode:"navigate",url:"https://cesarena.test/"},respondWith(p){response=p;}});
- const r=await response;assert.equal(r.status,503);assert.equal(r.headers.get("cache-control"),"no-store");assert.match(await r.text(),/No connection/);
+ const r=await response;assert.equal(r.status,503);assert.equal(r.headers.get("cache-control"),"no-store");const html=await r.text();assert.match(html,/No connection/);assert.match(html,/<h1>Chess Arena<\/h1>/);
 });
