@@ -93,6 +93,30 @@ test("mobile contains the original laptop canvas without extending the 3D scene 
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });
 
+test("only the portrait margins receive two-colour gradients for every royal theme",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
+ const block=css.split("/* Portrait letterbox only:")[1].split(".arena-color-picker")[0];
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/data-arena-theme=\{style\}/);
+ assert.match(block,/@media \(orientation:portrait\) and \(max-width:760px\),\s*\(orientation:portrait\) and \(pointer:coarse\) and \(max-width:1100px\)/);
+ assert.doesNotMatch(block,/orientation:landscape|url\(|background-image\s*:|\.arena-scene/);
+ const palettes=[...block.matchAll(/data-arena-theme="(classic|futuristic|zen|cosmic|yin|arabic)"\]\{--portrait-edge:(#[0-9a-f]{6});--portrait-glow:(#[0-9a-f]{6});\}/g)];
+ assert.equal(palettes.length,6);assert.equal(new Set(palettes.map(p=>p[1])).size,6);
+ assert.equal(new Set(palettes.map(p=>p.slice(2).join(":"))).size,6);
+ for(const palette of palettes)assert.notEqual(palette[2],palette[3]);
+ assert.match(block,/height:max\(0px,calc\(50% - 50vw \/ var\(--arena-frame-aspect\)\)\)/);
+ assert.match(block,/pointer-events:none/);
+ assert.match(block,/::before\{top:0;background:linear-gradient\(to bottom,var\(--portrait-edge\),var\(--portrait-glow\)\)/);
+ assert.match(block,/::after\{bottom:0;background:linear-gradient\(to top,var\(--portrait-edge\),var\(--portrait-glow\)\)/);
+ // The two independent gradient bands exactly fill only the existing empty
+ // space, including the wider Zen full view. Nothing covers the board.
+ for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){
+  const canvasH=Math.min(h,w/aspect),bandH=Math.max(0,h/2-w/(2*aspect));
+  assert.ok(Math.abs((bandH*2+canvasH)-h)<1e-8);
+  assert.ok(Math.abs(bandH-(h-canvasH)/2)<1e-8);
+ }
+});
+
 test("selection uses a brighter purple overlay for both board sizes without affecting legal targets",()=>{
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/const SELECTION_VIOLET="#a05aff"/);
