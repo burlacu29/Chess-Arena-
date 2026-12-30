@@ -68,9 +68,8 @@
 .arena-clock[data-active="true"] {border-color:#e4b85d;color:#ffe1a0;box-shadow:0 0 8px #caa25155;}
 .arena-clock time {font-variant-numeric:tabular-nums;font-weight:700;}
 
-/* Landscape uses the entire viewport as the 3D canvas, not two columns.
-   The same perspective camera renders the wider frustum naturally. Compact
-   controls and clocks occupy the outer edges; all other controls stay below. */
+/* Landscape uses the entire viewport as a game shell. The original 3D
+   scene stays inside its laptop aspect ratio; controls occupy the outer edges. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   main.arena-main {position:relative;display:block;padding:0 !important;width:100%;max-width:none !important;min-height:100dvh !important;overflow-x:clip;}
   .arena-header {display:none !important;}
@@ -149,9 +148,10 @@
 .arena-scene:focus-visible {outline:2px solid #e8bb67;outline-offset:-2px;}
 
 
-/* Portrait and landscape use the same actual 3D viewport. The camera fits
-   a canonical perspective into the screen and extends its world-space
-   frustum; never stretch a picture or add a background to fill the screen. */
+/* The mobile shell is full-screen, but the original laptop composition
+   is not extended. Fit the actual 3D canvas, unchanged, inside the available
+   width and height: portrait gets letterbox space; landscape gets side space.
+   These margins are plain, never a repeated, stretched or generated backdrop. */
 @media (orientation:portrait) and (max-width:760px),
        (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
   main.arena-main{position:relative;display:block;padding:0!important;width:100%;max-width:none!important;min-height:100dvh!important;overflow-x:clip;background:#18121a!important;}
@@ -164,10 +164,23 @@
   .arena-perspective,.arena-settings,.arena-main >.match,.arena-main >section:not(.classic-stage){margin:8px!important;}
 }
 @media (max-width:760px),(pointer:coarse) and (max-width:1100px){
-  /* The 3D model itself owns the scene. The old photograph below Classic
-     was stretched independently of the camera in portrait mode. */
+  /* The 3D model itself owns the image. No enlarged copy of Classic's
+     background or independent mobile-only scene outside its canvas. */
   .classic-stage{background-image:none!important;}
-  .arena-scene{position:absolute!important;inset:0;width:100%!important;height:100%!important;}
+}
+@media (orientation:portrait) and (max-width:760px),
+       (orientation:portrait) and (pointer:coarse) and (max-width:1100px),
+       (orientation:landscape) and (pointer:coarse) and (max-height:600px){
+  main.arena-main{background:#18121a!important;}
+  .classic-stage{--arena-frame-aspect:1.26;background:#18121a!important;}
+  .classic-stage[data-scene-aspect="wide"]{--arena-frame-aspect:1.38;}
+  .classic-stage .arena-scene{
+    position:absolute!important;inset:0!important;margin:auto!important;
+    width:min(100%,calc(100dvh * var(--arena-frame-aspect)))!important;
+    height:min(100%,calc(100vw / var(--arena-frame-aspect)))!important;
+    aspect-ratio:var(--arena-frame-aspect)!important;
+    overflow:hidden!important;border-radius:0!important;
+  }
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
 .arena-color-picker p{font-size:12px;color:#dfc99c;margin:4px 0;}

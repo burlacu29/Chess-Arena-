@@ -1325,7 +1325,7 @@ fontFamily: "Arial, sans-serif"
 </header>
 
 
-<section id="arena-board" className="classic-stage" style={{
+<section id="arena-board" className="classic-stage" data-scene-aspect={style === "zen" && wideZen ? "wide" : "standard"} style={{
     position: "relative",  
     height: "auto",
     aspectRatio: style === "zen" && wideZen ? "1.38" : "1.26",

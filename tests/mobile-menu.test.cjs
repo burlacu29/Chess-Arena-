@@ -75,16 +75,21 @@ test("two-player New Game opens the color picker before starting the match",()=>
  assert.match(page,/!three&&match.watch\?<section className="arena-perspective"/);
  assert.match(page,/onNewGame=\{openNewGame\}/);
 });
-test("portrait and landscape fill the real 3D viewport without stretching or duplicate imagery",()=>{
+test("mobile contains the original laptop canvas without extending the 3D scene or background",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
- const block=css.split("/* Portrait and landscape")[1].split(".arena-color-picker")[0];
+ const block=css.split("/* The mobile shell is full-screen")[1].split(".arena-color-picker")[0];
  assert.match(block,/height:100dvh!important/);
  assert.match(block,/padding:0!important/);
- assert.match(block,/aspect-ratio:auto!important/);
  assert.match(block,/background-image:none!important/);
- assert.match(block,/\.arena-scene\{position:absolute!important;inset:0;width:100%!important;height:100%!important/);
- assert.doesNotMatch(block,/background-size:100% 100%/);
+ assert.match(block,/\.classic-stage\{--arena-frame-aspect:1\.26;background:#18121a!important/);
+ assert.match(block,/\[data-scene-aspect="wide"\]\{--arena-frame-aspect:1\.38/);
+ assert.match(block,/position:absolute!important;inset:0!important;margin:auto!important/);
+ assert.match(block,/width:min\(100%,calc\(100dvh \* var\(--arena-frame-aspect\)\)\)!important/);
+ assert.match(block,/height:min\(100%,calc\(100vw \/ var\(--arena-frame-aspect\)\)\)!important/);
+ assert.match(block,/aspect-ratio:var\(--arena-frame-aspect\)!important/);
+ assert.doesNotMatch(block,/background-size:100% 100%|background-image:\s*url/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.match(page,/data-scene-aspect=\{style === "zen" && wideZen \? "wide" : "standard"\}/);
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });
 

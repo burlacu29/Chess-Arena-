@@ -221,3 +221,29 @@ test("the Classic wall artwork uses a fixed world projection, not the current sc
  assert.match(room,/positionBoardCamera\(reference,0,960,960\/1\.26/);
  assert.doesNotMatch(room,/state\.size|width,height/);
 });
+
+// Actual mobile canvas dimensions are a contain-fit of the same original
+// laptop aspect, rather than a tall canvas which reveals extra scenery.
+test("contained phone canvas preserves the full laptop composition, including the corners",()=>{
+ const {zenCameraScale}=require("../app/RoundTable.ts");
+ const themes=[{aspect:1.26,config:options},{aspect:1.26,config:{...options,lockZoomFraming:true}},{aspect:1.38,config:{terrace:true,scale:zenCameraScale,lockZoomFraming:true}}];
+ const viewports=[[320,640],[393,873],[430,932],[873,393],[932,430],[1024,768]];
+ for(const {aspect,config} of themes){
+  const at=(w,h,angle,zoom,pan)=>{const c=new T.PerspectiveCamera();positionBoardCamera(c,angle*Math.PI/180,w,h,{...config,zoom,pan});return c;};
+  for(const [w,h] of viewports){
+   const fitW=Math.min(w,h*aspect),fitH=Math.min(h,w/aspect);
+   near(fitW/fitH,aspect);assert.ok(fitW<=w&&fitH<=h);
+   for(const a of [0,45,90,135,180,270])for(const zoom of [1,1.2,2.2]){
+    const pan={x:.03,y:-.04},laptop=at(960,960/aspect,a,zoom,pan),mobile=at(fitW,fitH,a,zoom,pan);
+    near(laptop.position.distanceTo(mobile.position),0);
+    for(const [x,y] of [[-1,-1],[-1,1],[1,-1],[1,1],[0,0]]){
+     const l=new T.Vector3(x,y,-1).unproject(laptop).sub(laptop.position).normalize();
+     const m=new T.Vector3(x,y,-1).unproject(mobile).sub(mobile.position).normalize();
+     // Legacy integer rounding in standardBoardHeight is at most one CSS
+     // pixel; check the same normalized corner ray within that tolerance.
+     near(l.distanceTo(m),0,.003);
+    }
+   }
+  }
+ }
+});
