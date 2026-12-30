@@ -1514,7 +1514,7 @@ fontFamily: "Arial, sans-serif"
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
       {matchResult&&<ArenaResult key={match.serial} summary={matchResult} onRematch={match.watch?undefined:playRematch}/>}
   </section>
-
+  <MatchMenu key={match.serial} m={match} onMode={chooseMode} onNewGame={openNewGame} sceneFrame={style==="zen"&&wideZen?"wide":"standard"}/>
 
   <button type="button" className="arena-details-link" aria-label="Match controls and settings" onClick={()=>document.getElementById("arena-match-controls")?.scrollIntoView({block:"start"})}>☷</button>
   <div id="arena-match-controls" className="arena-return"><button type="button" onClick={()=>document.getElementById("arena-board")?.scrollIntoView({block:"start"})}>↑ Back to board</button></div>
@@ -1543,7 +1543,7 @@ fontFamily: "Arial, sans-serif"
       <GameModeSettings m={match} onMode={chooseMode}/>
     </details>
   </section>
-  <MatchMenu key={match.serial} m={match} onMode={chooseMode} onNewGame={openNewGame}/>
+
 
   <section id="play-for-money" style={panel}>
     <h2>♟ Play for Money</h2>

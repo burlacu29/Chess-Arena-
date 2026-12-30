@@ -1,0 +1,75 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),ts=require("typescript");
+for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText.replaceAll("import.meta.url","require(\"node:url\").pathToFileURL(__filename).href"),f);
+const {JSDOM}=require("jsdom");
+const dom=new JSDOM("<!doctype html><html><body></body></html>",{url:"https://cesarena.test/"});
+for(const key of ["window","document","HTMLElement","Event","sessionStorage","localStorage","navigator"]){const value=key==="window"?dom.window:dom.window[key];Object.defineProperty(global,key,{value,writable:true,configurable:true});}
+global.IS_REACT_ACT_ENVIRONMENT=true;
+const React=require("react"),{act}=React,{createRoot}=require("react-dom/client");
+const MatchMenu=require("../app/MatchMenu.tsx").default;
+const {MATCH_TABS,matchHasStarted}=require("../app/MatchDock.tsx");
+const {Chess}=require("chess.js"),{ThreeChess}=require("../app/ThreeChess.ts");
+const noop=()=>{};
+function match(mode="local",serial=0,game=new Chess(),threeGame=new ThreeChess()){
+ return {mode,serial,game,threeGame,watch:false,connected:false,locked:false,room:"test-room",turn:"White",message:"White to move",outcome:"",offer:false,error:"",timeControl:"10m",humanSide:"w",threeHumanSide:"w",difficulty:"medium",threeDifficulty:"medium",playerLocked:false,threePlayerLocked:false,threeEditing:false,threeRules:[],rules:[],ruleStatus:"",threeRuleStatus:"",reset:noop,move:noop,moveThree:noop,clear:noop,finish:noop,setOffer:noop,setThreeEdit:noop,chooseTimeControl:noop,setDifficulty:noop,setThreeDifficulty:noop,chooseThreeSide:noop,addRule:noop,addThreeRule:noop,removeRule:noop,removeThreeRule:noop};
+}
+function mount(){
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
+ return {host,render(m,frame="standard"){act(()=>root.render(React.createElement(MatchMenu,{key:m.serial,m,onMode:noop,sceneFrame:frame})))},
+ click(selector){const el=typeof selector==="string"?host.querySelector(selector):selector;assert.ok(el,"missing button "+selector);act(()=>el.click());},
+ tab(name){const el=[...host.querySelectorAll("#match-tab-strip button")].find(b=>b.textContent.endsWith(name));assert.ok(el,"missing tab "+name);act(()=>el.click());return host.querySelector("#match-panel");},
+ close(){act(()=>root.unmount());host.remove();}};
+}
+function text(input,value){const nativeSetter=Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set;act(()=>{nativeSetter.call(input,value);input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});}
+function tabs(host){return [...host.querySelectorAll("#match-tab-strip button")].map(b=>b.textContent.slice(1));}
+
+test("real React match dock appears only after session starts or a legal first move, with exact approved order",()=>{
+ const ui=mount();try{ui.render(match());assert.equal(ui.host.querySelector("#match-tab-strip"),null);assert.equal(ui.host.querySelector(".arena-dock-toggle"),null);
+ ui.render(match("local",1));assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);assert.deepEqual([...MATCH_TABS],["Moves","Captures","Options","Game Info","Notes","Chat"]);
+ assert.equal(ui.host.querySelector(".arena-match-dock").dataset.started,"true");assert.equal(ui.host.querySelector("#match-panel"),null);
+ ui.click(".arena-dock-toggle");assert.equal(ui.host.querySelector(".arena-match-dock").dataset.dockExpanded,"true");
+ ui.tab("Moves");assert.match(ui.host.querySelector("#match-panel").textContent,/No moves yet/);ui.tab("Moves");assert.equal(ui.host.querySelector("#match-panel"),null);
+ ui.click(".arena-dock-toggle");assert.equal(ui.host.querySelector(".arena-match-dock").dataset.dockExpanded,"false");
+ const first=new Chess();first.move("e4");ui.render(match("local",0,first));assert.ok(ui.host.querySelector("#match-tab-strip"));
+ assert.equal(matchHasStarted(0,0),false);assert.equal(matchHasStarted(0,1),true);
+ }finally{ui.close()}
+});
+test("two-player and AI panels use actual history/captures, settings, and honest unavailable chat",()=>{
+ const game=new Chess();for(const move of ["e4","d5","exd5"])game.move(move);
+ for(const mode of ["local","ai"]){const ui=mount();try{ui.render(match(mode,2,game));
+  assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);let panel=ui.tab("Moves");assert.match(panel.textContent,/e4.*d5.*exd5/);
+  panel=ui.tab("Captures");assert.match(panel.textContent,/White captured\s*♟/);assert.match(panel.textContent,/Black captured\s*—/);
+  panel=ui.tab("Options");const settings=[...panel.querySelectorAll("button")].find(b=>b.textContent==="Game settings");assert.ok(settings);ui.click(settings);assert.ok(panel.querySelector('[aria-label="Game mode settings"]'));
+  panel=ui.tab("Game Info");assert.match(panel.textContent,/3 half-moves/);assert.match(panel.textContent,/White to move/);
+  panel=ui.tab("Chat");assert.match(panel.textContent,/cross-device multiplayer and chat are not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
+ }finally{ui.close()}}
+});
+test("all three-player modes expose the identical six interactive tabs with third-army captures and real status",()=>{
+ const three=new ThreeChess({pieces:{"0:e1":{type:"k",color:"w"},"1:e1":{type:"k",color:"b"},"2:e1":{type:"k",color:"g"},"0:f3":{type:"r",color:"w"},"1:c3":{type:"p",color:"g",pawnDir:-1,moved:true}}});
+ three.move({from:"0:f3",to:"1:c3"});
+ for(const mode of ["three","three-ai","three-coop-ai"]){const ui=mount();try{ui.render(match(mode,3,new Chess(),three),"wide");
+  assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);assert.equal(ui.host.querySelector(".arena-match-dock").dataset.matchFrame,"wide");
+  let panel=ui.tab("Moves");assert.match(panel.textContent,/White/);assert.match(panel.textContent,/1:c3|R/);
+  panel=ui.tab("Captures");assert.match(panel.textContent,/White captured\s*♟/);assert.match(panel.textContent,/Third captured\s*—/);
+  panel=ui.tab("Options");const settings=[...panel.querySelectorAll("button")].find(b=>b.textContent.includes("Game settings"));assert.ok(settings);ui.click(settings);assert.ok(panel.querySelector('[aria-label="Game mode settings"]'));
+  panel=ui.tab("Game Info");assert.match(panel.textContent,/96-cell chess/);assert.match(panel.textContent,/1 moves/);assert.match(panel.textContent,/Third/);
+  panel=ui.tab("Notes");assert.ok(panel.querySelector('textarea[aria-label="Personal match notes"]'));
+  panel=ui.tab("Chat");assert.match(panel.textContent,/not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
+ }finally{ui.close()}}
+});
+test("notes persist for the current browser tab on refresh, but a new game has its own blank notes",()=>{
+ sessionStorage.clear();let ui=mount();try{ui.render(match("local",7));let panel=ui.tab("Notes"),input=panel.querySelector("textarea");text(input,"Remember this opening");assert.equal(input.value,"Remember this opening");assert.equal(sessionStorage.getItem("cesarena-match-notes:test-room:7"),"Remember this opening");}finally{ui.close()}
+ ui=mount();try{ui.render(match("local",7));assert.equal(ui.tab("Notes").querySelector("textarea").value,"Remember this opening");ui.render(match("local",8));assert.equal(ui.tab("Notes").querySelector("textarea").value,"");}finally{ui.close()}
+});
+test("responsive dock bounds never encroach on the immutable scene or clocks",()=>{
+ const matchSource=fs.readFileSync(require.resolve("../app/MatchMenu.tsx"),"utf8"),page=fs.readFileSync(require.resolve("../app/page.tsx"),"utf8"),css=fs.readFileSync(require.resolve("../app/mobile-pwa.css"),"utf8");
+ assert.equal((page.match(/<MatchMenu key=\{match.serial\}/g)||[]).length,1);assert.match(page,/<\/section>\s*<MatchMenu key=\{match.serial\}/);
+ assert.match(matchSource,/top:calc\(50dvh \+ 50vw \/ var\(--match-frame-aspect\) \+ 6px\)/);
+ assert.match(matchSource,/max-height:calc\(50dvh - 50vw \/ var\(--match-frame-aspect\) - 46px\)/);
+ assert.match(matchSource,/width:min\(240px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)/);
+ assert.match(matchSource,/data-dock-expanded=false\] \.strip/);assert.match(matchSource,/data-dock-expanded=true\] \.strip/);
+ assert.match(css,/\[data-chrome-visible="false"\] >\.match/);assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
+ for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const bottom=(h+w/aspect)/2,top=bottom+6,height=(h-w/aspect)/2-46;assert.ok(top>bottom&&height>=44&&top+height<=h-40);}
+ for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(240,(w-h*aspect)/2-10);assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
+});

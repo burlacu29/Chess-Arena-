@@ -11,6 +11,7 @@ import { createConditionalLine, conditionalReply, retainConditionalLines, type C
 
 import {isThreeMode,isThreeAI,isThreeAITurn,validMode,type GameMode} from "./GameModes";
 import {MATCH_SESSION_KEY,restoreMatch,type SavedMatch} from "./MatchPersistence";
+import {MatchDockTabs,MatchCaptures,MatchNotes,MatchChat,matchHasStarted,useMatchNotes,type MatchTab} from "./MatchDock";
 export {isThreeMode,type GameMode} from "./GameModes";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
 type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
@@ -398,61 +399,76 @@ export function GameModeSettings({m,onMode,showModes=true}:{m:Match;onMode:(mode
     {m.mode==="three"&&<small style={{display:"block",marginTop:6}}>Three independent armies, one shared 96-cell board. White, Black, Third, then repeat. All play locally.</small>}
   </section>;
 }
-function ThreeMatchPanel({m,onMode}:{m:Match;onMode:(mode:GameMode)=>void}) {
+function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:GameMode)=>void;sceneFrame:"standard"|"wide";onNewGame?:()=>void}) {
   const [detail,setDetail]=useState(false),[from,setFrom]=useState(""),[to,setTo]=useState("");
   const [prep,setPrep]=useState(""),[expected,setExpected]=useState(""),[reply,setReply]=useState("");
+  const [open,setOpen]=useState<MatchTab|"">(""),[dockExpanded,setDockExpanded]=useState(false);
+  const {notes,setNotes}=useMatchNotes(m.room,m.serial);
   const history=m.threeGame.history({verbose:true});
+  const started=matchHasStarted(m.serial,history.length);
   const sides:ThreeSide[]=["w","b","g"];
-  return <div className="match">
+  const modeName=m.mode==="three-ai"?"Human vs 2 AI":m.mode==="three-coop-ai"?"2 Humans vs AI":"Three players · Local";
+  return <div className="match arena-match-dock" data-started={started} data-dock-expanded={dockExpanded} data-match-frame={sceneFrame} onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail(false);setDockExpanded(false);}}}>
     <style>{css}</style>
-    <div className="bar"><span>{m.watch?"Spectator":m.mode==="three-ai"?"Human vs 2 AI":m.mode==="three-coop-ai"?"2 Humans vs AI":"Three players · Local"}</span><strong role="status">{m.message}</strong>
-      {!m.watch&&<button onClick={m.reset}>New Game</button>}</div>
-    <div className="row" aria-label="Three-player turn order">{sides.map(side=><span key={side}
-      style={{padding:"5px 8px",borderRadius:7,border:"1px solid "+(m.threeGame.turn()===side?"#efc37f":"#846b46"),opacity:m.threeGame.eliminated().includes(side)?.45:1}}>
-      {names[side]}{isThreeAI(m.mode)?(isThreeAITurn(m.mode,side,m.threeHumanSide)?" · AI":" · Human"):""}{m.threeGame.eliminated().includes(side)?" · eliminated":m.threeGame.turn()===side&&!m.outcome?" · turn":""}</span>)}</div>
-    <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
-    {detail&&<GameModeSettings m={m} onMode={onMode}/>}
+    <div className="bar"><span>{m.watch?"Spectator":modeName}</span><strong role="status">{m.message}</strong>
+      {!m.watch&&<button onClick={onNewGame??m.reset}>New Game</button>}</div>
     {m.error&&<p role="alert">{m.error}</p>}
-    {!m.watch&&<form className="row" onSubmit={e=>{e.preventDefault();if(m.moveThree(from.trim(),to.trim())){setFrom("");setTo("");}}}>
-      <input aria-label="Three-player from" style={{width:95}} placeholder="0:a2" value={from} onChange={e=>setFrom(e.target.value)}/>
-      <span>→</span><input aria-label="Three-player to" style={{width:95}} placeholder="0:a3" value={to} onChange={e=>setTo(e.target.value)}/>
-      <button disabled={m.threePlayerLocked||!from||!to}>Move</button>
-    </form>}
-    {m.mode==="three-ai"&&!m.watch&&!m.locked&&<div style={{padding:"8px 16px"}}>
-      <button type="button" onClick={()=>m.setThreeEdit(!m.threeEditing)} aria-expanded={m.threeEditing}>Conditional moves {m.threeEditing?"· Resume AI":""}</button>
-      {m.threeEditing&&<form onSubmit={e=>{e.preventDefault();if(m.addThreeRule(expected,reply,prep)){setPrep("");setExpected("");setReply("");}}}>
-        <p>AI pauses while you plan. Use coordinates like 0:e2-0:e4; predict the active AI turns in order.</p>
-        {m.threeGame.turn()===m.threeHumanSide&&<label style={{display:"block"}}>Your planned first move <input aria-label="Planned first move" value={prep} onChange={e=>setPrep(e.target.value)}/></label>}
-        <label style={{display:"block"}}>Expected AI move(s), separated by commas <input aria-label="Expected AI moves" value={expected} onChange={e=>setExpected(e.target.value)}/></label>
-        <label style={{display:"block"}}>Your conditional reply <input aria-label="Conditional reply" value={reply} onChange={e=>setReply(e.target.value)}/></label>
-        <button type="submit">Save conditional reply</button><button type="button" onClick={()=>m.setThreeEdit(false)}>Resume game</button>
-      </form>}
-      {m.threeRuleStatus&&<p role="status">{m.threeRuleStatus}</p>}
-      {m.threeRules.map(r=><p key={r.id}>{r.expected.map(v=>v.from+"-"+v.to).join(", ")} → {r.reply.from+"-"+r.reply.to} <button onClick={()=>m.removeThreeRule(r.id)}>Remove</button></p>)}
+    <MatchDockTabs started={started} open={open} expanded={dockExpanded} onSelect={name=>{setOpen(open===name?"":name);setDetail(false);}} onExpand={()=>setDockExpanded(v=>!v)}/>
+    {started&&open&&<div id="match-panel" role="region" aria-label={open}>
+      {open==="Moves"&&<>
+        {!m.watch&&<form className="row" onSubmit={e=>{e.preventDefault();if(m.moveThree(from.trim(),to.trim())){setFrom("");setTo("");}}}>
+          <input aria-label="Three-player from" style={{width:95}} placeholder="0:a2" value={from} onChange={e=>setFrom(e.target.value)}/>
+          <span>→</span><input aria-label="Three-player to" style={{width:95}} placeholder="0:a3" value={to} onChange={e=>setTo(e.target.value)}/>
+          <button disabled={m.threePlayerLocked||!from||!to}>Move</button>
+        </form>}
+        <p>{history.length?history.map((h,i)=><span key={i}>{i+1}. {names[h.color]} {h.san}　</span>):"No moves yet."}</p>
+      </>}
+      {open==="Captures"&&<MatchCaptures history={history} three/>}
+      {open==="Options"&&<>
+        <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
+        {detail&&<GameModeSettings m={m} onMode={onMode}/>}
+        {m.mode==="three-ai"&&!m.watch&&!m.locked&&<div style={{padding:"8px 0"}}>
+          <button type="button" onClick={()=>m.setThreeEdit(!m.threeEditing)} aria-expanded={m.threeEditing}>Conditional moves {m.threeEditing?"· Resume AI":""}</button>
+          {m.threeEditing&&<form onSubmit={e=>{e.preventDefault();if(m.addThreeRule(expected,reply,prep)){setPrep("");setExpected("");setReply("");}}}>
+            <p>AI pauses while you plan. Use coordinates like 0:e2-0:e4; predict the active AI turns in order.</p>
+            {m.threeGame.turn()===m.threeHumanSide&&<label style={{display:"block"}}>Your planned first move <input aria-label="Planned first move" value={prep} onChange={e=>setPrep(e.target.value)}/></label>}
+            <label style={{display:"block"}}>Expected AI move(s), separated by commas <input aria-label="Expected AI moves" value={expected} onChange={e=>setExpected(e.target.value)}/></label>
+            <label style={{display:"block"}}>Your conditional reply <input aria-label="Conditional reply" value={reply} onChange={e=>setReply(e.target.value)}/></label>
+            <button type="submit">Save conditional reply</button><button type="button" onClick={()=>m.setThreeEdit(false)}>Resume game</button>
+          </form>}
+          {m.threeRuleStatus&&<p role="status">{m.threeRuleStatus}</p>}
+          {m.threeRules.map(r=><p key={r.id}>{r.expected.map(v=>v.from+"-"+v.to).join(", ")} → {r.reply.from+"-"+r.reply.to} <button onClick={()=>m.removeThreeRule(r.id)}>Remove</button></p>)}
+        </div>}
+      </>}
+      {open==="Game Info"&&<>
+        <p>96-cell chess · {modeName} · {history.length} moves · {m.message}</p>
+        <div className="row" aria-label="Three-player turn order">{sides.map(side=><span key={side}
+          style={{padding:"5px 8px",borderRadius:7,border:"1px solid "+(m.threeGame.turn()===side?"#efc37f":"#846b46"),opacity:m.threeGame.eliminated().includes(side)?.45:1}}>
+          {names[side]}{isThreeAI(m.mode)?(isThreeAITurn(m.mode,side,m.threeHumanSide)?" · AI":" · Human"):""}{m.threeGame.eliminated().includes(side)?" · eliminated":m.threeGame.turn()===side&&!m.outcome?" · turn":""}</span>)}</div>
+        <details><summary>Three-player rules</summary>
+          <p>Each army has 16 pieces and four ranks on its sector. Players move in clockwise sequence. Ordinary piece moves carry across sector seams with their direction mirrored; ambiguous diagonals through the exact center are not permitted. Pawns cross the center and promote to queens on the opposite outer rank. Check is assessed against both other active armies. A player with no legal move is eliminated; the last remaining player wins. {m.mode==="three-ai"?"Conditional replies trigger only after the exact predicted AI sequence.":"All moves remain local."}</p>
+        </details>
+        {m.watch?<p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p>:<>{typeof BroadcastChannel!=="undefined"&&m.room&&<p><a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a></p>}<p>Live in another tab of this browser only.</p></>}
+      </>}
+      {open==="Notes"&&<MatchNotes notes={notes} setNotes={setNotes}/>}
+      {open==="Chat"&&<MatchChat/>}
     </div>}
-    <div style={{padding:"8px 16px"}}><p>{history.length?history.map((h,i)=><span key={i}>{i+1}. {names[h.color]} {h.san}　</span>):"No moves yet."}</p>
-      <details><summary>Three-player rules</summary>
-        <p>Each army has 16 pieces and four ranks on its sector. Players move in clockwise sequence. Ordinary piece moves carry across sector seams with their direction mirrored; ambiguous diagonals through the exact center are not permitted. Pawns cross the center and promote to queens on the opposite outer rank. Check is assessed against both other active armies. A player with no legal move is eliminated; the last remaining player wins. {m.mode==="three-ai"?"Conditional replies trigger only after the exact predicted AI sequence.":"Conditional replies remain available in single-human modes and two-player games."}</p>
-      </details>
-      {!m.watch&&typeof BroadcastChannel!=="undefined"&&m.room&&<p><a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a></p>}
-    </div>
   </div>;
 }
-const tabs = ["Moves","Captures","Game Info","Chat","Notes","Options"];
 const groups = [
   ["Match","Offer draw","Declare draw","Resign","Cancel game"],
   ["Study","Analyze the board","Game DB","Annotate","Conditional moves"],
   ["Preferences","Game settings","Board settings"],
   ["Share & help","PGN","Printer friendly","How to move?"]
 ];
-const symbols:Record<string,string> = {p:"♟",r:"♜",b:"♝",n:"♞",q:"♛"};
-export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:GameMode)=>void;onNewGame?:()=>void}) {
+export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:Match;onMode:(mode:GameMode)=>void;onNewGame?:()=>void;sceneFrame?:"standard"|"wide"}) {
   const {game,watch,locked,turn,outcome} = m;
-  const [open,setOpen]=useState("");
+  const [open,setOpen]=useState<MatchTab|"">("");
+  const [dockExpanded,setDockExpanded]=useState(false);
   const [detail,setDetail]=useState("");
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
-  const [notes,setNotes]=useState("");
+  const {notes,setNotes}=useMatchNotes(m.room,m.serial);
   const [comments,setComments]=useState<Record<number,string>>({});
 
   const [notation,setNotation]=useState(false);
@@ -461,6 +477,7 @@ export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:Gam
   const [expected,setExpected]=useState(""),[reply,setReply]=useState(""),[prep,setPrep]=useState("");
   const history=game.history({verbose:true});
   const count=history.length;
+  const started=matchHasStarted(m.serial,count);
   useEffect(()=>{setLine("");setAnalysis("");setFrom("");setTo("");},[game]);
   const claim=game.isThreefoldRepetition()||game.isDrawByFiftyMoves();
   const unavailable:Record<string,string> = {
@@ -491,8 +508,8 @@ export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:Gam
     if(name==="Declare draw") return m.finish("Claim a draw","1/2-1/2");
     setDetail(detail===name?"":name);
   }
-  if(isThreeMode(m.mode))return <ThreeMatchPanel m={m} onMode={onMode}/>;
-  return <div className="match" onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");}}}>
+  if(isThreeMode(m.mode))return <ThreeMatchPanel m={m} onMode={onMode} onNewGame={onNewGame} sceneFrame={sceneFrame}/>;
+  return <div className="match arena-match-dock" data-started={started} data-dock-expanded={dockExpanded} data-match-frame={sceneFrame} onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");setDockExpanded(false);}}}>
     <style>{css}</style>
     <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
       {!watch && <button onClick={onNewGame??m.reset}>New Game</button>}</div>
@@ -500,10 +517,8 @@ export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:Gam
       <button onClick={()=>m.finish("Accept draw","1/2-1/2")}>Accept</button>
       <button onClick={()=>m.setOffer(false)}>Decline</button></div>}
     {m.error && <p role="alert">{m.error}</p>}
-    <div className="strip">{tabs.map((name,i)=><button key={name} aria-expanded={open===name}
-      aria-controls={open===name?"match-panel":undefined} onClick={()=>{setOpen(open===name?"":name);setDetail("");}}>
-      <span aria-hidden="true">{["♞","♟","ⓘ","✉","✎","⚙"][i]}</span>{name}</button>)}</div>
-    {open && <div id="match-panel" role="region" aria-label={open}>
+    <MatchDockTabs started={started} open={open} expanded={dockExpanded} onSelect={name=>{setOpen(open===name?"":name);setDetail("");}} onExpand={()=>setDockExpanded(v=>!v)}/>
+    {started && open && <div id="match-panel" role="region" aria-label={open}>
       {open==="Moves" && <>
         {!watch && <form className="row" onSubmit={e=>{e.preventDefault();m.move(from.toLowerCase(),to.toLowerCase());}}>
           <input disabled={m.playerLocked} aria-label="From" placeholder="e2" maxLength={2} value={from} onChange={e=>setFrom(e.target.value)}/>
@@ -515,15 +530,14 @@ export default function MatchMenu({m,onMode,onNewGame}:{m:Match;onMode:(mode:Gam
         </form>}
         <p>{!count?"No moves yet.":history.map((h,i)=><span key={i}>{i%2===0?Math.floor(i/2+1)+". ":""}{notation?h.from+"–"+h.to:h.san}{comments[i+1]?" ✎":""}　</span>)}</p>
       </>}
-      {open==="Captures" && ["White","Black"].map((side,i)=><p key={side}>{side} captured　{history.filter(h=>h.color===(i?"b":"w")&&h.captured).map(h=>symbols[h.captured!]).join(" ")||"—"}</p>)}
+      {open==="Captures" && <MatchCaptures history={history}/>}
       {open==="Game Info" && <>
-        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · {m.mode==="local"&&m.timeControl!=="10m"?(m.timeControl==="2d"?"2 days per move":"3 days per move"):"10+0 clock"} · {count} half-moves</p>
+        <p>Standard chess · {m.mode==="ai"?"Against AI":"Local"} · {m.mode==="local"&&m.timeControl!=="10m"?(m.timeControl==="2d"?"2 days per move":"3 days per move"):"10+0 clock"} · {count} half-moves · {m.message}</p>
         {watch ? <p>{m.connected?"Following this browser’s game · Read only":"Keep the host tab open in this browser."}</p> :
           <>{typeof BroadcastChannel!=="undefined" && m.room && <a target="_blank" rel="noopener" href={"?watch="+encodeURIComponent(m.room)}>Open spectator view ↗</a>}<p>Live in another tab of this browser only.</p></>}
       </>}
-      {open==="Chat" && <p>Chat requires online players. This game is local.</p>}
-      {open==="Notes" && <label>Personal notes · This tab only, until reload or a new game
-        <textarea value={notes} onChange={e=>setNotes(e.target.value)}/></label>}
+      {open==="Chat" && <MatchChat/>}
+      {open==="Notes" && <MatchNotes notes={notes} setNotes={setNotes}/>}
       {open==="Options" && <div className="groups">{groups.map(([group,...items])=>
         <div key={group}><h3>{group}</h3>{items.map(name=><React.Fragment key={name}>
           <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name}
@@ -586,5 +600,52 @@ const css = `
 .match [role=alert]{padding:0 12px;color:#ffbe97}
 .match .sheet{display:none}
 @media(max-width:760px){.match .strip{grid-template-columns:repeat(3,1fr)}.match .strip button{font-size:15px}.match .bar{padding:8px}.match .bar span{display:none}}
+/* Match panels stay outside the fixed-aspect canvas. Before a game starts
+   only the original local status/new game controls remain; no tab strip. */
+.match .arena-dock-toggle{display:none}
+.match .arena-capture-list p{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:5px 0}
+.match .arena-capture-list strong{font:600 13px Arial,sans-serif}
+.match .arena-capture-list span{font-size:20px;line-height:1.5}
+/* Tall portrait: use the lower letterbox, with room for persistent clocks.
+   Short/square viewports fall back to the same panel in ordinary page flow. */
+@media (orientation:portrait) and (max-width:760px) and (min-height:640px) and (max-aspect-ratio:3/4),
+       (orientation:portrait) and (pointer:coarse) and (max-width:1100px) and (min-height:640px) and (max-aspect-ratio:3/4){
+  .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:11;
+    left:max(5px,env(safe-area-inset-left));right:max(5px,env(safe-area-inset-right));
+    top:calc(50dvh + 50vw / var(--match-frame-aspect) + 6px);
+    max-height:calc(50dvh - 50vw / var(--match-frame-aspect) - 46px);
+    margin:0!important;overflow:auto;border-radius:10px;font:13px/1.35 Arial,sans-serif;background:#19141bed}
+  .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
+  .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+  .arena-match-dock[data-started=true] .bar button{display:none}
+  .arena-match-dock[data-started=true] .strip{display:grid;grid-template-columns:repeat(6,minmax(60px,1fr));overflow-x:auto;border-top:0;scrollbar-width:thin}
+  .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:3px 4px;white-space:nowrap}
+  .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}
+  .arena-match-dock[data-started=true] #match-panel{padding:8px}
+  .arena-match-dock[data-started=true] #match-panel button{min-height:44px}
+  main:has(>.arena-match-dock[data-started=true]) .arena-zoom,
+  main:has(>.arena-match-dock[data-started=true]) .arena-overhead{top:calc(50% - 50vw / var(--arena-frame-aspect) - 50px);bottom:auto}
+}
+/* Wide phone landscape: the right letterbox is an expandable dock, never
+   an overlay. A narrow gutter falls back to the below-board panel. */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:600px) and (min-width:760px) and (min-aspect-ratio:2/1){
+  .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:12;
+    right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 53px);
+    width:min(240px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px));
+    max-height:calc(100dvh - max(5px,env(safe-area-inset-top)) - max(5px,env(safe-area-inset-bottom)) - 97px);
+    overflow:auto;margin:0!important;border-radius:9px;font:12px/1.35 Arial,sans-serif;background:#19141bed}
+  .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
+  .arena-match-dock[data-started=true] .bar{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+  .arena-match-dock[data-started=true] .bar button{display:none}
+  .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 12px/1.2 Arial,sans-serif;min-height:44px;padding:6px;border:0;border-radius:0;text-align:center}
+  .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,
+  .arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
+  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:4px 2px;overflow-wrap:anywhere}
+  .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}
+  .arena-match-dock[data-started=true] #match-panel{padding:7px}
+  .arena-match-dock[data-started=true] #match-panel button{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+  .arena-match-dock[data-started=true] #match-panel input:not([type=checkbox]){max-width:100%}
+}
 @media print{main:has(.sheet)>*:not(.match),.match:has(.sheet)>*:not(.sheet){display:none!important}.match .sheet{display:block;color:black;background:white;padding:16px;white-space:pre-wrap}}
 `;
