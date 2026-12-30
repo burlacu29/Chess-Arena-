@@ -134,7 +134,7 @@
    The zoom/pan state remains intact and reappears when the menu closes. */
 .classic-stage:has(.arena-nav-panel) .arena-zoom{display:none!important;}
 
-/* Cinematic idle mode: hide controls without resizing the board or creating
+/* Manual cinematic mode: hide controls on board tap without resizing the board or creating
    a permanent reveal tab. A real click/tap on the image reveals them. */
 .arena-main[data-chrome-visible="false"] .arena-toolbar,
 .arena-main[data-chrome-visible="false"] .arena-zoom,
@@ -187,18 +187,25 @@
    unchanged canvas. Nothing is composited over or behind the actual scene. */
 @media (orientation:portrait) and (max-width:760px),
        (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
-  .classic-stage[data-arena-theme="classic"]{--portrait-edge:#21160f;--portrait-glow:#6c4a31;}
-  .classic-stage[data-arena-theme="futuristic"]{--portrait-edge:#06121f;--portrait-glow:#25536e;}
-  .classic-stage[data-arena-theme="zen"]{--portrait-edge:#18241f;--portrait-glow:#4e6147;}
-  .classic-stage[data-arena-theme="cosmic"]{--portrait-edge:#080e22;--portrait-glow:#383e6b;}
-  .classic-stage[data-arena-theme="yin"]{--portrait-edge:#1b1b1e;--portrait-glow:#5d5c59;}
-  .classic-stage[data-arena-theme="arabic"]{--portrait-edge:#35271d;--portrait-glow:#8b6a48;}
+  /* Actual room palette, never an invented tint. Exact texture pixels:
+     Classic oak surround (678,0), (1571,118); Futuristic city360 (837,203), (2030,21);
+     Zen sakura-orbit foliage (1702,2), (2050,403); Cosmic orbit (3,0), (710,281).
+     Yin dark wood and blue-grey floor are its actual material colours.
+     Arabic shaded stone material and architectural marble pixel (921,183). */
+  .classic-stage[data-arena-theme="classic"]{--portrait-edge:#341503;--portrait-glow:#96440f;}
+  .classic-stage[data-arena-theme="futuristic"]{--portrait-edge:#02132e;--portrait-glow:#1a3268;}
+  .classic-stage[data-arena-theme="zen"]{--portrait-edge:#162900;--portrait-glow:#3a5e04;}
+  .classic-stage[data-arena-theme="cosmic"]{--portrait-edge:#000409;--portrait-glow:#092239;}
+  .classic-stage[data-arena-theme="yin"]{--portrait-edge:#353535;--portrait-glow:#84919f;}
+  .classic-stage[data-arena-theme="arabic"]{--portrait-edge:#38271f;--portrait-glow:#b2987d;}
   .classic-stage::before,.classic-stage::after{
     content:"";position:absolute;inset-inline:0;pointer-events:none;z-index:0;
     height:max(0px,calc(50% - 50vw / var(--arena-frame-aspect)));
+    --portrait-mid:color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 46%);
+    --portrait-shadow:color-mix(in srgb,var(--portrait-edge),var(--portrait-glow) 39%);
   }
-  .classic-stage::before{top:0;background:linear-gradient(to bottom,var(--portrait-edge),var(--portrait-glow));}
-  .classic-stage::after{bottom:0;background:linear-gradient(to top,var(--portrait-edge),var(--portrait-glow));}
+  .classic-stage::before{top:0;background:linear-gradient(to bottom,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
+  .classic-stage::after{bottom:0;background:linear-gradient(to top,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
 .arena-color-picker p{font-size:12px;color:#dfc99c;margin:4px 0;}
@@ -206,7 +213,7 @@
 .arena-color-picker button span{font-size:24px;line-height:1;}
 
 
-/* Checkmate/result is a separate, persistent card; idle chrome and clocks
+/* Checkmate/result is a separate, persistent card; manual chrome and clocks
    still behave as before. No canvas resize, no real newsletter signup. */
 .arena-result-layer{position:absolute;inset:0;display:grid;place-items:center;z-index:24;pointer-events:none;padding:10px;box-sizing:border-box;}
 .arena-result-card{pointer-events:auto;box-sizing:border-box;width:min(380px,100%);max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;padding:18px;border:1px solid #d5ad61;border-radius:16px;background:linear-gradient(145deg,#211927f5,#131013fa);color:#f3e5cb;text-align:center;box-shadow:0 12px 50px #000b;}

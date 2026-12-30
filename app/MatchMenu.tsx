@@ -425,11 +425,10 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
       </>}
       {open==="Captures"&&<MatchCaptures history={history} three/>}
       {open==="Options"&&<>
-        <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
-        {detail&&<GameModeSettings m={m} onMode={onMode}/>}
-        {m.mode==="three-ai"&&!m.watch&&!m.locked&&<div style={{padding:"8px 0"}}>
-          <button type="button" onClick={()=>m.setThreeEdit(!m.threeEditing)} aria-expanded={m.threeEditing}>Conditional moves {m.threeEditing?"· Resume AI":""}</button>
-          {m.threeEditing&&<form onSubmit={e=>{e.preventDefault();if(m.addThreeRule(expected,reply,prep)){setPrep("");setExpected("");setReply("");}}}>
+        <div style={{padding:"8px 0"}}>
+          <button type="button" disabled={m.mode!=="three-ai"||m.watch||m.locked} onClick={()=>m.setThreeEdit(!m.threeEditing)} aria-expanded={m.threeEditing}>Conditional Moves {m.threeEditing?"· Resume AI":""}</button>
+          {(m.mode!=="three-ai"||m.watch||m.locked)&&<small>Three-player conditional moves are available in an active Human vs 2 AI local game only. Other three-player modes do not support this feature.</small>}
+          {m.mode==="three-ai"&&!m.watch&&!m.locked&&m.threeEditing&&<form onSubmit={e=>{e.preventDefault();if(m.addThreeRule(expected,reply,prep)){setPrep("");setExpected("");setReply("");}}}>
             <p>AI pauses while you plan. Use coordinates like 0:e2-0:e4; predict the active AI turns in order.</p>
             {m.threeGame.turn()===m.threeHumanSide&&<label style={{display:"block"}}>Your planned first move <input aria-label="Planned first move" value={prep} onChange={e=>setPrep(e.target.value)}/></label>}
             <label style={{display:"block"}}>Expected AI move(s), separated by commas <input aria-label="Expected AI moves" value={expected} onChange={e=>setExpected(e.target.value)}/></label>
@@ -438,7 +437,9 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
           </form>}
           {m.threeRuleStatus&&<p role="status">{m.threeRuleStatus}</p>}
           {m.threeRules.map(r=><p key={r.id}>{r.expected.map(v=>v.from+"-"+v.to).join(", ")} → {r.reply.from+"-"+r.reply.to} <button onClick={()=>m.removeThreeRule(r.id)}>Remove</button></p>)}
-        </div>}
+        </div>
+        <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
+        {detail&&<GameModeSettings m={m} onMode={onMode}/>}
       </>}
       {open==="Game Info"&&<>
         <p>96-cell chess · {modeName} · {history.length} moves · {m.message}</p>
@@ -456,8 +457,9 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
   </div>;
 }
 const groups = [
+  ["Play ahead","Conditional moves"],
   ["Match","Offer draw","Declare draw","Resign","Cancel game"],
-  ["Study","Analyze the board","Game DB","Annotate","Conditional moves"],
+  ["Study","Analyze the board","Game DB","Annotate"],
   ["Preferences","Game settings","Board settings"],
   ["Share & help","PGN","Printer friendly","How to move?"]
 ];
@@ -540,7 +542,7 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
       {open==="Notes" && <MatchNotes notes={notes} setNotes={setNotes}/>}
       {open==="Options" && <div className="groups">{groups.map(([group,...items])=>
         <div key={group}><h3>{group}</h3>{items.map(name=><React.Fragment key={name}>
-          <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name}
+          <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name==="Conditional moves"?"Conditional Moves":name}
             {unavailable[name] && <small>{unavailable[name]}</small>}</button>
           {detail===name && !unavailable[name] && <div className="sub">
             {name==="Game settings" && <><GameModeSettings m={m} onMode={onMode}/><label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label></>}

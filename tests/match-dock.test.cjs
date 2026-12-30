@@ -73,3 +73,27 @@ test("responsive dock bounds never encroach on the immutable scene or clocks",()
  for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const bottom=(h+w/aspect)/2,top=bottom+6,height=(h-w/aspect)/2-46;assert.ok(top>bottom&&height>=44&&top+height<=h-40);}
  for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(240,(w-h*aspect)/2-10);assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
 });
+
+test("Conditional Moves is the first Options action and its form creates a real legal if-then line",()=>{
+ const {createConditionalLine,conditionalReply}=require("../app/ConditionalMoves.ts");
+ const g=new Chess();g.move("e4");let line;
+ const ui=mount();try{const m=match("ai",9,g);m.addRule=(expected,reply,prep)=>{line=createConditionalLine(g,expected,reply,prep);return true;};ui.render(m);
+ const panel=ui.tab("Options"),first=panel.querySelector(".groups button");assert.equal(first.textContent,"Conditional Moves");ui.click(first);
+ function fill(label,value){const input=panel.querySelector(`[aria-label="${label}"]`),set=Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set;act(()=>{set.call(input,value);input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});}
+ fill("Expected opponent move","e7e5");fill("Conditional reply","g1f3");
+ const save=[...panel.querySelectorAll("button")].find(b=>b.textContent==="Save conditional reply");assert.equal(save.disabled,false);ui.click(save);
+ assert.equal(line.expectedSan,"e5");assert.equal(line.replySan,"Nf3");const next=new Chess();next.move("e4");next.move("e5");assert.deepEqual(conditionalReply([line],g,next).reply,{from:"g1",to:"f3"});
+ }finally{ui.close()}
+});
+test("three-player Options exposes real conditional moves for Human vs 2 AI and labels unsupported modes",()=>{
+ const {createThreeLine}=require("../app/ThreeConditional.ts");
+ for(const mode of ["three","three-coop-ai","three-ai"]){const ui=mount();try{const m=match(mode,10);m.threeEditing=mode==="three-ai";let line;m.addThreeRule=(expected,reply,prep)=>{line=createThreeLine(m.threeGame,"w",expected,reply,prep);return true;};ui.render(m);
+ const panel=ui.tab("Options"),button=[...panel.querySelectorAll("button")].find(b=>b.textContent.includes("Conditional Moves"));assert.ok(button);
+ if(mode!=="three-ai"){assert.equal(button.disabled,true);assert.match(panel.textContent,/Human vs 2 AI local game only/);assert.equal(panel.querySelector('[aria-label="Expected AI moves"]'),null);}
+ else{assert.equal(button.disabled,false);
+  function fill(label,value){const input=panel.querySelector(`[aria-label="${label}"]`),set=Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set;act(()=>{set.call(input,value);input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});}
+  fill("Planned first move","0:e2-0:e4");fill("Expected AI moves","1:e2-1:e4,2:e2-2:e4");fill("Conditional reply","0:d2-0:d3");
+  ui.click([...panel.querySelectorAll("button")].find(b=>b.textContent==="Save conditional reply"));assert.equal(line.expected.length,3);assert.deepEqual(line.reply,{from:"0:d2",to:"0:d3"});
+ }
+ }finally{ui.close()}}
+});

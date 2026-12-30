@@ -50,18 +50,19 @@ test("guest menu hides zoom overlay without clearing zoom state",()=>{
  assert.match(page,/changeZoom\(zoomForPinch\(gesture.zoom,gesture.start.distance,now.distance,MAX_BOARD_ZOOM\)\)/);
  assert.match(page,/panning:zoom>1\.2&&!rotateAfterTap\.current/);
 });
-test("idle chrome hides every overlay and lower match chrome without removing the stage or clocks",()=>{
+test("manual board tap hides every overlay and lower match chrome without removing the stage or clocks",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  for(const name of ["arena-toolbar","arena-zoom","arena-overhead","arena-details-link","arena-header","arena-return","arena-orbit-popup"])assert.ok(css.includes('[data-chrome-visible="false"] .'+name));
  assert.match(css,/\[data-chrome-visible="false"\] >section:not\(\.classic-stage\)/);
  assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
  const hook=fs.readFileSync(path.join(app,"ArenaChrome.ts"),"utf8");
- assert.match(hook,/CHROME_IDLE_MS=4000/);assert.match(hook,/setVisible\(false\)/);assert.doesNotMatch(hook,/arena-nav-panel/);
+ assert.doesNotMatch(hook,/CHROME_IDLE_MS|setTimeout|setInterval|arena-nav-panel/);assert.match(hook,/setVisible\(false\)/);
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
  assert.match(page,/onClickCapture=\{e=>\{\s*if\(drag\.current\?\.moved\|\|blockSceneClick\.current\)/);
  assert.match(page,/twoFinger\.current=\{ids,start:fingerGeometry/);
  assert.doesNotMatch(page,/aria-label="Rotate (left|right)"|45°/);
  assert.match(page,/rotateAfterTap\.current=true;\s*chrome\.toggle/);
+ assert.doesNotMatch(page,/chrome\.schedule|chrome\.controlHeld/);
 });
 
 test("two-player New Game opens the color picker before starting the match",()=>{
@@ -106,8 +107,9 @@ test("only the portrait margins receive two-colour gradients for every royal the
  for(const palette of palettes)assert.notEqual(palette[2],palette[3]);
  assert.match(block,/height:max\(0px,calc\(50% - 50vw \/ var\(--arena-frame-aspect\)\)\)/);
  assert.match(block,/pointer-events:none/);
- assert.match(block,/::before\{top:0;background:linear-gradient\(to bottom,var\(--portrait-edge\),var\(--portrait-glow\)\)/);
- assert.match(block,/::after\{bottom:0;background:linear-gradient\(to top,var\(--portrait-edge\),var\(--portrait-glow\)\)/);
+ assert.match(block,/::before\{top:0;background:linear-gradient\(to bottom,var\(--portrait-edge\),var\(--portrait-mid\) 46%,var\(--portrait-shadow\) 62%,var\(--portrait-glow\)\)/);
+ assert.match(block,/::after\{bottom:0;background:linear-gradient\(to top,var\(--portrait-edge\),var\(--portrait-mid\) 46%,var\(--portrait-shadow\) 62%,var\(--portrait-glow\)\)/);
+ assert.deepEqual(Object.fromEntries(palettes.map(p=>[p[1],p.slice(2)])),{classic:["#341503","#96440f"],futuristic:["#02132e","#1a3268"],zen:["#162900","#3a5e04"],cosmic:["#000409","#092239"],yin:["#353535","#84919f"],arabic:["#38271f","#b2987d"]});
  // The two independent gradient bands exactly fill only the existing empty
  // space, including the wider Zen full view. Nothing covers the board.
  for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){

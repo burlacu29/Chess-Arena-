@@ -1302,12 +1302,7 @@ return (
 <>
 
 
-<main ref={chrome.mainRef} className="arena-main" data-chrome-visible={chrome.visible}
-  onPointerDownCapture={e=>{if(!(e.target as Element).closest(".arena-scene")){chrome.controlHeld.current=true;chrome.reveal();}}}
-  onPointerMoveCapture={e=>{if(chrome.controlHeld.current&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
-  onWheelCapture={e=>{if(chrome.visible&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
-  onFocusCapture={e=>{if(!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
-  onKeyDownCapture={e=>{if(chrome.visible&&!(e.target as Element).closest(".arena-scene"))chrome.schedule();}}
+<main className="arena-main" data-chrome-visible={chrome.visible}
   style={{
 maxWidth: 998,
 minHeight: "100vh", background: "linear-gradient(rgba(25,15,10,.64),rgba(25,15,10,.78)), url('/backgrounds/1000004265.png') center / cover fixed",
