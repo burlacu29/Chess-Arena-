@@ -174,8 +174,8 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
         }
         if(arabic){
           const dark=url.includes("_dark");
-          object.material=new THREE.MeshPhysicalMaterial({color:dark?"#21130d":pawn?"#f0d7b1":"#fff0d5",roughness:pawn?.22:.12,metalness:dark?.17:.04,clearcoat:pawn?.48:.76,clearcoatRoughness:.07,envMapIntensity:1.35});
-          object.material.customProgramCacheKey=()=>dark?"arabic-ebony":pawn?"arabic-ivory-pawn-one-edge-v3":"arabic-ivory";
+          object.material=new THREE.MeshPhysicalMaterial({color:dark?"#20130e":pawn?"#d0b58a":"#d6bc93",roughness:pawn?.22:dark?.10:.17,metalness:dark?.26:.04,clearcoat:pawn?.53:dark?.98:.84,clearcoatRoughness:pawn?.075:dark?.047:.065,envMapIntensity:dark?1.65:.98});
+          object.material.customProgramCacheKey=()=>dark?"arabic-ebony-sky-gold-v9":pawn?"arabic-ivory-pawn-warm-v9":"arabic-ivory-warm-v9";
           if(pawn&&!dark){
             // A single soft shaded flank follows the physical room light, not
             // a painted stripe or a blanket darkening of the ivory pawn.
@@ -550,6 +550,20 @@ function PremiumModel({ url, zen = false, classic = false, crystal = false, cosm
                   *smoothstep(-.83,-.53,rayPiece.y)*(1.-smoothstep(.69,.90,rayPiece.y));
                 float onSide=.30+.70*smoothstep(.18,.66,abs(nPiece.x));
                 outgoingLight+=${yin?"vec3(1.)":"vec3(.99,.99,1.)"}*whiteLong*onSide*${classicProfile?(black?".28":".18"):yin?(black?".72":".52"):black?".58":".38"};
+                ${arabic?`
+                  vec3 arabicSkyDir=normalize(vec3(-.26,.24,-.94));
+                  vec3 arabicSkyAcross=normalize(vec3(arabicSkyDir.z,0.,-arabicSkyDir.x));
+                  float arabicSkyFacing=dot(worldRayPiece,arabicSkyDir);
+                  float arabicSkyWidth=abs(dot(worldRayPiece,arabicSkyAcross))/max(.20,arabicSkyFacing);
+                  float arabicSkyBand=(1.-smoothstep(.055,.20,arabicSkyWidth))*smoothstep(.10,.72,arabicSkyFacing)*smoothstep(-.55,-.24,worldRayPiece.y)*(1.-smoothstep(.65,.94,worldRayPiece.y));
+                  float arabicGoldCeiling=pow(max(0.,dot(worldRayPiece,normalize(vec3(.23,.94,.18)))),9.);
+                  ${black?`
+                   outgoingLight+=vec3(.16,.47,1.)*arabicSkyBand*(.72+.35*creasePiece)+vec3(1.,.61,.20)*arabicGoldCeiling*(.54+.52*creasePiece);
+                  `:`
+                   outgoingLight+=vec3(.40,.74,1.)*arabicSkyBand*(.75+.22*creasePiece);
+                   outgoingLight+=vec3(.99,.995,1.)*whiteLong*onSide*.55;
+                  `}
+                `: ""}
                 ${yin&&!black?`
                   float oneWhiteSide=smoothstep(.10,.74,-nPiece.x);
                   float sculptedRim=max(edgeCore,creasePiece*.46)*oneWhiteSide;

@@ -1,5 +1,5 @@
 "use client";
-import React, {useContext, useLayoutEffect, useMemo, useRef} from "react";
+import React, {useContext, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {useLoader, useThree} from "@react-three/fiber";
 import {RoundedBox} from "@react-three/drei";
 import * as T from "three";
@@ -94,14 +94,30 @@ export function cosmicPieceMaterial(dark:boolean,planet:T.Texture,nonPawn=true){
  return material;
 }
 
-function CosmicBackdrop({angle,planet}:{angle:number;planet:T.Texture}){
+// This guard intentionally excludes desktop (including a narrow mouse-driven window)
+ // and phones in portrait. Nothing in the board/camera is altered.
+export const COSMIC_PHONE_LANDSCAPE="(pointer: coarse) and (orientation: landscape) and (max-width: 1100px) and (max-height: 600px)";
+export function cosmicLandscapeScale(enabled:boolean,width:number,height:number){
+ return enabled&&height>0?Math.max(1,width/height/1.26):1;
+}
+function useCosmicPhoneLandscape(){
+ const [active,setActive]=useState(false);
+ React.useEffect(()=>{
+  const media=window.matchMedia(COSMIC_PHONE_LANDSCAPE),sync=()=>setActive(media.matches);
+  sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);
+ },[]);
+ return active;
+}
+function CosmicBackdrop({angle,planet,phoneLandscape}:{angle:number;planet:T.Texture;phoneLandscape:boolean}){
  const ref=useRef<T.ShaderMaterial>(null);
  const invalidate=useThree(s=>s.invalidate);
- const uniforms=useMemo(()=>({horizon:{value:planet},angle:{value:0}}),[planet]);
+ const size=useThree(s=>s.size);
+ const scale=cosmicLandscapeScale(phoneLandscape,size.width,size.height);
+ const uniforms=useMemo(()=>({horizon:{value:planet},angle:{value:0},horizontalScale:{value:1}}),[planet]);
  useLayoutEffect(()=>{
-   if(ref.current)ref.current.uniforms.angle.value=angle;
+   if(ref.current){ref.current.uniforms.angle.value=angle;ref.current.uniforms.horizontalScale.value=scale;}
    invalidate();
- },[angle,invalidate]);
+ },[angle,scale,invalidate]);
  return <mesh frustumCulled={false} renderOrder={-100} raycast={()=>{}}>
   <planeGeometry args={[2,2]}/>
   <shaderMaterial ref={ref} uniforms={uniforms} depthTest={false} depthWrite={false}
@@ -110,7 +126,7 @@ function CosmicBackdrop({angle,planet}:{angle:number;planet:T.Texture}){
     void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}
    `}
    fragmentShader={`
-    uniform sampler2D horizon;uniform float angle;varying vec2 uv0;
+    uniform sampler2D horizon;uniform float angle;uniform float horizontalScale;varying vec2 uv0;
     float starSeed(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float stars(vec2 uv,float cells,float density){
       vec2 grid=uv*vec2(cells,cells*.5);
@@ -123,7 +139,8 @@ function CosmicBackdrop({angle,planet}:{angle:number;planet:T.Texture}){
         *min(1.,radius/footprint);
     }
     void main(){
-      float u=.49+.77*(uv0.x-.5)-angle/6.2831853;
+      float frameX=(uv0.x-.5)*horizontalScale;
+      float u=.49+.77*frameX-angle/6.2831853;
       float v=.115+.68*uv0.y;
       vec2 sky=vec2(fract(u),v);
       vec2 source=(sky-.5)/.93+.5;
@@ -139,6 +156,13 @@ function CosmicBackdrop({angle,planet}:{angle:number;planet:T.Texture}){
       float brightStars=stars(sky,64.,.025+.055*band);
       float starlight=1.35*brightStars+.53*stars(sky,240.,.08+.34*band)+.24*stars(sky,568.,.05+.38*band);
       c+=clearSky*(starlight*vec3(.84,.90,1.)+band*vec3(.011,.014,.027));
+      // Reveal extra space at the edges rather than expanding the planet
+      // horizontally or duplicating the panorama on the wide phone display.
+      if(horizontalScale>1.0){
+        float imageMask=1.-smoothstep(.54,.65,abs(frameX));
+        vec3 outerSpace=vec3(.002,.004,.009)+starlight*vec3(.64,.77,.94);
+        c=mix(outerSpace,c,imageMask);
+      }
       float x=abs(uv0.x-.5);
       float window=.495-.136*pow(abs(uv0.y-.43),2.);
       float border=smoothstep(window-.001,window+.004,x);
@@ -376,7 +400,48 @@ function CosmicPieceMirror(){
  return <primitive object={mirror}/>;
 }
 
-function CrystalTable({planet,three=false}:{planet:T.Texture;three?:boolean}){
+// A grounded, world-space observation deck only for phone landscape.
+ // The existing circular table's lower foot remains at y=-3.235; the dark
+ // deck meets it with a contact shadow. This is not a screen overlay.
+function CosmicLandscapeDeck(){
+ const floorY=-3.238;
+ return <group name="Cosmic landscape floor and contact support">
+  <mesh position={[0,floorY,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
+   <circleGeometry args={[19,128]}/>
+   <shaderMaterial transparent depthWrite={false}
+    vertexShader={`varying vec2 local;void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+    fragmentShader={`
+      varying vec2 local;
+      void main(){
+       float r=length(local);
+       // Broad soft penumbra and tight contact shadow at the pedestal skirt.
+       float contact=smoothstep(7.1,8.05,r);
+       float soft=smoothstep(7.4,12.0,r);
+       float grain=.5+.5*sin(local.x*56.+sin(local.y*23.))*sin(local.y*47.);
+       float seam=exp(-pow((r-11.18)*9.,2.))+.4*exp(-pow((r-11.40)*9.,2.));
+       float deck=1.-smoothstep(11.25,11.38,r);
+       vec3 base=vec3(.010,.019,.030)*(.25+.75*contact)*(.30+.70*soft);
+       base+=vec3(.011,.019,.032)*exp(-pow((r-10.0)/4.3,2.))*contact;
+       base+=deck*vec3(.010,.016,.024)*soft;
+       base+=(grain-.5)*.002+seam*vec3(.024,.037,.052);
+       float fade=1.-smoothstep(15.,19.,r);
+       gl_FragColor=vec4(max(base,vec3(0.)),fade*.92);
+       #include <colorspace_fragment>
+      }`}/>
+  </mesh>
+  {/* Low brushed-metal plinth fits the original pedestal rather than
+      moving the table, board, pieces, or camera. */}
+  <mesh position={[0,-3.11,0]} raycast={()=>{}}>
+   <cylinderGeometry args={[6.93,7.36,.25,128]}/>
+   <meshPhysicalMaterial color="#203749" roughness={.38} metalness={.48} clearcoat={.38}/>
+  </mesh>
+  <mesh position={[0,-3.18,0]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}>
+   <torusGeometry args={[7.28,.028,8,128]}/>
+   <meshStandardMaterial color="#4d6780" roughness={.35} metalness={.42}/>
+  </mesh>
+ </group>;
+}
+function CrystalTable({planet,three=false,phoneLandscape=false}:{planet:T.Texture;three?:boolean;phoneLandscape?:boolean}){
  const map=useLoader(T.TextureLoader,earthMap);
  map.colorSpace=T.SRGBColorSpace;
  const glassRim=useMemo(()=>polishedTrim("#5b82af",planet,2.34,true),[planet]);
@@ -395,7 +460,7 @@ function CrystalTable({planet,three=false}:{planet:T.Texture;three?:boolean}){
  return <>
   <RoundTableBody
    slab={<primitive object={glassRim} attach="material"/>}
-   support={<primitive object={foot} attach="material"/>}
+   support={phoneLandscape?<meshPhysicalMaterial color="#21384d" roughness={.33} metalness={.45} clearcoat={.55}/>:<primitive object={foot} attach="material"/>}
    foot={<meshPhysicalMaterial color="#182a40" roughness={.25} metalness={.56} clearcoat={.8}/>}
    surface={<shaderMaterial uniforms={uniforms} vertexShader={surfaceVertex} fragmentShader={three?threeSurfaceFragment:surfaceFragment}/>}
   >
@@ -450,13 +515,15 @@ function EarthGlobe(){
 
 export default function CosmicRoom({angle,children,three=false}:{angle:number;children:React.ReactNode;three?:boolean}){
  const planet=usePanorama(horizon);
+ const phoneLandscape=useCosmicPhoneLandscape();
  return <CosmicReflection.Provider value={planet}>
   <BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
   <hemisphereLight args={["#d2e8ff","#3d5675",1.33]}/>
   <directionalLight position={[-6,8,4]} color="#c6e4ff" intensity={2.1}/>
   <directionalLight position={[6,5,-4]} color="#ffd2a1" intensity={2.6}/>
-  <CosmicBackdrop angle={angle} planet={planet}/>
-  <CrystalTable planet={planet} three={three}/>
+  <CosmicBackdrop angle={angle} planet={planet} phoneLandscape={phoneLandscape}/>
+  {phoneLandscape&&<CosmicLandscapeDeck/>}
+  <CrystalTable planet={planet} three={three} phoneLandscape={phoneLandscape}/>
   <EarthGlobe/>
   <group scale={[classicBoardScale,1,classicBoardScale]}>{!three&&<><CosmicFrame planet={planet}/><CosmicPieceMirror/></>}{children}</group>
  </CosmicReflection.Provider>;
