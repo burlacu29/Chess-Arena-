@@ -9,6 +9,7 @@ import {Contact} from "./FutureRoom";
 import {zenCameraScale,roundTableFrameDrop} from "./RoundTable";
 import BoardCamera from "./BoardCamera";
 import {THREE_CAMERA_SCALE,THREE_FRAME_DROP} from "./ThreeBoardLayout";
+import {ZEN_GARDEN_GRADIENT_GLSL} from "./ZenPanoramaProjection";
 
 const lanternFinish = {color:"#21150f", roughness:.24, metalness:.29, clearcoat:.85, clearcoatRoughness:.10};
 
@@ -809,9 +810,14 @@ export default function Terrace({angle,wide,three=false}:{angle:number;wide:bool
  deck.colorSpace=T.SRGBColorSpace;deck.wrapS=deck.wrapT=T.MirroredRepeatWrapping;
  const garden=useLoader(T.TextureLoader,"/backgrounds/sakura-orbit.png");
  garden.colorSpace=T.SRGBColorSpace;
+ const renderer=useThree(state=>state.gl);
+ // Keep the approved source image and its UV placement. Give the backdrop
+ // its own high-quality anisotropic filtering; reflections/foliage unchanged.
+ const backdrop=useMemo(()=>{const map=garden.clone();map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.max(1,Math.min(8,renderer.capabilities.getMaxAnisotropy()));map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;return map;},[garden,renderer]);
+ useEffect(()=>()=>backdrop.dispose(),[backdrop]);
  const planks=useMemo(parquetGeometry,[]);
  useEffect(()=>()=>planks.dispose(),[planks]);
- const uniforms=useMemo(()=>({garden:{value:garden},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()}}),[garden]);
+ const uniforms=useMemo(()=>({garden:{value:backdrop},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()}}),[backdrop]);
  return <group position={[0,-3.2,0]}>
   {/* In normal play use the exact Futuristic lens, orbit radius and frame.
        Translate the camera and target together to account for the minute
@@ -846,13 +852,12 @@ export default function Terrace({angle,wide,three=false}:{angle:number;wide:bool
        float y=clamp(.79+(hit.y+3.20)*.058,.001,.999);
        // Cover the curved trunk with shrubs from the same panorama, keeping the blossoms.
        float u=.94*t;
-       vec2 du=vec2(.94*dFdx(continuous),0.);
-       vec2 dv=vec2(.94*dFdy(continuous),dFdy(y));
+       ${ZEN_GARDEN_GRADIENT_GLSL}
        vec3 c=textureGrad(garden,vec2(u,y),du,dv).rgb;
        float mask=smoothstep(.115,.166,u)*(1.-smoothstep(.405,.50,u));
        float edge=.795+.025*sin(75.*u)+.018*sin(131.*u);
        mask*=1.-smoothstep(edge-.025,edge+.045,y);
-       vec3 shrubs=texture2D(garden,vec2(.49+.85*(u-.115),.08+.73*y)).rgb;
+       vec3 shrubs=textureGrad(garden,vec2(.49+.85*(u-.115),.08+.73*y),du*vec2(.85,.73),dv*vec2(.85,.73)).rgb;
        c=mix(c,shrubs,mask);
        if(t<.06)c=mix(textureGrad(garden,vec2(.94+.94*t,y),du,dv).rgb,c,smoothstep(0.,.06,t));
        // Keep the entire sharp source panorama. There is deliberately no

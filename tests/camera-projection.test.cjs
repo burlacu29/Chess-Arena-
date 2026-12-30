@@ -247,3 +247,49 @@ test("contained phone canvas preserves the full laptop composition, including th
   }
  }
 });
+
+test("Zen panorama texel footprint stays finite and rotation-invariant even across the atan seam",()=>{
+ const {zenCameraScale}=require("../app/RoundTable.ts");
+ const {THREE_CAMERA_SCALE,THREE_FRAME_DROP}=require("../app/ThreeBoardLayout.ts");
+ const {ZEN_GARDEN_U_SCALE,zenGardenU,zenGardenY,zenGardenGradient,ZEN_GARDEN_GRADIENT_GLSL}=require("../app/ZenPanoramaProjection.ts");
+ const ring=26.30,eps=1e-5,wrapDiff=v=>v-Math.round(v/ZEN_GARDEN_U_SCALE)*ZEN_GARDEN_U_SCALE;
+ const hitAt=(camera,x,y)=>{
+  const o=camera.position,ray=new T.Vector3(x,y,-1).unproject(camera).sub(o).normalize();
+  const a=Math.max(.0001,ray.x*ray.x+ray.z*ray.z),b=o.x*ray.x+o.z*ray.z,cc=o.x*o.x+o.z*o.z-ring*ring;
+  const disc=b*b-a*cc,travel=(-b+Math.sqrt(Math.max(0,disc)))/a;
+  if(disc<0||travel<0)return new T.Vector3(ray.x*ring,o.y+ray.y*ring,ray.z*ring);
+  return o.clone().addScaledVector(ray,Math.max(0,travel));
+ };
+ let seamCount=0,total=0;
+ for(const [w,h] of [[393,312],[393,285],[873,393],[960,762],[1440,810]])for(const mode of ["normal","wide","three"]){
+  const wide=mode==="wide",three=mode==="three";
+  const cfg={scale:wide?zenCameraScale:three?THREE_CAMERA_SCALE:.95,terrace:wide,showTableRim:!wide,
+   frameDrop:wide?0:three?THREE_FRAME_DROP:roundTableFrameDrop,verticalShift:wide?0:.08*(zenCameraScale-1),lockZoomFraming:true};
+  const reference=new Map();
+  for(let degree=0;degree<360;degree+=3){
+   const camera=new T.PerspectiveCamera();positionBoardCamera(camera,degree*Math.PI/180,w,h,cfg);
+   for(const [x,y] of [[0,0],[-.7,.3],[.7,.3],[-.45,.75],[.45,.75],[-.9,.05],[.9,.05]]){
+    const hit=hitAt(camera,x,y),dx=hitAt(camera,x+eps,y).sub(hit),dy=hitAt(camera,x,y+eps).sub(hit);
+    for(const [axis,d] of [["x",dx],["y",dy]]){
+     const n=hit.clone().add(d),g=zenGardenGradient(hit,d),delta=zenGardenU(n)-zenGardenU(hit);
+     if(Math.abs(delta)>ZEN_GARDEN_U_SCALE/2)seamCount++;
+     near(g.u,wrapDiff(delta),2e-8);
+     // A clamped boundary has a legitimate one-sided derivative.
+     if(Math.abs(zenGardenY(hit)-.001)>1e-4&&Math.abs(zenGardenY(hit)-.999)>1e-4)
+      near(g.v,zenGardenY(n)-zenGardenY(hit),2e-8);
+     const key=[x,y,axis].join(":");if(degree===0)reference.set(key,g);
+     else{near(g.u,reference.get(key).u,2e-8);near(g.v,reference.get(key).v,2e-8);}
+     total++;
+    }
+   }
+  }
+ }
+ // Explicit ±pi crossing at the back, where the old atan derivative jumped.
+ const a={x:-.0001,y:-3.2,z:26.3},d={x:.0002,y:0,z:0};
+ const old=3*(Math.atan2(a.x+d.x,-a.z)-Math.atan2(a.x,-a.z))/(2*Math.PI);
+ assert.ok(Math.abs(old)>2.99);assert.ok(Math.abs(zenGardenGradient(a,d).u)<.00001);
+ assert.ok(total>20000);assert.match(ZEN_GARDEN_GRADIENT_GLSL,/dFdx\(hit\.xz\)/);assert.match(ZEN_GARDEN_GRADIENT_GLSL,/vec2\(dot\(tangent,hx\),dFdx\(y\)\)/);
+ const source=fs.readFileSync(require.resolve("../app/Terrace.tsx"),"utf8");
+ assert.match(source,/sakura-orbit\.png/);assert.match(source,/textureGrad\(garden,vec2\(u,y\),du,dv\)/);assert.match(source,/const backdrop=useMemo\(\(\)=>\{const map=garden\.clone\(\)/);
+ assert.doesNotMatch(source,/dFdx\(continuous\)|dFdy\(continuous\)/);
+});
