@@ -68,9 +68,10 @@
 .arena-clock[data-active="true"] {border-color:#e4b85d;color:#ffe1a0;box-shadow:0 0 8px #caa25155;}
 .arena-clock time {font-variant-numeric:tabular-nums;font-weight:700;}
 
-/* Landscape uses the entire viewport as a game shell. The original 3D
-   scene stays inside its laptop aspect ratio; controls occupy the outer edges. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+/* Landscape uses the entire viewport for the real 3D frustum. The original
+   camera fits the board; compact controls overlay the outer edges. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px),
+       (max-width:1100px) and (orientation:landscape) and (max-height:600px) {
   main.arena-main {position:relative;display:block;padding:0 !important;width:100%;max-width:none !important;min-height:100dvh !important;overflow-x:clip;}
   .arena-header {display:none !important;}
   .arena-header h1,.arena-header > p {display:none;}
@@ -148,11 +149,9 @@
 .arena-scene:focus-visible {outline:2px solid #e8bb67;outline-offset:-2px;}
 
 
-/* The mobile shell is full-screen, but the original laptop composition
-   is not extended. Fit the actual 3D canvas, unchanged, inside the available
-   width and height: portrait gets letterbox space; landscape gets side space.
-   The margins are separate from the canvas, never a repeated, stretched
-   or generated backdrop. */
+/* The mobile shell is full-screen. Portrait preserves the original laptop
+   composition and margins are separate from the canvas. Landscape renders
+   the actual wide 3D frustum, without a letterbox or stretched image. */
 @media (orientation:portrait) and (max-width:760px),
        (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
   main.arena-main{position:relative;display:block;padding:0!important;width:100%;max-width:none!important;min-height:100dvh!important;overflow-x:clip;background:#18121a!important;}
@@ -170,8 +169,7 @@
   .classic-stage{background-image:none!important;}
 }
 @media (orientation:portrait) and (max-width:760px),
-       (orientation:portrait) and (pointer:coarse) and (max-width:1100px),
-       (orientation:landscape) and (pointer:coarse) and (max-height:600px){
+       (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
   main.arena-main{background:#18121a!important;}
   .classic-stage{--arena-frame-aspect:1.26;background:#18121a!important;}
   .classic-stage[data-scene-aspect="wide"]{--arena-frame-aspect:1.38;}
@@ -183,8 +181,17 @@
     overflow:hidden!important;border-radius:0!important;
   }
 }
-/* Portrait letterbox only: two theme colours, painted strictly OUTSIDE the
-   unchanged canvas. Nothing is composited over or behind the actual scene. */
+/* Landscape: the full viewport is the genuine 3D canvas. Camera projection
+   already fits the playing surface while revealing the existing wider room. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px),
+       (max-width:1100px) and (orientation:landscape) and (max-height:600px){
+  main.arena-main{background:#18121a!important;}
+  .classic-stage{background:#18121a!important;}
+  .classic-stage .arena-scene{position:absolute!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;overflow:hidden!important;border-radius:0!important;}
+  .classic-stage::before,.classic-stage::after{display:none!important;}
+}
+/* Portrait letterbox only: calibrated scene colours as a fallback; sampled
+   edge gradients after real WebGL rendering, strictly OUTSIDE the canvas. */
 @media (orientation:portrait) and (max-width:760px),
        (orientation:portrait) and (pointer:coarse) and (max-width:1100px){
   /* Actual room palette, never an invented tint. Exact texture pixels:
@@ -206,6 +213,15 @@
   }
   .classic-stage::before{top:0;background:linear-gradient(to bottom,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
   .classic-stage::after{bottom:0;background:linear-gradient(to top,var(--portrait-edge),var(--portrait-mid) 46%,var(--portrait-shadow) 62%,var(--portrait-glow));}
+  /* The canvas boundary is transparent to the fade layer, so its adjacent
+     row starts with interpolated colours sampled from the actual rendered
+     sky/wall/garden. Only the empty bands receive this colour wash. */
+  .classic-stage[data-portrait-edge-sampled="true"]::before{
+    background:linear-gradient(to bottom,var(--portrait-edge) 0%,color-mix(in srgb,var(--portrait-edge) 45%,transparent) 48%,transparent 100%),var(--portrait-top-samples);
+  }
+  .classic-stage[data-portrait-edge-sampled="true"]::after{
+    background:linear-gradient(to top,var(--portrait-edge) 0%,color-mix(in srgb,var(--portrait-edge) 45%,transparent) 48%,transparent 100%),var(--portrait-bottom-samples);
+  }
 }
 .arena-color-picker{padding:4px 10px 8px;display:grid;gap:6px;}
 .arena-color-picker p{font-size:12px;color:#dfc99c;margin:4px 0;}

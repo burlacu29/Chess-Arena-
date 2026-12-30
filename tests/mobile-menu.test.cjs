@@ -94,7 +94,7 @@ test("mobile contains the original laptop canvas without extending the 3D scene 
  assert.match(page,/aspectRatio: style === "zen" && wideZen \? "1.38" : "1.26"/);
 });
 
-test("only the portrait margins receive two-colour gradients for every royal theme",()=>{
+test("only the portrait margins receive actual multi-stop gradients for every royal theme",()=>{
  const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8");
  const block=css.split("/* Portrait letterbox only:")[1].split(".arena-color-picker")[0];
  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
@@ -138,4 +138,13 @@ test("mobile zoom is gesture-only, the read-only percentage does not cover touch
  assert.match(css,/\.arena-zoom \{display:none;pointer-events:none;\}/);
  assert.match(page,/changeZoom\(zoomForPinch\(/);
  assert.match(page,/<ArenaClocks clock=\{match.clock\}/);
+});
+
+test("landscape has no letterbox, uses full genuine render viewport; portrait samples rendered edges",()=>{
+ const css=fs.readFileSync(path.join(app,"mobile-pwa.css"),"utf8"),page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ const landscape=css.split("/* Landscape: the full viewport")[1].split("/* Portrait letterbox only:")[0];
+ assert.match(landscape,/width:100%!important;height:100%!important;aspect-ratio:auto!important/);
+ assert.match(landscape,/::before,\.classic-stage::after\{display:none!important/);
+ assert.equal((page.match(/<PortraitEdgeSampler\s*\/>/g)||[]).length,5);
+ assert.match(css,/var\(--portrait-top-samples\)/);assert.match(css,/var\(--portrait-bottom-samples\)/);
 });

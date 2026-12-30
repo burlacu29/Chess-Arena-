@@ -12,6 +12,7 @@ import { createConditionalLine, conditionalReply, retainConditionalLines, type C
 import {isThreeMode,isThreeAI,isThreeAITurn,validMode,type GameMode} from "./GameModes";
 import {MATCH_SESSION_KEY,restoreMatch,type SavedMatch} from "./MatchPersistence";
 import {MatchDockTabs,MatchCaptures,MatchNotes,MatchChat,matchHasStarted,useMatchNotes,type MatchTab} from "./MatchDock";
+import ConditionalPlanner from "./ConditionalPlanner";
 export {isThreeMode,type GameMode} from "./GameModes";
 type Result = "" | "1-0" | "0-1" | "1/2-1/2" | "Cancelled";
 type Snapshot = { moves:string[], result:Result, serial:number, mode?:GameMode,
@@ -46,6 +47,9 @@ export function useMatch() {
   const [humanSide,setHumanSide]=useState<"w"|"b">("w");
   const [aiRandom,setAIRandom]=useState(false);
   const [thinking,setThinking]=useState(false);
+  const [conditionalEditing,setConditionalEditing]=useState(false);
+  const conditionalEditRef=useRef(false);
+  const pausedConditionalClock=useRef<"w"|"b"|null>(null);
   const [rules,setRules]=useState<ConditionalLine[]>([]);
   const rulesRef=useRef<ConditionalLine[]>([]);
   const [ruleStatus,setRuleStatus]=useState("");
@@ -143,7 +147,7 @@ export function useMatch() {
       const data:SavedMatch={version:1,room,mode,serial,result,
         moves:isThreeMode(mode)?[]:game.history(),
         threeMoves:isThreeMode(mode)?threeGame.history({verbose:true}).map(({from,to})=>({from,to})):[],
-        clock,timeControl,humanSide,threeHumanSide,aiRandom,difficulty,threeDifficulty};
+        clock:pausedConditionalClock.current?{...clock,active:pausedConditionalClock.current,since:Date.now()}:clock,timeControl,humanSide,threeHumanSide,aiRandom,difficulty,threeDifficulty};
       sessionStorage.setItem(MATCH_SESSION_KEY,JSON.stringify(data));
     }catch{ /* Refresh persistence may be unavailable in private browsing. */ }
     try{
@@ -165,14 +169,15 @@ export function useMatch() {
   const aiTurn=mode==="ai"&&game.turn()!==humanSide;
   const threeAITurn=isThreeAITurn(mode,threeGame.turn(),threeHumanSide);
   const threePlayerLocked=locked||threeAITurn||threeEditing;
-  const playerLocked=locked||aiTurn;
+  const playerLocked=locked||aiTurn||conditionalEditing;
   const message = watch && !connected ? "Waiting for the local match…" :
     outcome ? (!isThreeMode(mode)&&game.isCheckmate()?"Checkmate · ":"")+outcome :
     isThreeMode(mode)?(threeAITurn?"AI ("+turn+") "+(threeEditing?"paused for conditional moves":thinking?"is thinking…":"to move"):turn+" to move")+(threeGame.isCheck()?" · Check":""):
-    aiTurn?"AI ("+turn+") "+(thinking?"is thinking…":"to move"):turn+" to move";
+    aiTurn?"AI ("+turn+") "+(conditionalEditing?"paused for conditional planning":thinking?"is thinking…":"to move"):turn+" to move";
   function flagClock(now:number){
     const flagged=flagSide(clockRef.current,now);if(!flagged)return false;
     updateClock(stopChessClock(clockRef.current,now));aiRequest.current++;setThinking(false);setSelected(null);setOffer(false);
+    conditionalEditRef.current=false;setConditionalEditing(false);pausedConditionalClock.current=null;
     const value:Result=flagged==="w"?"0-1":"1-0";resultRef.current=value;setResult(value);setError((flagged==="w"?"White":"Black")+" ran out of time.");replaceRules([]);setRuleStatus("");return true;
   }
   useEffect(()=>{
@@ -183,7 +188,7 @@ export function useMatch() {
   },[mode,clock.active,clock.since,watch,outcome]);
   function applyMove(input:MoveInput,source:"human"|"ai"="human",expectedFen?:string) {
     const current=gameRef.current;
-    if(!room||watch||isThreeMode(modeRef.current)||resultRef.current||current.isCheckmate()||current.isStalemate()||current.isInsufficientMaterial())return false;
+    if(!room||watch||isThreeMode(modeRef.current)||conditionalEditRef.current||resultRef.current||current.isCheckmate()||current.isStalemate()||current.isInsufficientMaterial())return false;
     if(expectedFen&&current.fen()!==expectedFen)return false;
     if(flagClock(Date.now()))return false;
     if(modeRef.current==="ai"){
@@ -211,12 +216,12 @@ export function useMatch() {
     }catch{if(source==="human")setError("Choose a legal move for "+(current.turn()==="w"?"White":"Black")+".");return false;}
   }
   useEffect(()=>{
-    if (!room||watch||mode!=="ai"||locked||!aiTurn) {setThinking(false);return;}
+    if (!room||watch||mode!=="ai"||locked||!aiTurn||conditionalEditing||conditionalEditRef.current) {setThinking(false);return;}
     setThinking(true);
     const id=++aiRequest.current,fen=game.fen(),generation=serial;
     let active=true,worker:Worker|null=null,delay:number|undefined,fallback:number|undefined;
     const finish=(move:MoveInput|null)=>{
-      if(!active||id!==aiRequest.current||serialRef.current!==generation||modeRef.current!=="ai"||resultRef.current||gameRef.current.fen()!==fen)return;
+      if(!active||id!==aiRequest.current||serialRef.current!==generation||modeRef.current!=="ai"||conditionalEditRef.current||resultRef.current||gameRef.current.fen()!==fen)return;
       if(move&&!applyMove(move,"ai",fen)){
         // A stale or impossible worker reply never mutates the game; recover
         // only with a legal move from the exact position.
@@ -238,7 +243,20 @@ export function useMatch() {
       }catch{decide(null);}
     },300);
     return()=>{active=false;clearTimeout(delay);clearTimeout(fallback);worker?.terminate();};
-  },[room,watch,mode,locked,aiTurn,game,difficulty,serial]);
+  },[room,watch,mode,locked,aiTurn,game,difficulty,serial,conditionalEditing]);
+  function setConditionalEdit(value:boolean){
+    if(value){
+      if(locked||isThreeMode(modeRef.current)||conditionalEditRef.current)return !locked&&!isThreeMode(modeRef.current);
+      if(flagClock(Date.now()))return false;
+      conditionalEditRef.current=true;setConditionalEditing(true);aiRequest.current++;setThinking(false);setSelected(null);
+      if(modeRef.current==="ai"&&clockRef.current.active){pausedConditionalClock.current=clockRef.current.active;updateClock(stopChessClock(clockRef.current,Date.now()));}
+    }else{
+      conditionalEditRef.current=false;setConditionalEditing(false);
+      const stopped=pausedConditionalClock.current;pausedConditionalClock.current=null;
+      if(stopped&&!resultRef.current&&!gameRef.current.isGameOver())updateClock({...clockRef.current,active:stopped,since:Date.now()});
+    }
+    return true;
+  }
   function move(from:string,to:string) {if(playerLocked)return false;return applyMove({from,to});}
   function play(square:Square) {
     if (playerLocked||isThreeMode(mode)) return;
@@ -316,7 +334,7 @@ export function useMatch() {
     if(value){aiRequest.current++;setThinking(false);}
   }
   function clearGame(nextMode:GameMode=mode){
-    aiRequest.current++;const start=new Chess();gameRef.current=start;setGame(start);
+    aiRequest.current++;conditionalEditRef.current=false;setConditionalEditing(false);pausedConditionalClock.current=null;const start=new Chess();gameRef.current=start;setGame(start);
     const startThree=new ThreeChess();threeGameRef.current=startThree;setThreeGame(startThree);replaceThreeRules([]);setThreeRuleStatus("");setThreeEdit(false);setSelected(null);setThreeSelected(null);setThreeInspected(null);setResult("");resultRef.current="";
     updateClock(newChessClock(nextMode==="local"?timeControl:"10m"));
     setOffer(false);setError("");replaceRules([]);setRuleStatus("");setThinking(false);setSerial(x=>x+1);
@@ -347,14 +365,15 @@ export function useMatch() {
   function addRule(expected:string,reply:string,prep?:string){
     if(locked||isThreeMode(mode))return false;
     try{
-      if(mode==="ai"&&((game.turn()===humanSide)!==!!prep?.trim()))throw Error(game.turn()===humanSide?"Enter your planned first move, then the expected AI move and your reply.":"The AI is to move; leave the first move blank.");
-      const line=createConditionalLine(game,expected.trim(),reply.trim(),prep?.trim()||undefined);
+      const current=gameRef.current;
+      if(modeRef.current==="ai"&&((current.turn()===humanRef.current)!==!!prep?.trim()))throw Error(current.turn()===humanRef.current?"Choose your planned first move, then the expected AI move and your reply.":"The AI is to move; choose its expected move and your reply.");
+      const line=createConditionalLine(current,expected.trim(),reply.trim(),prep?.trim()||undefined);
       if(rulesRef.current.some(r=>r.baseFen===line.baseFen&&r.expected===line.expected))throw Error("A reply for that exact opponent move already exists.");
       replaceRules([...rulesRef.current,line]);setRuleStatus("Conditional reply saved.");setError("");return true;
     }catch(e){setRuleStatus(e instanceof Error?e.message:"Invalid conditional line.");return false;}
   }
   return {game,threeGame,mode,difficulty,setDifficulty,humanSide,aiRandom,thinking,aiTurn,playerLocked,startMode,threeSelected,threeInspected,playThree,moveThree,threeDifficulty,setThreeDifficulty,threeHumanSide,threePlayerLocked,threeAITurn,threeEditing,setThreeEdit,threeRules,threeRuleStatus,addThreeRule,removeThreeRule:(id:string)=>replaceThreeRules(threeRulesRef.current.filter(r=>r.id!==id)),chooseThreeSide:(s:ThreeSide)=>startMode("three-ai",humanSide,false,false,s),
-    rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,
+    rules,addRule,removeRule:(id:string)=>replaceRules(rulesRef.current.filter(r=>r.id!==id)),ruleStatus,conditionalEditing,setConditionalEdit,
     selected,play,message,reset,rematch,serial,room,watch,connected,locked,turn,move,outcome,offer,
     clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setThreeInspected(null);setError("");}};
 }
@@ -476,7 +495,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
   const [notation,setNotation]=useState(false);
   const [line,setLine]=useState("");
   const [analysis,setAnalysis]=useState("");
-  const [expected,setExpected]=useState(""),[reply,setReply]=useState(""),[prep,setPrep]=useState("");
   const history=game.history({verbose:true});
   const count=history.length;
   const started=matchHasStarted(m.serial,count);
@@ -508,6 +526,7 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
     if(name==="Resign"){const side=m.mode==="ai"?(m.humanSide==="w"?"White":"Black"):turn;return m.finish(side+" resigns",side==="White"?"0-1":"1-0");}
     if(name==="Cancel game") return m.finish("Cancel game","Cancelled");
     if(name==="Declare draw") return m.finish("Claim a draw","1/2-1/2");
+    if(name==="Conditional moves"){m.setConditionalEdit(true);return;}
     setDetail(detail===name?"":name);
   }
   if(isThreeMode(m.mode))return <ThreeMatchPanel m={m} onMode={onMode} onNewGame={onNewGame} sceneFrame={sceneFrame}/>;
@@ -546,20 +565,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
             {unavailable[name] && <small>{unavailable[name]}</small>}</button>
           {detail===name && !unavailable[name] && <div className="sub">
             {name==="Game settings" && <><GameModeSettings m={m} onMode={onMode}/><label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label></>}
-            {name==="Conditional moves" && <div>
-              <p>Plan a reply to a specific opponent move. It plays only if the exact expected position and legal move occur. Otherwise it is discarded.</p>
-              <form onSubmit={e=>{e.preventDefault();if(m.addRule(expected,reply,prep)){setExpected("");setReply("");setPrep("");}}}>
-                <label style={{display:"block",margin:"7px 0"}}>Your first move (optional; required before your turn against AI)
-                  <input aria-label="Planned first move" placeholder="e2e4" value={prep} onChange={e=>setPrep(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
-                <label style={{display:"block",margin:"7px 0"}}>If opponent plays
-                  <input aria-label="Expected opponent move" placeholder="e7e5" value={expected} onChange={e=>setExpected(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
-                <label style={{display:"block",margin:"7px 0"}}>Then automatically play
-                  <input aria-label="Conditional reply" placeholder="g1f3" value={reply} onChange={e=>setReply(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
-                <button disabled={!expected.trim()||!reply.trim()}>Save conditional reply</button>
-              </form>
-              {m.ruleStatus&&<p role="status">{m.ruleStatus}</p>}
-              {m.rules.map(r=><div key={r.id} className="row"><span>{r.prepSan?r.prepSan+" · ":""}If {r.expectedSan} → {r.replySan}</span><button onClick={()=>m.removeRule(r.id)}>Remove</button></div>)}
-            </div>}
             {name==="Board settings" && <button onClick={()=>document.getElementById("chess-board-style")?.focus()}>Choose board theme ↑</button>}
             {name==="Annotate" && <label>Last move · {history[count-1]?.san}<textarea value={comments[count]||""} onChange={e=>setComments({...comments,[count]:e.target.value})}/>Included in your PGN</label>}
             {name==="PGN" && <a download="Chess-Arena.pgn" href={"data:text/plain;charset=utf-8,"+encodeURIComponent(pgn())}>Download PGN</a>}
@@ -571,6 +576,7 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
           </div>}
         </React.Fragment>)}</div>)}</div>}
     </div>}
+    {m.conditionalEditing&&!watch&&!outcome&&<ConditionalPlanner game={game} mode={m.mode==="ai"?"ai":"local"} humanSide={m.humanSide} onSave={m.addRule} onClose={()=>m.setConditionalEdit(false)} rules={m.rules} status={m.ruleStatus} onRemove={m.removeRule}/>}
     {detail==="Printer friendly" && <div className="sheet"><h2>Chess Arena · {m.message}</h2><p>{pgn()}</p></div>}
   </div>;
 }
@@ -628,12 +634,13 @@ const css = `
   main:has(>.arena-match-dock[data-started=true]) .arena-zoom,
   main:has(>.arena-match-dock[data-started=true]) .arena-overhead{top:calc(50% - 50vw / var(--arena-frame-aspect) - 50px);bottom:auto}
 }
-/* Wide phone landscape: the right letterbox is an expandable dock, never
-   an overlay. A narrow gutter falls back to the below-board panel. */
-@media (orientation:landscape) and (pointer:coarse) and (max-height:600px) and (min-width:760px) and (min-aspect-ratio:2/1){
+/* Phone landscape: compact expandable overlay in the peripheral scene,
+   full-screen actual 3D beneath it. The original central board scale stays. */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:600px),
+       (orientation:landscape) and (max-width:1100px) and (max-height:600px){
   .arena-match-dock[data-started=true]{--match-frame-aspect:1.26;position:absolute;z-index:12;
     right:max(5px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 53px);
-    width:min(240px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px));
+    width:min(190px,max(70px,calc(50vw - 50dvh * var(--match-frame-aspect) - max(5px,env(safe-area-inset-right)) - 5px)));
     max-height:calc(100dvh - max(5px,env(safe-area-inset-top)) - max(5px,env(safe-area-inset-bottom)) - 97px);
     overflow:auto;margin:0!important;border-radius:9px;font:12px/1.35 Arial,sans-serif;background:#19141bed}
   .arena-match-dock[data-match-frame=wide]{--match-frame-aspect:1.38}
@@ -642,12 +649,30 @@ const css = `
   .arena-match-dock[data-started=true] .arena-dock-toggle{display:block;width:100%;font:600 12px/1.2 Arial,sans-serif;min-height:44px;padding:6px;border:0;border-radius:0;text-align:center}
   .arena-match-dock[data-started=true][data-dock-expanded=false] .strip,
   .arena-match-dock[data-started=true][data-dock-expanded=false] #match-panel{display:none}
-  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arena-match-dock[data-started=true][data-dock-expanded=true] .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(55px,100%),1fr))}
   .arena-match-dock[data-started=true] .strip button{font:600 11px/1.2 Arial,sans-serif;min-height:44px;padding:4px 2px;overflow-wrap:anywhere}
   .arena-match-dock[data-started=true] .strip button span{display:block;margin:0 0 2px;font-size:15px}
   .arena-match-dock[data-started=true] #match-panel{padding:7px}
   .arena-match-dock[data-started=true] #match-panel button{min-height:44px;max-width:100%;overflow-wrap:anywhere}
   .arena-match-dock[data-started=true] #match-panel input:not([type=checkbox]){max-width:100%}
 }
+/* Deliberately opened hypothetical planner: fixed separate modal, no live
+   scene resizing or overlay while normal play is active. */
+.match:has(.arena-planner-overlay){z-index:40}
+.arena-planner-overlay{position:fixed;inset:0;z-index:70;background:#09080ed4;display:grid;place-items:center;padding:12px;box-sizing:border-box;touch-action:pan-y}
+.match .arena-planner{box-sizing:border-box;width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #97723d;border-radius:14px;background:#1a1412;color:#f5e1bc;padding:14px;font:14px/1.35 Arial,sans-serif;box-shadow:0 12px 50px #000b}
+.arena-planner-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;border-bottom:1px solid #806440;padding-bottom:7px}
+.arena-planner-heading h2{margin:0;color:#f1d09a;font:600 20px Arial,sans-serif}.arena-planner p{margin:6px 0}.arena-planner-heading p{font-size:12px;color:#d9c6a9}
+.arena-planner-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:8px;align-items:start}
+.arena-plan-step{font-weight:600;color:#f4d18c}
+.arena-plan-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;max-width:340px;aspect-ratio:1;border:2px solid #b98d48;overflow:hidden}
+.match .arena-plan-board button{position:relative;display:grid;place-items:center;border:0;border-radius:0;padding:0;min-height:0;width:100%;height:100%;font-size:clamp(16px,5vw,31px);color:#1f1310;background:#bd8757;opacity:1;line-height:1}
+.match .arena-plan-board button[data-light=true]{background:#e5c595}.match .arena-plan-board button[data-selected=true]{background:#a05aff;color:#160f22}.match .arena-plan-board button[data-target=true]{box-shadow:inset 0 0 0 3px #459834;background:#adcb84}
+.match .arena-plan-board button small{position:absolute;bottom:1px;left:2px;font:8px/1 Arial,sans-serif;color:inherit;pointer-events:none}
+.arena-plan-field{display:block;margin:7px 0;font:600 12px Arial,sans-serif;color:#f4d9af}.arena-plan-field select{display:block;width:100%;min-height:44px;background:#282019;border:1px solid #9a7a4d;border-radius:6px;color:#fbe2b7;font-size:14px;padding:4px;margin-top:4px}
+.arena-plan-actions,.arena-plan-queued{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.arena-plan-queued{margin:5px 0;padding:5px;border-bottom:1px solid #705638}.arena-plan-actions button{flex:1 1 auto}
+.match .arena-planner .arena-plan-actions button,.match .arena-planner-heading button{min-height:44px;background:#53391e}.match .arena-planner .arena-plan-actions button:disabled{background:#27201c;color:#a89c83}
+@media (max-width:620px) and (orientation:portrait){.arena-planner-body{grid-template-columns:1fr;gap:6px}.arena-plan-board{max-width:min(100%,280px);margin:auto}.arena-planner-heading h2{font-size:18px}}
+@media (orientation:landscape) and (max-height:600px){.arena-planner{padding:9px!important}.arena-planner-body{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:9px}.arena-plan-board{max-width:min(100%,calc(100dvh - 125px));margin:auto}.arena-planner-heading p{margin:3px 0}}
 @media print{main:has(.sheet)>*:not(.match),.match:has(.sheet)>*:not(.sheet){display:none!important}.match .sheet{display:block;color:black;background:white;padding:16px;white-space:pre-wrap}}
 `;

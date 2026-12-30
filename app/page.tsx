@@ -17,6 +17,7 @@ import ArenaResult from "./ArenaResult";
 import {checkmateSummary,threeResultSummary} from "./GameResult";
 import {latestOpponentMove,type HistoricalMove} from "./MatchPersistence";
 import {useArenaChrome} from "./ArenaChrome";
+import PortraitEdgeSampler from "./PortraitEdgeSampler";
 
 import ClassicStudy, {classicHearth} from "./ClassicStudy";
 
@@ -1462,15 +1463,15 @@ fontFamily: "Arial, sans-serif"
         </button>
       </div>}
       <BoardZoomContext.Provider value={viewZoom}>{three&&topView?<TacticalBoard game={match.threeGame} selected={match.threeSelected} inspected={match.threeInspected} play={match.playThree} lastMove={lastOpponent}/>:style === "arabic" ? (
-        <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+        <Canvas shadows key="royal-arabic" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}><PortraitEdgeSampler/>
           <Suspense fallback={null}><ArabicRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="arabic" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/></ArabicRoom></Suspense>
         </Canvas>
       ) : style === "yin" ? (
-        <Canvas shadows key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+        <Canvas shadows key="royal-yin" className="royal-yin-room" dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}><PortraitEdgeSampler/>
           <Suspense fallback={null}><YinYangRoom angle={angle} three={three}><Board game={game} selected={selected} play={play} styleMode="yin" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/></YinYangRoom></Suspense>
         </Canvas>
       ) : style === "cosmic" ? (
-        <Canvas key="royal-cosmic" dpr={[1,1.5]} frameloop="demand" onCreated={({gl})=>{gl.transmissionResolutionScale=.65;}} camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+        <Canvas key="royal-cosmic" dpr={[1,1.5]} frameloop="demand" onCreated={({gl})=>{gl.transmissionResolutionScale=.65;}} camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}><PortraitEdgeSampler/>
           <Suspense fallback={null}>
             <CosmicRoom angle={angle} three={three}>
               <Board game={game} selected={selected} play={play} styleMode="cosmic" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/>
@@ -1478,7 +1479,7 @@ fontFamily: "Arial, sans-serif"
           </Suspense>
         </Canvas>
       ) : style === "futuristic" ? (
-        <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}>
+        <Canvas dpr={[1,1.5]} frameloop="demand" camera={{position:[0,11.7,20.265],fov:29,near:.1,far:90}}><PortraitEdgeSampler/>
           <Suspense fallback={null}>
             <FutureRoom angle={angle} three={three}>
               <Board game={game} selected={selected} play={play} styleMode="futuristic" orientation={boardSide} lastMove={lastOpponent} {...threeProps}/>
@@ -1487,7 +1488,7 @@ fontFamily: "Arial, sans-serif"
         </Canvas>
     ) : (
  <Canvas dpr={phoneRendering ? [1, 1.5] : style === "classic" ? 2 : [1, 2]} frameloop="demand" onCreated={({ gl, scene }) => { scene.background = null; gl.setClearColor("#000000", 0); }} gl={{ alpha: true }} className={style === "zen" ? "royal-zen-room" : style === "classic" ? "classic-marble" : "royal-classic-room" }
-    style={{background:"transparent",width:"100%",height:"100%"}} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}>
+    style={{background:"transparent",width:"100%",height:"100%"}} key={style} camera={style === "classic" ? { position: [0, 18.892, 17.4], fov: 27.1 } : style === "zen" ? { position: [0, 16.15, 14.875], fov: 32 } : { position: [0, 9.5, 8.75], fov: 53 }}><PortraitEdgeSampler/>
       
  
  <group scale={1.12}>

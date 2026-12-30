@@ -89,3 +89,27 @@ export function retainConditionalLines(lines: ConditionalLine[], game: Chess): C
   const fen = game.fen();
   return lines.filter(line => line.baseFen === fen || line.anchorFen === fen);
 }
+
+export type ConditionalMoveOption={value:string;san:string;from:string;to:string;promotion?:string};
+const choices=(board:Chess):ConditionalMoveOption[]=>board.isGameOver()?[]:board.moves({verbose:true}).map(m=>({value:uci(m),san:m.san,from:m.from,to:m.to,...(m.promotion?{promotion:m.promotion}:{})}));
+export type PlannerPhase="prep"|"expected"|"reply"|"complete";
+/** Sequential legal choices from a private clone. The board returned is the
+ * position after only the selected hypothetical moves, never the live board. */
+export function previewConditionalBranch(game:Chess,needsPrep:boolean,prep="",expected="",reply=""){
+ const board=copy(game);
+ let first:ConditionalMoveOption[]=[],opponent:ConditionalMoveOption[]=[],response:ConditionalMoveOption[]=[];
+ const result=(phase:PlannerPhase,error="")=>({board,first,opponent,response,phase,error,complete:phase==="complete"&&!error});
+ const apply=(value:string,options:ConditionalMoveOption[])=>{const chosen=options.find(m=>m.value===value);if(!chosen)return false;board.move(asMove(chosen.value));return true;};
+ if(needsPrep){
+  first=choices(board);
+  if(!prep)return result("prep");
+  if(!apply(prep,first))return result("prep","Your intended move is no longer legal.");
+ }
+ opponent=choices(board);
+ if(!expected)return result("expected",opponent.length?"":"The hypothetical line ends here; choose a different move.");
+ if(!apply(expected,opponent))return result("expected","Choose a legal opponent move from this hypothetical position.");
+ response=choices(board);
+ if(!reply)return result("reply",response.length?"":"The hypothetical line ends here; choose a different prediction.");
+ if(!apply(reply,response))return result("reply","Choose a legal reply from the predicted position.");
+ return result("complete");
+}

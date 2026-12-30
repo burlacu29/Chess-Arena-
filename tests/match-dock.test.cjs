@@ -12,7 +12,7 @@ const {MATCH_TABS,matchHasStarted}=require("../app/MatchDock.tsx");
 const {Chess}=require("chess.js"),{ThreeChess}=require("../app/ThreeChess.ts");
 const noop=()=>{};
 function match(mode="local",serial=0,game=new Chess(),threeGame=new ThreeChess()){
- return {mode,serial,game,threeGame,watch:false,connected:false,locked:false,room:"test-room",turn:"White",message:"White to move",outcome:"",offer:false,error:"",timeControl:"10m",humanSide:"w",threeHumanSide:"w",difficulty:"medium",threeDifficulty:"medium",playerLocked:false,threePlayerLocked:false,threeEditing:false,threeRules:[],rules:[],ruleStatus:"",threeRuleStatus:"",reset:noop,move:noop,moveThree:noop,clear:noop,finish:noop,setOffer:noop,setThreeEdit:noop,chooseTimeControl:noop,setDifficulty:noop,setThreeDifficulty:noop,chooseThreeSide:noop,addRule:noop,addThreeRule:noop,removeRule:noop,removeThreeRule:noop};
+ return {mode,serial,game,threeGame,watch:false,connected:false,locked:false,room:"test-room",turn:"White",message:"White to move",outcome:"",offer:false,error:"",timeControl:"10m",humanSide:"w",threeHumanSide:"w",difficulty:"medium",threeDifficulty:"medium",playerLocked:false,threePlayerLocked:false,conditionalEditing:false,setConditionalEdit:noop,threeEditing:false,threeRules:[],rules:[],ruleStatus:"",threeRuleStatus:"",reset:noop,move:noop,moveThree:noop,clear:noop,finish:noop,setOffer:noop,setThreeEdit:noop,chooseTimeControl:noop,setDifficulty:noop,setThreeDifficulty:noop,chooseThreeSide:noop,addRule:noop,addThreeRule:noop,removeRule:noop,removeThreeRule:noop};
 }
 function mount(){
  const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
@@ -67,23 +67,28 @@ test("responsive dock bounds never encroach on the immutable scene or clocks",()
  assert.equal((page.match(/<MatchMenu key=\{match.serial\}/g)||[]).length,1);assert.match(page,/<\/section>\s*<MatchMenu key=\{match.serial\}/);
  assert.match(matchSource,/top:calc\(50dvh \+ 50vw \/ var\(--match-frame-aspect\) \+ 6px\)/);
  assert.match(matchSource,/max-height:calc\(50dvh - 50vw \/ var\(--match-frame-aspect\) - 46px\)/);
- assert.match(matchSource,/width:min\(240px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)/);
+ assert.match(matchSource,/width:min\(190px,max\(70px,calc\(50vw - 50dvh \* var\(--match-frame-aspect\) - max\(5px,env\(safe-area-inset-right\)\) - 5px\)\)\)/);
  assert.match(matchSource,/data-dock-expanded=false\] \.strip/);assert.match(matchSource,/data-dock-expanded=true\] \.strip/);
  assert.match(css,/\[data-chrome-visible="false"\] >\.match/);assert.doesNotMatch(css,/\[data-chrome-visible="false"\] \.arena-clocks/);
  for(const [w,h] of [[320,640],[393,873],[430,932],[768,1024]])for(const aspect of [1.26,1.38]){const bottom=(h+w/aspect)/2,top=bottom+6,height=(h-w/aspect)/2-46;assert.ok(top>bottom&&height>=44&&top+height<=h-40);}
- for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(240,(w-h*aspect)/2-10);assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
+ for(const [w,h] of [[760,380],[873,393],[932,430],[1024,480]])for(const aspect of [1.26,1.38]){const sceneRight=(w+h*aspect)/2,dockRight=w-5,dockWidth=Math.min(190,Math.max(70,(w-h*aspect)/2-10));assert.ok(dockRight-dockWidth>=sceneRight+5&&dockWidth>=44);}
 });
 
-test("Conditional Moves is the first Options action and its form creates a real legal if-then line",()=>{
+test("Conditional Moves is always available on own turn and on opponent turn with legal hypothetical board",()=>{
  const {createConditionalLine,conditionalReply}=require("../app/ConditionalMoves.ts");
- const g=new Chess();g.move("e4");let line;
- const ui=mount();try{const m=match("ai",9,g);m.addRule=(expected,reply,prep)=>{line=createConditionalLine(g,expected,reply,prep);return true;};ui.render(m);
- const panel=ui.tab("Options"),first=panel.querySelector(".groups button");assert.equal(first.textContent,"Conditional Moves");ui.click(first);
- function fill(label,value){const input=panel.querySelector(`[aria-label="${label}"]`),set=Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set;act(()=>{set.call(input,value);input.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});}
- fill("Expected opponent move","e7e5");fill("Conditional reply","g1f3");
- const save=[...panel.querySelectorAll("button")].find(b=>b.textContent==="Save conditional reply");assert.equal(save.disabled,false);ui.click(save);
- assert.equal(line.expectedSan,"e5");assert.equal(line.replySan,"Nf3");const next=new Chess();next.move("e4");next.move("e5");assert.deepEqual(conditionalReply([line],g,next).reply,{from:"g1",to:"f3"});
+ for(const own of [true,false]){
+ const g=new Chess();if(!own)g.move("e4");const before=g.fen();let line,opened=false;
+ const ui=mount();try{const m=match("ai",9,g);m.setConditionalEdit=value=>{opened=value};m.addRule=(expected,reply,prep)=>{line=createConditionalLine(g,expected,reply,prep);return true;};ui.render(m);
+ const panel=ui.tab("Options"),first=panel.querySelector(".groups button");assert.equal(first.textContent,"Conditional Moves");assert.equal(first.disabled,false);ui.click(first);assert.equal(opened,true);
+ m.conditionalEditing=true;ui.render(m);const dialog=ui.host.querySelector('[role="dialog"]');assert.ok(dialog);
+ const save=[...dialog.querySelectorAll("button")].find(b=>b.textContent==="Save branch");assert.equal(save.disabled,true);
+ const choose=(label,value)=>{const input=dialog.querySelector('[aria-label="'+label+'"]');assert.ok(input);assert.ok([...input.options].some(o=>o.value===value));act(()=>{input.value=value;input.dispatchEvent(new dom.window.Event("change",{bubbles:true}));});};
+ if(own){ui.click(dialog.querySelector('[data-square="e2"]'));ui.click(dialog.querySelector('[data-square="e4"]'));assert.equal(dialog.querySelector('[aria-label="Planned first move"]').value,"e2e4");}
+ else assert.equal(dialog.querySelector('[aria-label="Planned first move"]'),null);
+ choose("Expected opponent move","e7e5");choose("Conditional reply","g1f3");assert.equal(save.disabled,false);ui.click(save);
+ assert.equal(g.fen(),before);assert.equal(line.expectedSan,"e5");assert.equal(line.replySan,"Nf3");const base=new Chess();base.move("e4");const next=new Chess();next.move("e4");next.move("e5");assert.deepEqual(conditionalReply([line],base,next).reply,{from:"g1",to:"f3"});
  }finally{ui.close()}
+ }
 });
 test("three-player Options exposes real conditional moves for Human vs 2 AI and labels unsupported modes",()=>{
  const {createThreeLine}=require("../app/ThreeConditional.ts");
@@ -96,4 +101,24 @@ test("three-player Options exposes real conditional moves for Human vs 2 AI and 
   ui.click([...panel.querySelectorAll("button")].find(b=>b.textContent==="Save conditional reply"));assert.equal(line.expected.length,3);assert.deepEqual(line.reply,{from:"0:d2",to:"0:d3"});
  }
  }finally{ui.close()}}
+});
+test("live AI controller pauses during planning, resumes, and executes only the matching legal branch",async()=>{
+ const {useMatch}=require("../app/MatchMenu.tsx"),{chooseAIMove}=require("../app/ChessAI.ts");
+ Object.defineProperty(global,"location",{value:dom.window.location,configurable:true});
+ sessionStorage.clear();localStorage.clear();window.confirm=()=>true;
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);let current;
+ const chosen=new Map();
+ const engine=(fen,difficulty)=>{if(!chosen.has(fen))chosen.set(fen,chooseAIMove(fen,difficulty));return chosen.get(fen);};
+ global.Worker=class{postMessage({id,fen,difficulty}){const move=engine(fen,difficulty);setTimeout(()=>this.onmessage?.({data:{id,move}}),5)}terminate(){}};
+ function Harness(){current=useMatch();return null}
+ const sleep=ms=>act(async()=>{await new Promise(r=>setTimeout(r,ms))});
+ try{
+ act(()=>root.render(React.createElement(Harness)));act(()=>current.startMode("ai","w",true));act(()=>current.setDifficulty("easy"));
+ act(()=>current.setConditionalEdit(true));assert.equal(current.conditionalEditing,true);assert.equal(current.playerLocked,true);assert.deepEqual(current.game.history(),[]);
+ const g=new Chess();g.move("e4");const ai=engine(g.fen(),"easy"),expected=ai.from+ai.to+(ai.promotion||"");g.move(ai);const best=g.moves({verbose:true})[0],reply=best.from+best.to+(best.promotion||"");
+ act(()=>assert.equal(current.addRule(expected,reply,"e2e4"),true));assert.deepEqual(current.game.history(),[]);
+ act(()=>current.setConditionalEdit(false));act(()=>current.move("e2","e4"));
+ act(()=>current.setConditionalEdit(true));await sleep(550);assert.deepEqual(current.game.history(),["e4"]);assert.equal(current.thinking,false);
+ act(()=>current.setConditionalEdit(false));await sleep(560);assert.equal(current.game.history().length,3);assert.equal(current.game.history()[2],best.san);
+ }finally{act(()=>root.unmount());host.remove();delete global.Worker;dom.window.close();}
 });
