@@ -378,14 +378,10 @@ export function useMatch() {
     clock:elapsedClock(clock,clockNow||clock.since),timeControl,chooseTimeControl,error,finish,setOffer,clear:()=>{setSelected(null);setThreeSelected(null);setThreeInspected(null);setError("");}};
 }
 type Match = ReturnType<typeof useMatch>;
-export function GameModeSettings({m,onMode,showModes=true,includeCoopAI=true}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean;includeCoopAI?:boolean}) {
+export function GameModeSettings({m,onMode,showModes=true,includeCoopAI=true,notation=false,onNotation,sound=false,onSound}:{m:Match;onMode:(mode:GameMode)=>void;showModes?:boolean;includeCoopAI?:boolean;notation?:boolean;onNotation?:(value:boolean)=>void;sound?:boolean;onSound?:(value:boolean)=>void}) {
   const buttonStyle=(active:boolean):React.CSSProperties=>({width:"100%",textAlign:"left",display:"block",padding:"9px 10px",margin:"5px 0",borderRadius:7,border:"1px solid "+(active?"#e8bc78":"#806440"),background:active?"#53391e":"#211a15",color:"#f5d69c",cursor:m.watch?"default":"pointer",font:"inherit"});
   return <section aria-label="Game mode settings" style={{padding:8,color:"#f3d9aa"}}>
     {!showModes&&m.mode==="local"&&<p>Both sides are playable. The first move starts the clock.</p>}
-    {showModes&&<details className="arena-account-settings">
-      <summary>♙ Player Accounts</summary>
-      <p>Registration and login — coming soon. Guest play remains available.</p>
-    </details>}
     {showModes&&<strong style={{display:"block",fontSize:13}}>Game mode</strong>}
     {showModes&&([{id:"local",text:"♔ Two players · Local"},{id:"ai",text:"♞ 1 Human vs AI"},{id:"three",text:"♚ Three players · Local"},{id:"three-coop-ai",text:"♚ 2 Humans vs AI · Three players"},{id:"three-ai",text:"♚ Human vs 2 AI · Three players"}] as const).filter(o=>includeCoopAI||o.id!=="three-coop-ai").map(o=>
       <button key={o.id} type="button" disabled={m.watch} aria-pressed={m.mode===o.id} style={buttonStyle(m.mode===o.id)} onClick={()=>onMode(o.id)}>{o.text}</button>)}
@@ -416,22 +412,24 @@ export function GameModeSettings({m,onMode,showModes=true,includeCoopAI=true}:{m
       </label>}<small>{m.mode==="three-coop-ai"?"White and Black are independently human-controlled; the Third army is AI.":"Two independent AI armies take their own turns."} No real-money play.</small>
     </div>}
     {m.mode==="three"&&<small style={{display:"block",marginTop:6}}>Three independent armies, one shared 96-cell board. White, Black, Third, then repeat. All play locally.</small>}
+    {onSound&&<label style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input type="checkbox" checked={sound} onChange={e=>onSound(e.target.checked)}/> Sound</label>}
+    {!isThreeMode(m.mode)&&onNotation&&<label style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input type="checkbox" checked={notation} onChange={e=>onNotation(e.target.checked)}/> Coordinate notation</label>}
   </section>;
 }
-function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:GameMode)=>void;sceneFrame:"standard"|"wide";onNewGame?:()=>void}) {
-  const [detail,setDetail]=useState(false),[from,setFrom]=useState(""),[to,setTo]=useState("");
+function ThreeMatchPanel({m,sceneFrame,onNewGame}:{m:Match;sceneFrame:"standard"|"wide";onNewGame?:()=>void}) {
+  const [from,setFrom]=useState(""),[to,setTo]=useState("");
   const [prep,setPrep]=useState(""),[expected,setExpected]=useState(""),[reply,setReply]=useState("");
   const [open,setOpen]=useState<MatchTab|"">(""),[dockExpanded,setDockExpanded]=useState(false);
   const history=m.threeGame.history({verbose:true});
   const started=matchHasStarted(m.serial,history.length);
   const sides:ThreeSide[]=["w","b","g"];
   const modeName=m.mode==="three-ai"?"Human vs 2 AI":m.mode==="three-coop-ai"?"2 Humans vs AI":"Three players · Local";
-  return <div className="match arena-match-dock" data-started={started} data-dock-expanded={dockExpanded} data-match-frame={sceneFrame} onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail(false);setDockExpanded(false);}}}>
+  return <div className="match arena-match-dock" data-started={started} data-dock-expanded={dockExpanded} data-match-frame={sceneFrame} onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDockExpanded(false);}}}>
     <style>{css}</style>
     <div className="bar"><span>{m.watch?"Spectator":modeName}</span><strong role="status">{m.message}</strong>
       {!m.watch&&<button onClick={onNewGame??m.reset}>New Game</button>}</div>
     {m.error&&<p role="alert">{m.error}</p>}
-    <MatchDockTabs started={started} open={open} expanded={dockExpanded} onSelect={name=>{setOpen(open===name?"":name);setDetail(false);}} onExpand={()=>setDockExpanded(v=>!v)}/>
+    <MatchDockTabs started={started} open={open} expanded={dockExpanded} onSelect={name=>{setOpen(open===name?"":name);}} onExpand={()=>setDockExpanded(v=>!v)}/>
     {started&&open&&<div id="match-panel" role="region" aria-label={open}>
       {open==="Moves"&&<>
         {!m.watch&&<form className="row" onSubmit={e=>{e.preventDefault();if(m.moveThree(from.trim(),to.trim())){setFrom("");setTo("");}}}>
@@ -456,8 +454,6 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
           {m.threeRuleStatus&&<p role="status">{m.threeRuleStatus}</p>}
           {m.threeRules.map(r=><p key={r.id}>{r.expected.map(v=>v.from+"-"+v.to).join(", ")} → {r.reply.from+"-"+r.reply.to} <button onClick={()=>m.removeThreeRule(r.id)}>Remove</button></p>)}
         </div>
-        <div className="row"><button onClick={()=>setDetail(v=>!v)} aria-expanded={detail}>⚙ Game settings</button></div>
-        {detail&&<GameModeSettings m={m} onMode={onMode}/>}
       </>}
       {open==="Game Info"&&<>
         <p>96-cell chess · {modeName} · {history.length} moves · {m.message}</p>
@@ -475,10 +471,9 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
 }
 const groups = [
   ["Play ahead","Conditional moves"],
-  ["Match","Offer draw","Declare draw","Resign","Cancel game","Analyze the board"],
-  ["Preferences","Game settings","Board settings"]
+  ["Match","Offer draw","Declare draw","Resign","Cancel game","Analyze the board"]
 ];
-export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:Match;onMode:(mode:GameMode)=>void;onNewGame?:()=>void;sceneFrame?:"standard"|"wide"}) {
+export default function MatchMenu({m,onNewGame,sceneFrame="standard",notation=false}:{m:Match;onMode?:(mode:GameMode)=>void;onNewGame?:()=>void;sceneFrame?:"standard"|"wide";notation?:boolean}) {
   const {game,watch,locked,turn,outcome} = m;
   const [open,setOpen]=useState<MatchTab|"">("");
   const [dockExpanded,setDockExpanded]=useState(false);
@@ -486,7 +481,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
 
-  const [notation,setNotation]=useState(false);
   const [line,setLine]=useState("");
   const [analysis,setAnalysis]=useState("");
   const history=game.history({verbose:true});
@@ -511,7 +505,7 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
     if(name==="Conditional moves"){m.setConditionalEdit(true);return;}
     setDetail(detail===name?"":name);
   }
-  if(isThreeMode(m.mode))return <ThreeMatchPanel m={m} onMode={onMode} onNewGame={onNewGame} sceneFrame={sceneFrame}/>;
+  if(isThreeMode(m.mode))return <ThreeMatchPanel m={m} onNewGame={onNewGame} sceneFrame={sceneFrame}/>;
   return <div className="match arena-match-dock" data-started={started} data-dock-expanded={dockExpanded} data-match-frame={sceneFrame} onKeyDown={e=>{if(e.key==="Escape"){setOpen("");setDetail("");setDockExpanded(false);}}}>
     <style>{css}</style>
     <div className="bar"><span>{watch?"Spectator":m.mode==="ai"?"Player vs AI":"Local match"}</span><strong role="status">{m.message}</strong>
@@ -545,8 +539,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
           <button disabled={!!unavailable[name]} onClick={()=>action(name)}>{name==="Conditional moves"?"Conditional Moves":name}
             {unavailable[name] && <small>{unavailable[name]}</small>}</button>
           {detail===name && !unavailable[name] && <div className="sub">
-            {name==="Game settings" && <><GameModeSettings m={m} onMode={onMode}/><label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label></>}
-            {name==="Board settings" && <button onClick={()=>document.getElementById("chess-board-style")?.focus()}>Choose board theme ↑</button>}
             {name==="Analyze the board" && <><label>Replay a line from the start in SAN<textarea placeholder="e4 e5 Nf3" value={line} onChange={e=>setLine(e.target.value)}/></label>
               <button onClick={()=>{try{setAnalysis(replay(line.trim().split(/\s+/).filter(Boolean)).fen());}catch{setAnalysis("Invalid line");}}}>Review line</button>
               {analysis==="Invalid line" ? analysis : analysis && <div style={{display:"grid",gridTemplateColumns:"repeat(8,1fr)"}}>{new Chess(analysis).board().flat().map((p,i)=><span key={i} style={{textAlign:"center",background:(Math.floor(i/8)+i)%2?"#aa7b51":"#f2d5a5",color:"#19110c"}}>{p ? "♔♕♖♗♘♙♚♛♜♝♞♟"["kqrbnp".indexOf(p.type)+(p.color==="b"?6:0)]:" "}</span>)}</div>}</>}

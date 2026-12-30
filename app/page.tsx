@@ -43,6 +43,7 @@ import { royalZen } from "./styles/royalZen";
 import { useState } from "react";
 import { Chess } from "chess.js";
 import { Canvas } from "@react-three/fiber";
+import {useArenaMoveSound} from "./ArenaMoveSound";
 import BoardCamera,{BoardZoomContext,clampBoardPan,MAX_BOARD_ZOOM,type BoardPan} from "./BoardCamera";
 import {fingerGeometry,classifyBoardGesture,zoomForPinch,type BoardGestureMode} from "./BoardGesture";
 import {pickBoardSquare} from "./BoardPicking";
@@ -1238,6 +1239,7 @@ const drag = React.useRef<{id:number;x:number;y:number;angle:number;pan:BoardPan
 const match = useMatch();
 const {game, selected, play} = match;
  const [newGameRequest,setNewGameRequest]=useState(0);
+ const [notation,setNotation]=useState(false);
  function openNewGame(){chrome.reveal();setNewGameRequest(n=>n+1);document.getElementById("arena-board")?.scrollIntoView({block:"start"});}
  const [perspective, setPerspective] = useState<{choice: ColorChoice; side: "w" | "b"; serial: number}>({choice:"w",side:"w",serial:match.serial});
  function chooseColor(choice: ColorChoice) {
@@ -1263,6 +1265,7 @@ const {game, selected, play} = match;
    else if(match.mode==="ai")setPerspective(previous=>({...previous,side:match.humanSide,serial:match.serial}));
  }, [match.serial,match.watch,match.mode,match.humanSide,match.aiRandom]);
  const three=isThreeMode(match.mode);
+ const moveSound=useArenaMoveSound(match.serial,three?match.threeGame.history().length:game.history().length,!!match.room);
  const lastOpponent=three?latestOpponentMove(match.threeGame.history({verbose:true}),match.mode,match.humanSide,match.threeHumanSide,match.watch):latestOpponentMove(game.history({verbose:true}),match.mode,match.humanSide,match.threeHumanSide,match.watch);
  const matchResult=three?threeResultSummary(match.threeGame,match.mode,match.threeHumanSide,match.watch):checkmateSummary(game,match.mode,match.humanSide,match.watch);
  function playRematch(){if(match.rematch()){setAutoOrbit(false);setOrbitMenu(null);setAngle(0);setTopView(false);chrome.reveal();}}
@@ -1337,7 +1340,7 @@ fontFamily: "Arial, sans-serif"
     <div className="arena-toolbar" style={{position:"absolute",top:14,left:14,right:14,zIndex:5,filter:style==="yin"?"grayscale(1)":undefined,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:0,marginBottom:0,background:"transparent",border:"none",borderRadius:0}}>
 <div className="arena-toolbar-row" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap",width:"100%",padding:0}}>
   <div className="arena-menu-slot" style={{display:"flex",flex:"1 1 auto",flexWrap:"wrap",gap:10}}>
-    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onOneHumanTwoAI={()=>chooseMode("three-ai",true)} onMoneyPreview={format=>{setMoneyFormat(format);setPreviewPanel("money");}} onTournamentPreview={()=>setPreviewPanel("tournaments")} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode} includeCoopAI={false}/>} />}
+    {match.watch ? <span>Spectator</span> : <ChessArenaMenu newGameRequest={newGameRequest} onPlayAI={choice=>startColoredGame("ai",choice)} onTwoPlayers={choice=>startColoredGame("local",choice)} onThreePlayers={()=>chooseMode("three",true)} onOneHumanTwoAI={()=>chooseMode("three-ai",true)} onMoneyPreview={format=>{setMoneyFormat(format);setPreviewPanel("money");}} onTournamentPreview={()=>setPreviewPanel("tournaments")} modeLabel={match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Offline"} settings={<GameModeSettings m={match} onMode={chooseMode} includeCoopAI={false} notation={notation} onNotation={setNotation} sound={moveSound.enabled} onSound={moveSound.setEnabled}/>} />}
   </div>
   <div className="arena-style-slot" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
     <select
@@ -1509,7 +1512,7 @@ fontFamily: "Arial, sans-serif"
       <ArenaClocks clock={match.clock} visible={!three&&(match.serial>0||game.history().length>0)}/>
       {matchResult&&<ArenaResult key={match.serial} summary={matchResult} onRematch={match.watch?undefined:playRematch}/>}
   </section>
-  <MatchMenu key={match.serial} m={match} onMode={chooseMode} onNewGame={openNewGame} sceneFrame={style==="zen"&&wideZen?"wide":"standard"}/>
+  <MatchMenu key={match.serial} m={match} notation={notation} onNewGame={openNewGame} sceneFrame={style==="zen"&&wideZen?"wide":"standard"}/>
 
   <button type="button" className="arena-details-link" aria-label="Match controls and settings" onClick={()=>document.getElementById("arena-match-controls")?.scrollIntoView({block:"start"})}>☷</button>
   <div id="arena-match-controls" className="arena-return"><button type="button" onClick={()=>document.getElementById("arena-board")?.scrollIntoView({block:"start"})}>↑ Back to board</button></div>
@@ -1533,13 +1536,6 @@ fontFamily: "Arial, sans-serif"
       {["White","Black",style==="yin"?"Pewter":"Walnut"].map((label,i)=><button type="button" key={i} onClick={()=>{setAutoOrbit(false);setOrbitMenu(null);setAngle(i*2*Math.PI/3);}}>{label}</button>)}
     </div><p style={{margin:"8px 0 0",fontSize:12,color:"#cbb99c"}}>Three independent armies · Each player takes one turn in sequence.</p>
   </section>:null}
-  <section className="arena-settings" id="chess-game-settings" style={{margin:"12px auto",padding:"8px 10px",border:"1px solid #816438",borderRadius:14,background:"linear-gradient(120deg,#241a14,#100f10)",color:"#ebd9b6"}}>
-    <details><summary style={{cursor:"pointer",padding:7}}>⚙ Settings · {match.mode==="ai"?"1 Human vs AI":match.mode==="three-ai"?"Human vs 2 AI":match.mode==="three-coop-ai"?"2 Humans vs AI":three?"Three players":"Two players"}</summary>
-      <GameModeSettings m={match} onMode={chooseMode}/>
-    </details>
-  </section>
-
-
   <section id="play-for-money" data-preview-open={previewPanel==="money"} style={panel}>
     <button className="arena-preview-close" type="button" onClick={()=>setPreviewPanel(null)} aria-label="Close preview">×</button>
     <h2>♟ Play for Money</h2>

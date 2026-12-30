@@ -40,7 +40,7 @@ test("two-player and AI panels use actual history/captures, settings, and honest
  for(const mode of ["local","ai"]){const ui=mount();try{ui.render(match(mode,2,game));
   assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);let panel=ui.tab("Moves");assert.match(panel.textContent,/e4.*d5.*exd5/);
   panel=ui.tab("Captures");assert.match(panel.textContent,/White captured\s*♟/);assert.match(panel.textContent,/Black captured\s*—/);
-  panel=ui.tab("Options");const settings=[...panel.querySelectorAll("button")].find(b=>b.textContent==="Game settings");assert.ok(settings);ui.click(settings);assert.ok(panel.querySelector('[aria-label="Game mode settings"]'));
+  panel=ui.tab("Options");assert.doesNotMatch(panel.textContent,/Game settings|Board settings|Player Accounts|Coordinate notation/i);assert.equal(panel.querySelector('[aria-label="Game mode settings"]'),null);
   panel=ui.tab("Game Info");assert.match(panel.textContent,/3 half-moves/);assert.match(panel.textContent,/White to move/);
   panel=ui.tab("Chat");assert.match(panel.textContent,/cross-device multiplayer and chat are not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
  }finally{ui.close()}}
@@ -52,7 +52,7 @@ test("all three-player modes expose the identical five interactive tabs with thi
   assert.deepEqual(tabs(ui.host),[...MATCH_TABS]);assert.equal(ui.host.querySelector(".arena-match-dock").dataset.matchFrame,"wide");
   let panel=ui.tab("Moves");assert.match(panel.textContent,/White/);assert.match(panel.textContent,/1:c3|R/);
   panel=ui.tab("Captures");assert.match(panel.textContent,/White captured\s*♟/);assert.match(panel.textContent,/Third captured\s*—/);
-  panel=ui.tab("Options");const settings=[...panel.querySelectorAll("button")].find(b=>b.textContent.includes("Game settings"));assert.ok(settings);ui.click(settings);assert.ok(panel.querySelector('[aria-label="Game mode settings"]'));
+  panel=ui.tab("Options");assert.doesNotMatch(panel.textContent,/Game settings|Board settings|Player Accounts|Coordinate notation/i);assert.equal(panel.querySelector('[aria-label="Game mode settings"]'),null);
   panel=ui.tab("Game Info");assert.match(panel.textContent,/96-cell chess/);assert.match(panel.textContent,/1 moves/);assert.match(panel.textContent,/Third/);
   assert.equal(tabs(ui.host).includes("Notes"),false);
   panel=ui.tab("Chat");assert.match(panel.textContent,/not connected/);assert.equal(panel.querySelector("textarea,input,button"),null);
@@ -122,13 +122,22 @@ test("standard 2D board uses same game, legal move callback and current orientat
  act(()=>root.render(null));assert.deepEqual(g.history(),["e4"]);side="b";render();assert.equal(host.querySelector("[data-cell]").dataset.cell,"h1");assert.match(host.querySelector('[data-cell="e4"]').getAttribute("aria-label"),/white pawn/);
  }finally{act(()=>root.unmount());host.remove();}
 });
-test("Options keeps useful match actions and removes Study and Share/Help clutter",()=>{
+test("Options contains only match actions, with settings centralized in Guest",()=>{
  const ui=mount();try{ui.render(match("local",8));const panel=ui.tab("Options");
- assert.deepEqual([...panel.querySelectorAll(".groups h3")].map(x=>x.textContent),["Play ahead","Match","Preferences"]);
+ assert.deepEqual([...panel.querySelectorAll(".groups h3")].map(x=>x.textContent),["Play ahead","Match"]);
  const names=[...panel.querySelectorAll(".groups button")].map(x=>x.firstChild.textContent);
- assert.deepEqual(names,["Conditional Moves","Offer draw","Declare draw","Resign","Cancel game","Analyze the board","Game settings","Board settings"]);
+ assert.deepEqual(names,["Conditional Moves","Offer draw","Declare draw","Resign","Cancel game","Analyze the board"]);
  for(const removed of ["Game DB","Annotate","Study","Share & help","PGN","Printer friendly","How to move?"])assert.equal(panel.textContent.includes(removed),false);
  }finally{ui.close()}
+});
+test("Guest Settings keeps real time controls and notation, with no account placeholder or duplicate section",()=>{
+ const Menu=require("../app/ChessArenaMenu.tsx").default,{GameModeSettings}=require("../app/MatchMenu.tsx");
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);let enabled=false;
+ function Harness(){const [notation,setNotation]=React.useState(false);return React.createElement(Menu,{settings:React.createElement(GameModeSettings,{m:match("local",1),onMode:noop,includeCoopAI:false,notation,onNotation:v=>{enabled=v;setNotation(v)}})});}
+ try{act(()=>root.render(React.createElement(Harness)));act(()=>host.querySelector("nav>button").click());act(()=>[...host.querySelectorAll("button")].find(b=>b.textContent.includes("Settings")).click());const region=host.querySelector('[aria-label="Settings"]');
+ assert.ok(region);assert.equal(host.querySelectorAll('[aria-label="Game mode settings"]').length,1);assert.equal(region.querySelectorAll('[aria-label="Time control"]').length,1);
+ assert.doesNotMatch(region.textContent,/Account|Registration/);const toggle=region.querySelector('input[type="checkbox"]');assert.ok(toggle);act(()=>toggle.click());assert.equal(enabled,true);
+ }finally{act(()=>root.unmount());host.remove();}
 });
 test("live AI controller pauses during planning, resumes, and executes only the matching legal branch",async()=>{
  const {useMatch}=require("../app/MatchMenu.tsx"),{chooseAIMove}=require("../app/ChessAI.ts");

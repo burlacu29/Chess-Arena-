@@ -22,14 +22,12 @@ test("landscape layout fills viewport with no broad sidebar or title",()=>{
   assert.match(landscape,/\.arena-clocks \{inset:auto/);
   assert.doesNotMatch(landscape,/grid-template-columns/);
 });
-test("player accounts are only inside Settings, not the primary menu",()=>{
-  const text=fs.readFileSync(path.join(app,"ChessArenaMenu.tsx"),"utf8");
-  const primary=text.split("const entries = [")[1].split("];")[0];
-  const settings=fs.readFileSync(path.join(app,"MatchMenu.tsx"),"utf8");
-  const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
-  assert.doesNotMatch(primary,/Player Accounts/);
-  assert.match(settings,/<details className="arena-account-settings">\s*<summary>♙ Player Accounts<\/summary>/);
-  assert.doesNotMatch(page,/id="chess-accounts"/);
+test("game preferences have one left Settings location and no account placeholder",()=>{
+ const settings=fs.readFileSync(path.join(app,"MatchMenu.tsx"),"utf8");
+ const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");
+ assert.doesNotMatch(settings,/Player Accounts|Account 1|Game settings|Board settings/i);
+ assert.equal((page.match(/<GameModeSettings/g)||[]).length,1);assert.doesNotMatch(page,/id="chess-game-settings"|id="chess-accounts"/);
+ assert.match(page,/settings=\{<GameModeSettings.*notation=\{notation\} onNotation=\{setNotation\}/);
 });
 test("Auto is an extra option of the right-hand style selector, not a separate menu",()=>{
   const page=fs.readFileSync(path.join(app,"page.tsx"),"utf8");

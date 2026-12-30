@@ -117,13 +117,6 @@
 
 /* The camera Auto action is now only an extra option in the right-hand style selector. */
 .arena-style-slot {flex-direction:column;align-items:stretch !important;gap:4px !important;}
-.arena-account-settings{margin:0 0 10px;padding:4px 8px;border:1px solid #806440;border-radius:7px;background:#211a15;color:#f5d69c;}
-.arena-account-settings summary{cursor:pointer;min-height:36px;line-height:36px;font-size:13px;}
-.arena-account-settings p{font-size:12px;line-height:1.4;margin:0 0 8px;}
-@media (max-width:760px), (pointer:coarse) and (max-width:1100px){
-  .arena-account-settings summary{min-height:44px;line-height:44px;}
-}
-
 /* Manual cinematic mode: hide controls on board tap without resizing the board or creating
    a permanent reveal tab. A real click/tap on the image reveals them. */
 .arena-main[data-chrome-visible="false"] .arena-toolbar,
