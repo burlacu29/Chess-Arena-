@@ -410,7 +410,7 @@ function Wall({turn,m,angle}:{turn:number;m:Mats;angle:number}){
  return <group rotation={[0,yaw,0]} visible={Math.cos(angle-yaw)>-.3}>
   {/* One grand opening per wall instead of three closely spaced apertures.
       Broad solid carved stone bays on both sides make the depth readable. */}
-  <Arch x={0} wallZ={WALL_Z} frameWidth={HALL_HALF*2} m={m} w={8.3} h={7.15}/>
+  <Arch x={0} wallZ={WALL_Z} frameWidth={HALL_HALF*2} m={m} w={8.3} h={9.0}/>
   {[-1,1].map(side=><group key={side}>
    <group position={[side*4.85,0,WALL_Z+1.0]} scale={[1.42,1.12,1.30]}><group position={[0,FLOOR*(1/1.12-1),0]}><Pier m={m}/></group></group>
    {/* Symmetric recessed tile dados and narrow relief pilasters, rather than
@@ -425,13 +425,34 @@ function Wall({turn,m,angle}:{turn:number;m:Mats;angle:number}){
    <group position={[side*13.4,FLOOR,WALL_Z+1.10]}>
     {[-2.18,2.18].map(x=><Box key={x} at={[x,3.52,0]} dim={[.45,6.6,.38]} mat={m.stone}/>)}
     {[.43,6.62].map(y=><Box key={y} at={[0,y,0]} dim={[4.80,.34,.45]} mat={m.carved}/>)}
+    <Box at={[0,3.52,-.72]} dim={[4.03,6.12,.18]} mat={m.carved}/>
     <LatticePanel m={m} at={[0,3.52,.23]} width={3.86} height={5.90}/>
    </group>
    <Lantern at={[side*5.25,FLOOR+5.25,WALL_Z+1.7]} m={m} scale={.85}/>
    <Palms at={[side*6.6,FLOOR,WALL_Z+3.1]} m={m} scale={.86}/>
   </group>)}
-  <Box at={[0,FLOOR+8.15,WALL_Z+1.06]} dim={[HALL_HALF*2,.24,.22]} mat={m.carved}/>
-  <Box at={[0,FLOOR+7.86,WALL_Z+1.10]} dim={[HALL_HALF*2,.09,.16]} mat={m.gold}/>
+  <Box at={[0,FLOOR+10.0,WALL_Z+1.06]} dim={[HALL_HALF*2,.24,.22]} mat={m.carved}/>
+  <Box at={[0,FLOOR+9.71,WALL_Z+1.10]} dim={[HALL_HALF*2,.09,.16]} mat={m.gold}/>
+ </group>;
+}
+// Enclosed palace court behind the original mosque and side arches. Real
+// world-space stone fills every orbit direction, not a stretched background.
+function ArabicLandscapeEnclosure({m}:{m:Mats}){
+ return <group name="Arabic enclosed stone courtyard and ceiling continuation">
+  <mesh position={[0,COURT_FLOOR-.035,0]} rotation={[-Math.PI/2,0,0]} material={m.stone} receiveShadow raycast={noHit}><planeGeometry args={[92,92]}/></mesh>
+  {[0,1,2,3].map(turn=><group key={turn} rotation={[0,turn*Math.PI/2,0]}>
+   <Box at={[0,13,-43]} dim={[87,43,.85]} mat={m.stone} shadow={false}/>
+   {/* A closer rear arcade wall closes the slim horizon gap above the
+       courtyard roof; it remains behind the palace and its cupolas. */}
+   <Box at={[0,3.8,-36.8]} dim={[31,19,.52]} mat={m.stone} shadow={false}/>
+   <Box at={[0,7.3,-36.43]} dim={[31,.23,.24]} mat={m.carved} shadow={false}/>
+   <Box at={[0,4.7,-42.43]} dim={[86,.30,.40]} mat={m.carved} shadow={false}/>
+   <Box at={[0,5.25,-42.37]} dim={[86,.12,.25]} mat={m.gold} shadow={false}/>
+   {Array.from({length:11},(_,i)=><group key={i} position={[(i-5)*7.5,0,-42.35]}>
+    <Box at={[0,4.10,0]} dim={[.62,13.4,.84]} mat={m.carved} shadow={false}/>
+    <Box at={[0,10.7,.1]} dim={[1.15,.45,.95]} mat={m.stone} shadow={false}/>
+   </group>)}
+  </group>)}
  </group>;
 }
 function ArabicCamera({angle,three}:{angle:number;three:boolean}){
@@ -450,8 +471,8 @@ export default function ArabicRoom({angle,children,three=false}:{angle:number;ch
  const {m}=useMats();
  return <>
   <ArabicCamera angle={angle} three={three}/>
-  <color attach="background" args={["#9ec9ed"]}/>
-  <Sky/>
+  <color attach="background" args={["#bd9b76"]}/>
+  <ArabicLandscapeEnclosure m={m}/>
   <Environment frames={1} resolution={256}>
    <Lightformer form="rect" position={[6,9,3]} rotation={[-Math.PI/2,0,0]} scale={[10,8,1]} color="#ffd69b" intensity={2.5}/>
    <Lightformer position={[-10,1,0]} rotation={[0,Math.PI/2,0]} color="#a9d8ff" scale={[7,6,1]} intensity={1.15}/>

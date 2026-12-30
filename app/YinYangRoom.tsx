@@ -279,12 +279,17 @@ function Wall({turn,angle,m,p}:{turn:number;angle:number;m:Mats;p:Palette}){
   <group position={[0,0,-15.45]} name={shrine?"Temple altar wall":"Temple lateral open gallery"}>
    <Box size={[29.76,.25,1.25]} position={[0,-3.08,.02]} radius={.07}><Marble m={m}/></Box>
    {[-4.75,4.75].map(x=><ThickColumn m={m} x={x} key={x}/>)}
-   {[-9.65,9.65].map(x=><group key={x} position={[x,.14,.78]}><WindowFrame m={m} w={7.85} h={5.05}/></group>)}
+   {[-9.65,9.65].map(x=><group key={x} position={[x,.14,.78]}><WindowFrame m={m} w={7.85} h={5.85}/></group>)}
    {[[29.12,.50,1.25,4.33],[28.82,.21,1.55,4.09],[28.69,.27,1.68,4.73],[28.59,.20,1.78,4.99]].map(([w,h,d,y])=><Box key={y} size={[w,h,d]} position={[0,y,.27]}><Cedar m={m}/></Box>)}
    {[-9.65,-4.75,4.75,9.65].map(x=><group key={x} position={[x,3.91,.65]}><Bracket m={m}/></group>)}
    <MiteredSoffit m={m}/>
+   <group name="Extended cedar upper wall">
+    <Box size={[29.8,4.1,.78]} position={[0,7.23,-.15]}><Cedar m={m} tint="#9b7559"/></Box>
+    <Box size={[29.9,.26,1.10]} position={[0,5.35,.20]}><Cedar m={m}/></Box>
+    {[-12,-8,-4,0,4,8,12].map(x=><Box key={x} size={[.27,3.7,.26]} position={[x,7.25,.34]}><Cedar m={m} tint="#634733"/></Box>)}
+   </group>
    {shrine?<RecessedShrine m={m} p={p}/>:<group>
-     <group position={[0,.18,.7]}><WindowFrame m={m} w={8.0} h={5.1}/></group>
+     <group position={[0,.18,.7]}><WindowFrame m={m} w={8.0} h={5.9}/></group>
      <group position={[0,-3.16,2.31]} scale={1.45}><Bench m={m}/></group>
    </group>}
    {[-7.5,7.5].map(x=><group key={x} position={[x,2.46,2.0]} scale={.78}><Lantern/></group>)}
@@ -378,6 +383,30 @@ function NaturalSky(){return <mesh name="Natural blue sky dome with high thin cl
  #include <colorspace_fragment>
  }`}/></mesh>;}
 function Panorama(){return <><NaturalSky/><MountainGeometry/></>;}
+// Temple's outer cedar gallery closes the open sky in every orientation.
+// Keep the modeled mountain relief, original shrine and board unchanged.
+function YinLandscapeEnclosure({m,angle}:{m:Mats;angle:number}){
+ return <group name="Enclosed traditional timber gallery beyond the temple windows">
+  <mesh position={[0,-24,0]} rotation={[-Math.PI/2,0,0]} receiveShadow raycast={()=>null}><planeGeometry args={[114,114]}/><meshStandardMaterial color="#777d80" roughness={.95}/></mesh>
+  {[0,1,2,3].map(turn=><group key={turn} rotation={[0,turn*Math.PI/2,0]}>
+   <mesh position={[0,7,-54]} raycast={()=>null}><boxGeometry args={[109,63,.9]}/><meshStandardMaterial color="#a18a70" map={m.wood} roughness={.78}/></mesh>
+   <mesh position={[0,5.2,-53.44]} raycast={()=>null}><boxGeometry args={[108,.48,.65]}/><meshStandardMaterial color="#6e5442" map={m.wood} roughness={.69}/></mesh>
+   {Array.from({length:11},(_,i)=><mesh key={i} position={[(i-5)*10,5,-53.3]} raycast={()=>null}><boxGeometry args={[.68,25,.75]}/><meshStandardMaterial color="#624337" map={m.wood} roughness={.7}/></mesh>)}
+  </group>)}
+  {/* A second recessed gallery answers the open lattice bays; the distant
+      mountain geometry remains behind this real timber-and-stone architecture. */}
+  {[0,1,2,3].map(turn=><group key={turn} rotation={[0,turn*Math.PI/2,0]} visible={-22.11*Math.cos(angle-turn*Math.PI/2)<15.1}>
+   <mesh position={[0,.5,-23.8]} raycast={()=>null}><boxGeometry args={[48,13,.48]}/><meshStandardMaterial color="#b4a18b" roughness={.86}/></mesh>
+   <mesh position={[0,-4.75,-23.48]} raycast={()=>null}><boxGeometry args={[48,2.4,.60]}/><meshStandardMaterial color="#82766a" map={m.stone} roughness={.83}/></mesh>
+   <mesh position={[0,4.7,-23.45]} raycast={()=>null}><boxGeometry args={[48,.45,.65]}/><meshStandardMaterial color="#72513d" map={m.wood} roughness={.68}/></mesh>
+   {Array.from({length:9},(_,i)=><group key={i} position={[(i-4)*5.5,.3,-23.35]}>
+    <mesh raycast={()=>null}><boxGeometry args={[.45,8.5,.67]}/><meshStandardMaterial color="#78543e" map={m.wood} roughness={.72}/></mesh>
+    <mesh position={[0,4.15,.12]} raycast={()=>null}><boxGeometry args={[.85,.36,.83]}/><meshStandardMaterial color="#624433" map={m.wood} roughness={.65}/></mesh>
+   </group>)}
+  </group>)}
+  <MountainGeometry/>
+ </group>;
+}
 
 // Floor-only cool sky glaze; board/piece materials keep the existing shader.
 function FloorFinish({m}:{m:Mats}){
@@ -416,7 +445,7 @@ export default function YinYangRoom({angle,children,three=false}:{angle:number;c
  return <><BoardCamera angle={angle} scale={three?THREE_CAMERA_SCALE:.95} showTableRim frameDrop={three?THREE_FRAME_DROP:roundTableFrameDrop}/>
  <Environment frames={1} resolution={256}>{[0,1,2,3].map(turn=><group key={turn} rotation={[0,turn*Math.PI/2,0]}>{[-9.0,9.0].map(x=><Lightformer key={x} position={[x,1.8,-15.0]} scale={[5.4,5.9,1]} color="#d0e7f4" intensity={.90}/>)}</group>)}<Lightformer position={[0,9,0]} rotation={[Math.PI/2,0,0]} scale={12} color="#ffdfb6" intensity={.82}/></Environment>
  <hemisphereLight args={["#ebf2fa","#88694f",1.20]}/><directionalLight position={[4,10,6]} intensity={1.65} color="#fff0d6" castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} shadow-bias={-.0002}/><directionalLight position={[-10,7,-4]} intensity={.61} color="#c3d9f3"/><ambientLight intensity={.24}/>
- <Panorama/>{[0,1,2,3].map(turn=><Wall key={turn} turn={turn} angle={angle} m={m} p={p}/>)}
+ <color attach="background" args={["#a18a70"]}/><YinLandscapeEnclosure m={m} angle={angle}/>{[0,1,2,3].map(turn=><Wall key={turn} turn={turn} angle={angle} m={m} p={p}/>)}
 
   <CornerStructure m={m} angle={angle}/>
   {[-1,1].flatMap(sx=>[-1,1].map(sz=>{
