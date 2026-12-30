@@ -303,3 +303,19 @@ test("Zen vertical panorama edges never clamp to a repeated texel and keep centr
  for(const raw of edges){const v=zenGardenY(y(raw));assert.ok(v>last&&v<1);last=v;const d={x:0,y:.0001,z:0};near(zenGardenGradient(y(raw),d).v,zenGardenY({...y(raw),y:y(raw).y+d.y})-v,2e-8);}
  assert.ok(ZEN_GARDEN_SEAM<.03);assert.doesNotMatch(ZEN_GARDEN_VERTICAL_GLSL,/clamp\(/);
 });
+
+test("Futuristic removes only upper skyline rings that projected as floating wide-screen arcs",()=>{
+ const source=fs.readFileSync(require.resolve("../app/FutureRoom.tsx"),"utf8");
+ assert.doesNotMatch(source,/<LightRing r=\{17\.(82|77)\}/);
+ assert.match(source,/<LightRing r=\{7\.61\} y=\{roundTableTop\+\.010\}/);
+ assert.match(source,/<LightRing r=\{7\.54\} y=\{roundTableTop\+\.005\}/);
+ assert.match(source,/<LightRing r=\{1\.6\} y=\{1\.67\}/);
+ assert.match(source,/windowSill=\.705/);assert.match(source,/<Panorama map=\{city\} angle=\{angle\} lowerFade/);
+ const visible=(c,r,y)=>{let values=[];for(let i=0;i<720;i++){const a=i*Math.PI/360,p=new T.Vector3(r*Math.sin(a),y,r*Math.cos(a)).project(c);if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z>=-1&&p.z<=1)values.push(.5+.5*p.y);}return values;};
+ for(const a of [0,45,90,135,180,270,360]){
+ const reference=cameraAt(a,393,312),wide=cameraAt(a,873,393);
+ assert.equal(visible(reference,17.82,4).length,0);
+ const arcs=visible(wide,17.82,4);assert.ok(arcs.length>0&&Math.min(...arcs)>.90);
+ assert.ok(visible(reference,7.61,.01).length>0);
+ }
+});

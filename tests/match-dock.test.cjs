@@ -122,6 +122,14 @@ test("standard 2D board uses same game, legal move callback and current orientat
  act(()=>root.render(null));assert.deepEqual(g.history(),["e4"]);side="b";render();assert.equal(host.querySelector("[data-cell]").dataset.cell,"h1");assert.match(host.querySelector('[data-cell="e4"]').getAttribute("aria-label"),/white pawn/);
  }finally{act(()=>root.unmount());host.remove();}
 });
+test("Options keeps useful match actions and removes Study and Share/Help clutter",()=>{
+ const ui=mount();try{ui.render(match("local",8));const panel=ui.tab("Options");
+ assert.deepEqual([...panel.querySelectorAll(".groups h3")].map(x=>x.textContent),["Play ahead","Match","Preferences"]);
+ const names=[...panel.querySelectorAll(".groups button")].map(x=>x.firstChild.textContent);
+ assert.deepEqual(names,["Conditional Moves","Offer draw","Declare draw","Resign","Cancel game","Analyze the board","Game settings","Board settings"]);
+ for(const removed of ["Game DB","Annotate","Study","Share & help","PGN","Printer friendly","How to move?"])assert.equal(panel.textContent.includes(removed),false);
+ }finally{ui.close()}
+});
 test("live AI controller pauses during planning, resumes, and executes only the matching legal branch",async()=>{
  const {useMatch}=require("../app/MatchMenu.tsx"),{chooseAIMove}=require("../app/ChessAI.ts");
  Object.defineProperty(global,"location",{value:dom.window.location,configurable:true});

@@ -311,8 +311,9 @@ function clipWindowPost(shader:THREE.WebGLProgramParametersWithUniforms){
 function Skyline({angle,city,frame,three=false}:{angle:number;city:THREE.Texture;frame:React.RefObject<THREE.Group|null>;three?:boolean}) {
   return <>
     <Panorama map={city} angle={angle} lowerFade glassSill={windowSill}/>
-    <LightRing r={17.82} y={4} color={gold} width={.058}/>
-    <LightRing r={17.77} y={3.86} color="#354961" width={.09}/>
+    {/* The upper decorative rims were outside the approved reference frame.
+        Full-width mobile orbit exposed them as floating arcs against the sky.
+        Keep the real window mullions, floor, table and lamp trim unchanged. */}
     {Array.from({length:24},(_,i)=><group key={i} rotation={[0,(i+.5)*tau/24,0]}>
       <mesh position={[0,.4,-17.85]}><boxGeometry args={[i%4===0 ? .34 : .085,7.6,.24]}/><meshStandardMaterial color="#1e334a" metalness={.6} onBeforeCompile={clipWindowPost}/></mesh>
       {i%4===0 && <mesh position={[.14,.4,-17.71]}><boxGeometry args={[.025,7.6,.015]}/><meshBasicMaterial color={gold} onBeforeCompile={clipWindowPost}/></mesh>}

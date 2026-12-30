@@ -475,10 +475,8 @@ function ThreeMatchPanel({m,onMode,sceneFrame,onNewGame}:{m:Match;onMode:(mode:G
 }
 const groups = [
   ["Play ahead","Conditional moves"],
-  ["Match","Offer draw","Declare draw","Resign","Cancel game"],
-  ["Study","Analyze the board","Game DB","Annotate"],
-  ["Preferences","Game settings","Board settings"],
-  ["Share & help","PGN","Printer friendly","How to move?"]
+  ["Match","Offer draw","Declare draw","Resign","Cancel game","Analyze the board"],
+  ["Preferences","Game settings","Board settings"]
 ];
 export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:Match;onMode:(mode:GameMode)=>void;onNewGame?:()=>void;sceneFrame?:"standard"|"wide"}) {
   const {game,watch,locked,turn,outcome} = m;
@@ -487,7 +485,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
   const [detail,setDetail]=useState("");
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
-  const [comments,setComments]=useState<Record<number,string>>({});
 
   const [notation,setNotation]=useState(false);
   const [line,setLine]=useState("");
@@ -498,25 +495,13 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
   useEffect(()=>{setLine("");setAnalysis("");setFrom("");setTo("");},[game]);
   const claim=game.isThreefoldRepetition()||game.isDrawByFiftyMoves();
   const unavailable:Record<string,string> = {
-    "Game DB":"No connected game database",
     "Conditional moves":locked?"Players in active games only":"",
     "Offer draw":locked?"Players in active games only":m.mode==="ai"?"Use draw claim against AI":m.offer?"Offer pending":"",
     "Declare draw":locked?"Players in active games only":!claim?"Requires threefold repetition or 50 moves":"",
     "Resign":locked?"Players in active games only":"",
     "Cancel game":locked||count>0?"Players only, before move one":"",
-    "Analyze the board":!outcome?"Available after the game":"",
-    "Annotate":!count?"Make a move first":""
+    "Analyze the board":!outcome?"Available after the game":""
   };
-  function pgn() {
-    const copy=new Chess();
-    const score=outcome && outcome!=="Cancelled"?outcome:"*";
-    copy.setHeader("Event","Chess Arena local");copy.setHeader("Result",score);
-    history.forEach((move,i)=>{
-      copy.move(move.san);
-      if(comments[i+1]) copy.setComment(comments[i+1].replace(/[{}]/g,""));
-    });
-    return copy.pgn();
-  }
   function action(name:string){
     if(unavailable[name]) return;
     if(name==="Offer draw") return m.setOffer(true);
@@ -546,7 +531,7 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
           <button type="button" onClick={()=>{setFrom("");setTo("");m.clear();}}>Clear</button>
           <button type="button" disabled title="No other games waiting">Skip</button>
         </form>}
-        <p>{!count?"No moves yet.":history.map((h,i)=><span key={i}>{i%2===0?Math.floor(i/2+1)+". ":""}{notation?h.from+"–"+h.to:h.san}{comments[i+1]?" ✎":""}　</span>)}</p>
+        <p>{!count?"No moves yet.":history.map((h,i)=><span key={i}>{i%2===0?Math.floor(i/2+1)+". ":""}{notation?h.from+"–"+h.to:h.san}　</span>)}</p>
       </>}
       {open==="Captures" && <MatchCaptures history={history}/>}
       {open==="Game Info" && <>
@@ -562,10 +547,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
           {detail===name && !unavailable[name] && <div className="sub">
             {name==="Game settings" && <><GameModeSettings m={m} onMode={onMode}/><label><input type="checkbox" checked={notation} onChange={()=>setNotation(!notation)}/> Coordinate notation</label></>}
             {name==="Board settings" && <button onClick={()=>document.getElementById("chess-board-style")?.focus()}>Choose board theme ↑</button>}
-            {name==="Annotate" && <label>Last move · {history[count-1]?.san}<textarea value={comments[count]||""} onChange={e=>setComments({...comments,[count]:e.target.value})}/>Included in your PGN</label>}
-            {name==="PGN" && <a download="Chess-Arena.pgn" href={"data:text/plain;charset=utf-8,"+encodeURIComponent(pgn())}>Download PGN</a>}
-            {name==="Printer friendly" && <button onClick={()=>window.print()}>Print scoresheet</button>}
-            {name==="How to move?" && <>Select a piece, then its destination. Or use Moves to enter e2 and e4. Reset clears your selection. Pawns promote to queens.</>}
             {name==="Analyze the board" && <><label>Replay a line from the start in SAN<textarea placeholder="e4 e5 Nf3" value={line} onChange={e=>setLine(e.target.value)}/></label>
               <button onClick={()=>{try{setAnalysis(replay(line.trim().split(/\s+/).filter(Boolean)).fen());}catch{setAnalysis("Invalid line");}}}>Review line</button>
               {analysis==="Invalid line" ? analysis : analysis && <div style={{display:"grid",gridTemplateColumns:"repeat(8,1fr)"}}>{new Chess(analysis).board().flat().map((p,i)=><span key={i} style={{textAlign:"center",background:(Math.floor(i/8)+i)%2?"#aa7b51":"#f2d5a5",color:"#19110c"}}>{p ? "♔♕♖♗♘♙♚♛♜♝♞♟"["kqrbnp".indexOf(p.type)+(p.color==="b"?6:0)]:" "}</span>)}</div>}</>}
@@ -573,7 +554,6 @@ export default function MatchMenu({m,onMode,onNewGame,sceneFrame="standard"}:{m:
         </React.Fragment>)}</div>)}</div>}
     </div>}
     {m.conditionalEditing&&!watch&&!outcome&&<ConditionalPlanner game={game} mode={m.mode==="ai"?"ai":"local"} humanSide={m.humanSide} onSave={m.addRule} onClose={()=>m.setConditionalEdit(false)} rules={m.rules} status={m.ruleStatus} onRemove={m.removeRule}/>}
-    {detail==="Printer friendly" && <div className="sheet"><h2>Chess Arena · {m.message}</h2><p>{pgn()}</p></div>}
   </div>;
 }
 
